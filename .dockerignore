@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+coverage
+.git
+.github
+agent
+doc
+.env
+.env.*
+!.env.example
+npm-debug.log*
+pnpm-debug.log*
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+

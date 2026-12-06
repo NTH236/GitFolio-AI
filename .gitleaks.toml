@@ -1,0 +1,14 @@
+title = "GitFolio AI Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude gitignored build outputs, dependency caches, and lockfiles"
+paths = [
+  '''^\.next/''',
+  '''^node_modules/''',
+  '''^coverage/''',
+  '''^pnpm-lock\.yaml$''',
+]
+
