@@ -1,1 +1,2 @@
 task_id,date,fr_ref,category,workflow_mode,branch,pr_number,prompt_iterations,lint_errors_initial,ts_errors_initial,tests_passed,tests_total,coverage_pct,first_pass_ci,human_intervention,notes
+TASK-00,2026-12-06,FR-08,DevOps/CI,Spec-Driven,main,N/A,1,0,0,9,9,100.0,N/A,None,"Initial bootstrap foundation on main (v0.0.1-bootstrap); all local gates passed (lint, typecheck, 9/9 Vitest 100% lines, build, gitleaks, pnpm audit, docker build)"
