@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnalysisProvider {
+  GEMINI
+  GROQ
+  RULE_FALLBACK
+}
+
+enum AnalysisStatus {
+  COMPLETED
+  FAILED
+}
+
+enum PortfolioTheme {
+  MINIMAL_LIGHT
+  DEVELOPER_DARK
+}
+
+enum PortfolioStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model User {
+  id              String   @id @default(cuid())
+  githubId        String   @unique
+  username        String   @unique
+  displayName     String
+  email           String?
+  avatarUrl       String?
+  headline        String?
+  bio             String?
+  socialLinksJson Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  repositories Repository[]
+  portfolio    Portfolio?
+  readmeDrafts ReadmeDraft[]
+
+  @@map("users")
+}
+
+model Repository {
+  id              String   @id @default(cuid())
+  userId          String
+  githubRepoId    Int
+  name            String
+  fullName        String
+  description     String?
+  htmlUrl         String
+  defaultBranch   String
+  lastCommitSha   String
+  primaryLanguage String?
+  languagesJson   Json     @default("{}")
+  stars           Int      @default(0)
+  isFork          Boolean  @default(false)
+  relevanceScore  Float    @default(0)
+  pushedAt        DateTime
+  syncedAt        DateTime @default(now())
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses     RepoAnalysis[]
+  readmeDrafts ReadmeDraft[]
+
+  @@unique([userId, githubRepoId])
+  @@index([userId, relevanceScore])
+  @@map("repositories")
+}
+
+model RepoAnalysis {
+  id               String           @id @default(cuid())
+  repositoryId     String
+  commitSha        String
+  providerUsed     AnalysisProvider
+  resultJson       Json
+  promptTokens     Int              @default(0)
+  completionTokens Int              @default(0)
+  latencyMs        Int              @default(0)
+  status           AnalysisStatus
+  createdAt        DateTime         @default(now())
+
+  repository   Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  readmeDrafts ReadmeDraft[]
+
+  @@unique([repositoryId, commitSha])
+  @@map("repo_analyses")
+}
+
+model Portfolio {
+  id          String          @id @default(cuid())
+  userId      String          @unique
+  slug        String          @unique
+  theme       PortfolioTheme  @default(MINIMAL_LIGHT)
+  status      PortfolioStatus @default(DRAFT)
+  cvDataJson  Json            @default("{}")
+  publishedAt DateTime?
+  updatedAt   DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("portfolios")
+}
+
+model ReadmeDraft {
+  id               String   @id @default(cuid())
+  repositoryId     String
+  userId           String
+  sourceAnalysisId String?
+  markdownContent  String   @db.Text
+  updatedAt        DateTime @updatedAt
+
+  repository     Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceAnalysis RepoAnalysis? @relation(fields: [sourceAnalysisId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, repositoryId])
+  @@index([sourceAnalysisId])
+  @@map("readme_drafts")
+}
+
