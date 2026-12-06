@@ -59,7 +59,8 @@ Every feature or bug fix follows the exact loop below:
   1. Generate `agent/task_reports/TASK-XX_<short-slug>.md` using `agent/TASK_REPORT_TEMPLATE.md`.
   2. Copy **all user prompts verbatim** (initial standardized prompt + every follow-up fix prompt) into the `Prompt Log` section without rewriting or fabricating them.
   3. Append 1 summary row to `agent/AGENT_METRICS.csv`.
-  4. Write atomic English Conventional Commits, push branch, and open PR into `develop`.
+  4. **Living Update Rule:** If post-review defects, CI failures, or follow-up fixes occur for an existing `TASK-XX`, NEVER create a duplicate report file—append a dated `### Update #N` entry inside Section 6 of the same `agent/task_reports/TASK-XX_<short-slug>.md` file and update its `agent/AGENT_METRICS.csv` row.
+  5. Write atomic English Conventional Commits, push branch, and open PR into `develop`.
 * **Step 6 — CI Gate, Human Review & Promotion:** Human reviewer inspects diff for logic/security edge cases, confirms GitHub Actions CI is green, updates final CI status in the task report if needed, merges to `develop` (auto-deploys Staging), and promotes `develop` → `main` at milestone boundaries.
 
 ---

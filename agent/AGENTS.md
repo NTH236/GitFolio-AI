@@ -112,10 +112,34 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 
 ---
 
-## 5. Mandatory Task Report & Verbatim Prompt Logging Rule
+## 5. Mandatory Task Report, Verbatim Prompt Logging & Living Update Rule
 At the end of **EVERY** assigned task (before opening the Pull Request):
 1. Create `agent/task_reports/TASK-XX_<short-slug>.md` following `agent/TASK_REPORT_TEMPLATE.md`.
 2. **Verbatim Prompt Rule:** Copy the user's exact prompt(s) word-for-word into Section 1 (`Prompt Log`), including BOTH the initial standardized prompt AND every subsequent fix/clarification prompt in that task session. **NEVER rewrite, polish, omit, or fabricate user prompts.**
-3. Record actual command outputs for `pnpm lint`, `pnpm typecheck`, `pnpm test --coverage`, and `docker build` (do not guess or invent numbers).
+3. Record actual command outputs for `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage`, `gitleaks`, and `docker build` (do not guess or invent numbers).
 4. Append exactly 1 corresponding row to `agent/AGENT_METRICS.csv`.
-5. Commit the task report and CSV update cleanly (e.g., `docs(eval): add task report and metrics for TASK-XX`).
+5. **Living Update Rule (Post-Review / Post-Commit Fixes):** Whenever a code review finding, CI failure, runtime bug, or follow-up adjustment occurs for an existing task `TASK-XX`, **NEVER create a second report file** (e.g., `TASK-XX_v2.md`). Instead:
+   * Append a dated `### Update #N (YYYY-MM-DD)` entry inside **Section 6 (`Post-Review Updates & Incident Log`)** of the **SAME** `agent/task_reports/TASK-XX_<slug>.md` file.
+   * Include the verbatim follow-up prompt (if any), root cause / issue description, exact files & commit SHAs changed, and re-verified quality gate results.
+   * Update the existing `TASK-XX` row in `agent/AGENT_METRICS.csv` (`prompt_iterations`, `human_intervention`, `notes`) so cumulative metrics stay truthful.
+6. Commit the task report and CSV update cleanly (e.g., `docs(eval): append Update #N to TASK-XX report and refresh agent metrics`).
+
+---
+
+## 6. Known Pitfalls & Future Risk Watchlist (Mandatory Pre-Task Checklist)
+Coding Agents MUST account for these verified environment, DevOps, and dependency constraints on every upcoming task (`TASK-01+`):
+
+1. **Active GitHub Branch Protection (`Protect main & develop`):**
+   * Both `main` and `develop` block direct pushes and force-pushes, and require a Pull Request passing the exact required CI status check **`Lint, Typecheck, Tests, Security & Docker Build`** (the `quality-gate` job `name:` in `.github/workflows/ci.yml`). **NEVER rename that job `name:`** without updating the GitHub Ruleset simultaneously.
+2. **Vercel AI SDK `ai@7.1.1` + `zod@4.6.7` API Compatibility (`TASK-03`):**
+   * Do NOT assume legacy AI SDK v3/v4 APIs (e.g., `maxSteps` or old tool `parameters`). Always inspect installed TypeScript definitions in `node_modules/ai` and `node_modules/@ai-sdk/*` before implementing `src/agent/tools.ts` and `src/agent/analyzer.ts`.
+3. **Auth.js `next-auth@5.0.0-beta.32` with Next.js 15 (`TASK-01`):**
+   * Inspect installed `next-auth` TypeScript definitions and respect Next.js 15 async `cookies()`/`headers()` conventions when implementing `src/lib/auth.ts` and route protection.
+4. **Vitest Line Coverage Gate (`>= 75%` Enforced):**
+   * `vitest.config.ts` enforces `thresholds: { lines: 75 }`. Every PR adding code under `src/app/api/`, `src/lib/`, `src/services/`, or `src/agent/` MUST include unit/integration tests so CI stays green.
+5. **Docker `runner` Stage Has No `prisma` CLI:**
+   * `Dockerfile` builds Next.js `standalone` output without devDependencies (`prisma` CLI). Database migrations (`pnpm db:deploy`) MUST execute from GitHub Actions CD or a dedicated migration command—never inside the `runner` container `CMD`.
+6. **`prisma validate` Requires `DATABASE_URL`:**
+   * When running `pnpm prisma validate` without a `.env` file, supply a dummy connection string (e.g., `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/gitfolio?schema=public"`).
+7. **Pin Major Dependency Versions During Sprint:**
+   * Do NOT upgrade `next` (stay on `15.5.x`), `prisma` (`6.19.x`), `tailwindcss` (`3.4.x`), or `node` (`24 LTS`) mid-sprint. Keep `pnpm-workspace.yaml` `allowBuilds` & security `overrides` intact. The `next lint` deprecation notice on Next.js 15.5 is expected and non-blocking.

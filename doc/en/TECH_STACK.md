@@ -28,7 +28,7 @@
 
 | Name | Brief Explanation | Source | Purpose in Project |
 | :--- | :--- | :--- | :--- |
-| **Tailwind CSS (`^4.x` / `^3.4+`)** | Utility-first CSS framework compiled at build time. | https://tailwindcss.com | Rapidly styles the Dashboard, Live Editor, responsive public portfolio themes (`minimal-light`, `developer-dark`), and print layouts. |
+| **Tailwind CSS (`^3.4.x`)** | Utility-first CSS framework compiled at build time. | https://tailwindcss.com | Rapidly styles the Dashboard, Live Editor, responsive public portfolio themes (`minimal-light`, `developer-dark`), and print layouts. |
 | **shadcn/ui (Radix UI primitives)** | Accessible, unstyled-to-Tailwind React UI components copied directly into source code. | https://ui.shadcn.com | Provides production-grade Forms, Dialogs, Tabs, Cards, Badges, and Toasts without bloated third-party CSS overrides. |
 | **Lucide React** | Lightweight, tree-shakeable SVG icon library for React. | https://lucide.dev | Renders clean UI icons across navigation, repo cards, portfolio badges, and editor actions. |
 | **react-markdown + remark-gfm** | React Markdown renderer with GitHub Flavored Markdown (tables, task lists, strikethrough) plugin. | https://github.com/remarkjs/react-markdown | Powers the right-pane live GFM preview inside the `README.md` Generator (`FR-06`). |
@@ -44,7 +44,7 @@
 | **Prisma ORM (`^6.x`)** | Type-safe TypeScript ORM with declarative schema and automated SQL migration CLI. | https://www.prisma.io | Generates strictly typed DB client queries and executes deterministic `prisma migrate deploy` steps in CD pipelines. |
 | **Auth.js (NextAuth v5)** | Authentication framework built for Next.js App Router with OAuth 2.0 providers. | https://authjs.dev | Handles GitHub OAuth sign-in (`FR-01`), secure HTTP-only session cookies, and route protection middleware. |
 | **Octokit (`@octokit/rest`)** | Official GitHub REST API SDK with pagination, typed responses, and rate-limit headers. | https://github.com/octokit/octokit.js | Fetches user repositories, filtered directory trees, manifest files (`package.json`, `README.md`), languages, and recent commits (`FR-02`, `FR-03`). |
-| **Zod (`^3.x`)** | TypeScript-first schema declaration and runtime validation library. | https://zod.dev | Validates all incoming API payloads, environment variables, and strictly enforces AI Agent JSON output structure (`FR-03`, `NFR-04`). |
+| **Zod (`^4.x`)** | TypeScript-first schema declaration and runtime validation library. | https://zod.dev | Validates all incoming API payloads, environment variables, and strictly enforces AI Agent JSON output structure (`FR-03`, `NFR-04`). |
 
 ---
 
@@ -52,7 +52,7 @@
 
 | Name | Brief Explanation | Source | Purpose in Project |
 | :--- | :--- | :--- | :--- |
-| **Vercel AI SDK (`ai`)** | Unified TypeScript SDK for multi-provider LLM calls, multi-step tool calling, and structured object generation. | https://sdk.vercel.ai | Orchestrates the Repo Analyzer AI Agent (`FR-03`) with bounded tool calls (`maxSteps`), Zod schema validation, token telemetry, and 1-line provider fallback. |
+| **Vercel AI SDK (`ai ^7.x`)** | Unified TypeScript SDK for multi-provider LLM calls, multi-step tool calling, and structured object generation. | https://sdk.vercel.ai | Orchestrates the Repo Analyzer AI Agent (`FR-03`) with bounded tool calls, Zod schema validation, token telemetry, and 1-line provider fallback. |
 | **`@ai-sdk/google` (Gemini API)** | Official Vercel AI SDK adapter for Google Gemini Cloud models (e.g., Gemini Flash). | https://ai.google.dev | Primary Cloud LLM provider offering strong tool-calling/JSON accuracy (80–90%) and generous free tier with zero local GPU load. |
 | **`@ai-sdk/groq` (Groq API)** | Official Vercel AI SDK adapter for ultra-fast Groq LPU inference (e.g., Llama 3.3 70B). | https://console.groq.com | Tier-2 fallback LLM provider triggered automatically on primary `429`/timeout errors (`FR-04`). |
 

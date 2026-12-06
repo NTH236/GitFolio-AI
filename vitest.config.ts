@@ -22,6 +22,9 @@ export default defineConfig({
         "src/agent/**/*.ts",
       ],
       exclude: ["src/lib/prisma.ts"],
+      thresholds: {
+        lines: 75,
+      },
     },
   },
 });
