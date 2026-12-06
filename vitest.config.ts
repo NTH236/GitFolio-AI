@@ -1,0 +1,28 @@
+import path from "node:path";
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "json-summary", "lcov"],
+      include: [
+        "src/app/api/**/*.ts",
+        "src/lib/**/*.ts",
+        "src/services/**/*.ts",
+        "src/agent/**/*.ts",
+      ],
+      exclude: ["src/lib/prisma.ts"],
+    },
+  },
+});
+
