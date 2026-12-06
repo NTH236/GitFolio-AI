@@ -29,6 +29,7 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 /
 ├── agent/                          # Coding Agent framework, templates, metrics & Stitch UI references
 │   ├── AGENTS.md                   # This operating rulebook
+│   ├── TASK_BACKLOG.md             # Master 10-task sprint plan & pass criteria (TASK-00..TASK-09)
 │   ├── TASK_REPORT_TEMPLATE.md     # Required per-task report template
 │   ├── AGENT_METRICS.csv           # Cumulative quantitative evaluation log
 │   ├── UI_STITCH_PROMPTS.md        # Standardized Google Stitch prompts per page
