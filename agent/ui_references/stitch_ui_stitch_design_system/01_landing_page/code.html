@@ -1,0 +1,369 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitFolio AI — Turn Your GitHub Repos Into a Job-Ready CV, README &amp; Portfolio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'indigo-primary': '#4F46E5',
+        'indigo-hover': '#4338CA',
+        'slate-ink': '#0F172A',
+        'slate-muted': '#64748B',
+        'emerald-success': '#10B981',
+        'amber-warning': '#F59E0B',
+        'electric-indigo': '#6366F1',
+        'cyan-accent': '#38BDF8',
+        'primary-95': '#F2EFFF',
+        'primary-90': '#E2DFFF',
+        'primary-30': '#3323CC',
+        'success-container': '#BEFFDB',
+        'on-success-container': '#005236',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#855300',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+        'light-primary': '#4F46E5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F2EFFF',
+        'light-on-primary-container': '#3323CC',
+        'light-secondary': '#0F172A',
+        'light-on-secondary': '#FFFFFF',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-subtle': '#F1F5F9',
+        'light-on-surface-muted': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#8582FF',
+        'dark-on-primary': '#0F0069',
+        'dark-primary-container': '#3323CC',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#001E2C',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-subtle': '#1E293B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-outline': '#1F2937',
+        'dark-outline-strong': '#334155',
+        'dark-error': '#FF897D',
+        'dark-on-error': '#410002',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+        '4xl': '64px',
+        'sidebar': '240px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'code-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Top Navigation Bar -->
+    <header class="bg-light-surface border-b border-light-outline sticky top-0 z-20">
+      <div class="max-w-6xl mx-auto px-xl h-16 flex items-center justify-between gap-lg">
+        <a href="#" class="flex items-center gap-sm text-light-on-surface">
+          <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+          </span>
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">GitFolio AI</span>
+        </a>
+
+        <nav aria-label="Primary" class="hidden md:flex items-center gap-2xl">
+          <a href="#how-it-works" class="font-label text-label-lg text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">How it Works</span>
+          </a>
+          <a href="#outputs" class="font-label text-label-lg text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Outputs</span>
+          </a>
+          <a href="#live-example" class="font-label text-label-lg text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Live Example</span>
+          </a>
+        </nav>
+
+        <!-- COMPONENT: button-github-oauth -->
+        <button data-component-id="button-github-oauth" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-secondary text-light-on-secondary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">terminal</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Continue with GitHub</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Section -->
+      <section class="max-w-6xl mx-auto px-xl pt-4xl pb-3xl">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3xl items-center">
+          <div class="lg:col-span-6 flex flex-col items-start gap-lg">
+            <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-primary-container text-light-on-primary-container border border-primary-90">
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Built for IT Students &amp; Junior Developers</span>
+            </span>
+
+            <h1 class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+              Turn Your GitHub Repos Into a Job-Ready CV, README &amp; Portfolio.
+            </h1>
+
+            <p class="font-body text-body-lg text-light-on-surface-muted text-pretty max-w-prose" data-design-text-token="body-lg">
+              Stop digging through old repositories to fill out blank CV templates. Our AI Agent inspects your real code, extracts verified tech stacks, and generates ATS PDFs and polished README.md files automatically.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-md pt-sm">
+              <!-- COMPONENT: button-github-oauth -->
+              <button data-component-id="button-github-oauth" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-secondary text-light-on-secondary hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-opacity duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">terminal</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in with GitHub — Free</span>
+              </button>
+
+              <!-- COMPONENT: button-secondary -->
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-surface text-light-on-surface border border-light-outline hover:bg-light-surface-subtle hover:border-light-outline-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Preview Sample Portfolio</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Visual Mockup Card: GitHub Repo -> 3 Output Previews -->
+          <div class="lg:col-span-6">
+            <div class="bg-light-surface border border-light-outline rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+              <!-- Source GitHub Repo Card -->
+              <div class="bg-light-background border border-light-outline rounded p-lg flex items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <span class="w-9 h-9 rounded bg-light-surface border border-light-outline flex items-center justify-center text-light-on-surface">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                  </span>
+                  <div>
+                    <div class="font-code text-code-md text-light-on-surface" data-design-text-token="code-md">alpha/smart-campus-api</div>
+                    <div class="font-code text-code-sm text-light-on-surface-muted" data-design-text-token="code-sm">package.json · README.md · #a4f8c12</div>
+                  </div>
+                </div>
+                <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">Verified</span>
+                </span>
+              </div>
+
+              <!-- Subtle Connector Arrow -->
+              <div class="flex items-center justify-center gap-sm text-light-primary">
+                <span class="h-px flex-1 bg-light-outline"></span>
+                <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-primary-container text-light-on-primary-container">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
+                  <span class="font-label text-label-sm" data-design-text-token="label-sm">AI Agent grounded in source</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_downward</span>
+                </span>
+                <span class="h-px flex-1 bg-light-outline"></span>
+              </div>
+
+              <!-- 3 Output Preview Cards -->
+              <div class="grid grid-cols-1 gap-sm">
+                <div class="bg-light-surface border border-light-outline rounded px-md py-sm flex items-center justify-between gap-md">
+                  <div class="flex items-center gap-sm">
+                    <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">description</span>
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">1-Page ATS CV PDF</span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">STAR bullets &amp; skills</span>
+                </div>
+
+                <div class="bg-light-surface border border-light-outline rounded px-md py-sm flex items-center justify-between gap-md">
+                  <div class="flex items-center gap-sm">
+                    <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">terminal</span>
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Structured README.md</span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Badges &amp; setup steps</span>
+                </div>
+
+                <div class="bg-light-surface border border-light-outline rounded px-md py-sm flex items-center justify-between gap-md">
+                  <div class="flex items-center gap-sm">
+                    <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">public</span>
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Public /u/username Portfolio</span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Light &amp; Dark SSR themes</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works 3-Step Horizontal Cards -->
+      <section id="how-it-works" class="max-w-6xl mx-auto px-xl py-3xl border-t border-light-outline">
+        <div class="mb-2xl">
+          <h2 class="font-headline text-headline-lg text-light-on-surface mb-xs" data-design-text-token="headline-lg">How It Works</h2>
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">From raw repositories to recruiter-ready artifacts in under 5 minutes.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
+          <article class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col gap-md h-full">
+            <div class="w-9 h-9 rounded bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sync</span>
+            </div>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">1. Connect GitHub</h3>
+            <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Sync &amp; rank public repos automatically by relevance score, language coverage, and recent commit activity.</p>
+          </article>
+
+          <article class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col gap-md h-full">
+            <div class="w-9 h-9 rounded bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_search</span>
+            </div>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">2. AI Agent Inspects Code</h3>
+            <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Reads tree, package.json, README &amp; commits with grounded tech stack extraction — zero hallucination.</p>
+          </article>
+
+          <article class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col gap-md h-full">
+            <div class="w-9 h-9 rounded bg-light-primary-container text-light-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">publish</span>
+            </div>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">3. Edit, Export &amp; Publish</h3>
+            <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Download your 1-page ATS PDF, copy clean README.md files, and publish your live portfolio link.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Three Output Highlights Grid -->
+      <section id="outputs" class="max-w-6xl mx-auto px-xl py-3xl border-t border-light-outline">
+        <div class="mb-2xl">
+          <h2 class="font-headline text-headline-lg text-light-on-surface mb-xs" data-design-text-token="headline-lg">Three Job-Ready Outputs</h2>
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Every output stays synchronized with your verified GitHub engineering work.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-lg items-stretch">
+          <!-- Bento 1: CV Builder -->
+          <article class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col justify-between gap-lg h-full">
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">CV Builder</h3>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Split-pane editor with aggregated skills, STAR bullets, and live 1-page A4 ATS preview.</p>
+            </div>
+            <div class="bg-light-surface-subtle border border-light-outline rounded p-md flex flex-col gap-sm">
+              <div class="bg-light-surface border border-light-outline rounded-xs p-md flex flex-col gap-xs">
+                <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">NGUYEN VAN MINH</span>
+                <span class="h-1.5 w-3/4 bg-light-outline rounded-full"></span>
+                <span class="font-code text-code-sm text-light-primary pt-xs" data-design-text-token="code-sm">FEATURED PROJECTS · ATS READY</span>
+                <span class="h-1.5 w-full bg-light-outline rounded-full"></span>
+                <span class="h-1.5 w-5/6 bg-light-outline rounded-full"></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Bento 2: README GFM Preview -->
+          <article class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col justify-between gap-lg h-full">
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">README GFM Preview</h3>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Raw Markdown side-by-side with live GitHub Flavored Markdown, badges, and bash blocks.</p>
+            </div>
+            <div class="bg-light-background border border-light-outline rounded p-md flex flex-col gap-sm">
+              <div class="flex flex-wrap gap-xs">
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-light-primary text-light-on-primary" data-design-text-token="code-sm">Next.js</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-light-secondary text-light-on-secondary" data-design-text-token="code-sm">TypeScript</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-success-container text-on-success-container" data-design-text-token="code-sm">PostgreSQL</span>
+              </div>
+              <div class="bg-light-surface border border-light-outline rounded-xs p-sm font-code text-code-sm text-light-on-surface-muted" data-design-text-token="code-sm">
+                $ npm install &amp;&amp; npm run dev
+              </div>
+            </div>
+          </article>
+
+          <!-- Bento 3: Dark/Light Portfolio Themes -->
+          <article id="live-example" class="bg-light-surface border border-light-outline rounded p-xl shadow-sm flex flex-col justify-between gap-lg h-full">
+            <div class="flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Dark / Light Portfolio Themes</h3>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Switch between Minimal Light and Developer Dark at <span class="font-code text-code-sm text-light-on-surface">/u/username</span>.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-sm">
+              <div class="bg-light-surface border border-light-outline rounded-xs p-sm flex flex-col gap-xs">
+                <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Minimal Light</span>
+                <span class="h-1.5 w-4/5 bg-light-outline rounded-full"></span>
+                <span class="h-1.5 w-2/3 bg-light-surface-subtle rounded-full"></span>
+              </div>
+              <div class="bg-dark-background border border-dark-outline rounded-xs p-sm flex flex-col gap-xs">
+                <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">Developer Dark</span>
+                <span class="h-1.5 w-4/5 bg-dark-outline-strong rounded-full"></span>
+                <span class="h-1.5 w-2/3 bg-dark-primary rounded-full"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="border-t border-light-outline bg-light-surface">
+      <div class="max-w-6xl mx-auto px-xl py-xl flex flex-col sm:flex-row items-center justify-between gap-md">
+        <span class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">© 2026 GitFolio AI. Grounded in real GitHub code.</span>
+        <a href="https://github.com/minhnguyen/gitfolio-ai" class="inline-flex items-center gap-xs font-label text-label-lg text-light-on-surface-muted hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span>
+          <span data-design-text-token="label-lg">GitHub Repository</span>
+        </a>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

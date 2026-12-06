@@ -1,0 +1,1 @@
+task_id,date,fr_ref,category,workflow_mode,branch,pr_number,prompt_iterations,lint_errors_initial,ts_errors_initial,tests_passed,tests_total,coverage_pct,first_pass_ci,human_intervention,notes

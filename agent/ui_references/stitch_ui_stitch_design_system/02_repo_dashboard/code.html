@@ -1,0 +1,435 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Repositories — GitFolio AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'indigo-primary': '#4F46E5',
+        'indigo-hover': '#4338CA',
+        'slate-ink': '#0F172A',
+        'slate-muted': '#64748B',
+        'emerald-success': '#10B981',
+        'amber-warning': '#F59E0B',
+        'electric-indigo': '#6366F1',
+        'cyan-accent': '#38BDF8',
+        'primary-95': '#F2EFFF',
+        'primary-90': '#E2DFFF',
+        'primary-30': '#3323CC',
+        'success-container': '#BEFFDB',
+        'on-success-container': '#005236',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#855300',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+        'light-primary': '#4F46E5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F2EFFF',
+        'light-on-primary-container': '#3323CC',
+        'light-secondary': '#0F172A',
+        'light-on-secondary': '#FFFFFF',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-subtle': '#F1F5F9',
+        'light-on-surface-muted': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#8582FF',
+        'dark-on-primary': '#0F0069',
+        'dark-primary-container': '#3323CC',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#001E2C',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-subtle': '#1E293B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-outline': '#1F2937',
+        'dark-outline-strong': '#334155',
+        'dark-error': '#FF897D',
+        'dark-on-error': '#410002',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+        '4xl': '64px',
+        'sidebar': '240px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'code-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Fixed Sidebar (240px) -->
+    <aside class="w-full lg:w-sidebar lg:min-h-[1024px] shrink-0 bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline flex flex-col justify-between p-lg gap-xl" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <a href="#" class="flex items-center gap-sm px-sm">
+          <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
+          </span>
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">GitFolio AI</span>
+        </a>
+
+        <nav aria-label="Workspace" class="flex flex-row lg:flex-col gap-xs overflow-x-auto">
+          <a href="#" aria-current="page" class="flex items-center gap-md px-md py-sm rounded bg-light-primary-container text-light-on-primary-container whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Repositories</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">CV Builder</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">terminal</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">README Studio</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">web</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Portfolio Editor</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom User Card -->
+      <div class="bg-light-background border border-light-outline rounded p-md flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDGkaoi4I_zMVCBfD9AvOz0H3Ck0bJuAVuqKv87XmfOmU-05ELHIPLLqC4TDrykuzwcDSQfKMKAvcY4BJ3RGiBrm_mqPVF7QfW6NJfcdDWim5pujojnAo_2FO2PV5YA7eff3HAU1V4gTE0l6nPMTGBPBOU2VapnxXKSh4I3sgAU0kQnI7P9MHJHnr9K1KdlNY5bViMnO1DQL8-oycD9KGKzz3AwbUZHls8hBub5mJ5SBfgLYobi" alt="@minhnguyen" class="w-8 h-8 rounded-full object-cover border border-light-outline shrink-0">
+            <div class="min-w-0">
+              <div class="font-code text-code-sm text-light-on-surface truncate" data-design-text-token="code-sm">@minhnguyen</div>
+              <div class="font-label text-label-sm text-light-on-surface-muted truncate" data-design-text-token="label-sm">GitHub Connected</div>
+            </div>
+          </div>
+          <!-- COMPONENT: button-icon -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Sign out" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-light-surface text-light-on-surface-muted border border-light-outline hover:text-light-on-surface hover:bg-light-surface-subtle shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-muted tabular-nums" data-design-text-token="label-sm">7 / 10 AI analyses left today</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-light-outline overflow-hidden">
+            <div class="h-1.5 rounded-full bg-light-primary w-[70%]"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 pb-4xl">
+      <div class="max-w-6xl mx-auto px-xl py-2xl flex flex-col gap-xl">
+        <!-- Top Page Header -->
+        <header class="flex flex-col md:flex-row md:items-center justify-between gap-lg">
+          <div>
+            <h1 class="font-headline text-headline-lg text-light-on-surface mb-xs" data-design-text-token="headline-lg">Your GitHub Repositories</h1>
+            <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Select up to 6 repositories to analyze for your CV, Portfolio, and README.md.</p>
+          </div>
+          <div class="flex items-center gap-md shrink-0">
+            <span class="font-label text-label-sm text-light-on-surface-muted tabular-nums" data-design-text-token="label-sm">Last synced 4 mins ago</span>
+            <!-- COMPONENT: button-sync-outline -->
+            <button data-component-id="button-sync-outline" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-surface text-light-on-surface border border-light-outline hover:bg-light-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Sync GitHub</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Filter & Controls Toolbar -->
+        <section aria-label="Filter repositories" class="bg-light-surface border border-light-outline rounded p-md flex flex-wrap items-center justify-between gap-md">
+          <div class="flex flex-wrap items-center gap-md flex-1 min-w-[260px]">
+            <div class="relative flex items-center flex-1 max-w-xs">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted absolute left-md pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" aria-label="Search repositories" placeholder="Search repositories..." class="w-full rounded-sm border border-light-outline bg-light-background pl-2xl pr-md py-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </div>
+
+            <label class="inline-flex items-center gap-sm cursor-pointer select-none">
+              <span class="w-9 h-5 rounded-full bg-light-outline-strong p-0.5 flex items-center transition-colors">
+                <span class="w-4 h-4 rounded-full bg-light-surface shadow-sm"></span>
+              </span>
+              <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Show forked repos</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-md">
+            <select aria-label="Sort repositories" class="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-label text-label-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option>Sort by: Relevance Score</option>
+              <option>Sort by: Last Updated</option>
+              <option>Sort by: Stars</option>
+            </select>
+
+            <div class="flex items-center gap-xs bg-light-background p-xs rounded-sm border border-light-outline">
+              <button type="button" class="px-md py-xs rounded-xs bg-light-surface text-light-on-surface border border-light-outline font-label text-label-sm" data-design-text-token="label-sm">All</button>
+              <button type="button" class="px-md py-xs rounded-xs text-light-on-surface-muted hover:text-light-on-surface font-label text-label-sm" data-design-text-token="label-sm">Analyzed</button>
+              <button type="button" class="px-md py-xs rounded-xs text-light-on-surface-muted hover:text-light-on-surface font-label text-label-sm" data-design-text-token="label-sm">Not Analyzed</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Repository Cards Grid (2 columns) -->
+        <section aria-label="Repository list" class="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+          <!-- Card 1: Selected & Cached · Gemini -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface border-2 border-light-primary rounded p-lg shadow-sm flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" checked aria-label="Select alpha/smart-campus-api" class="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary">
+                  <h2 class="font-code text-code-md text-light-on-surface truncate" data-design-text-token="code-md">alpha/smart-campus-api</h2>
+                </div>
+                <span class="font-code text-code-sm px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 tabular-nums" data-design-text-token="code-sm">Score 92</span>
+              </header>
+              <div class="flex flex-wrap items-center gap-md text-light-on-surface-muted">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="w-2 h-2 rounded-full bg-light-primary" aria-hidden="true"></span>TypeScript
+                </span>
+                <span class="inline-flex items-center gap-xs font-code text-code-sm tabular-nums" data-design-text-token="code-sm">★ 42</span>
+                <span class="font-code text-code-sm" data-design-text-token="code-sm">#a4f8c12</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">2d ago</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">NestJS + Prisma microservice powering classroom occupancy and real-time campus shuttle tracking.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true"></span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Cached · Gemini</span>
+              </span>
+              <div class="flex items-center gap-md">
+                <a href="#" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Open README</a>
+                <button type="button" class="font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface" data-design-text-token="label-sm">Re-analyze</button>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Card 2: Selected & Cached · Gemini -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface border-2 border-light-primary rounded p-lg shadow-sm flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" checked aria-label="Select alpha/gitfolio-ai" class="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary">
+                  <h2 class="font-code text-code-md text-light-on-surface truncate" data-design-text-token="code-md">alpha/gitfolio-ai</h2>
+                </div>
+                <span class="font-code text-code-sm px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 tabular-nums" data-design-text-token="code-sm">Score 95</span>
+              </header>
+              <div class="flex flex-wrap items-center gap-md text-light-on-surface-muted">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="w-2 h-2 rounded-full bg-light-primary" aria-hidden="true"></span>TypeScript
+                </span>
+                <span class="inline-flex items-center gap-xs font-code text-code-sm tabular-nums" data-design-text-token="code-sm">★ 128</span>
+                <span class="font-code text-code-sm" data-design-text-token="code-sm">#e91b40d</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">5h ago</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">AI developer portfolio generator with grounded AST/package.json inspection and ATS PDF export.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true"></span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Cached · Gemini</span>
+              </span>
+              <div class="flex items-center gap-md">
+                <a href="#" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Open README</a>
+                <button type="button" class="font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface" data-design-text-token="label-sm">Re-analyze</button>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Card 3: Selected & Rule Fallback -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface border-2 border-light-primary rounded p-lg shadow-sm flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" checked aria-label="Select alpha/dev-metrics-cli" class="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary">
+                  <h2 class="font-code text-code-md text-light-on-surface truncate" data-design-text-token="code-md">alpha/dev-metrics-cli</h2>
+                </div>
+                <span class="font-code text-code-sm px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 tabular-nums" data-design-text-token="code-sm">Score 84</span>
+              </header>
+              <div class="flex flex-wrap items-center gap-md text-light-on-surface-muted">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="w-2 h-2 rounded-full bg-emerald-success" aria-hidden="true"></span>Go
+                </span>
+                <span class="inline-flex items-center gap-xs font-code text-code-sm tabular-nums" data-design-text-token="code-sm">★ 19</span>
+                <span class="font-code text-code-sm" data-design-text-token="code-sm">#7c32fa1</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">1w ago</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Zero-dependency CLI tool measuring PR cycle time and code churn across local git repositories.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-warning-container text-on-warning-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-warning" aria-hidden="true"></span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Rule Fallback</span>
+              </span>
+              <div class="flex items-center gap-md">
+                <a href="#" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Open README</a>
+                <button type="button" class="font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface" data-design-text-token="label-sm">Re-analyze</button>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Card 4: Selected & Not Analyzed -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface border-2 border-light-primary rounded p-lg shadow-sm flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" checked aria-label="Select alpha/campus-bus-tracker" class="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary">
+                  <h2 class="font-code text-code-md text-light-on-surface truncate" data-design-text-token="code-md">alpha/campus-bus-tracker</h2>
+                </div>
+                <span class="font-code text-code-sm px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container shrink-0 tabular-nums" data-design-text-token="code-sm">Score 79</span>
+              </header>
+              <div class="flex flex-wrap items-center gap-md text-light-on-surface-muted">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="w-2 h-2 rounded-full bg-amber-warning" aria-hidden="true"></span>Python
+                </span>
+                <span class="inline-flex items-center gap-xs font-code text-code-sm tabular-nums" data-design-text-token="code-sm">★ 11</span>
+                <span class="font-code text-code-sm" data-design-text-token="code-sm">#3b09d44</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">3w ago</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">FastAPI GTFS-RT ingestion service with Leaflet live map and Docker Compose deployment.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface-muted border border-light-outline">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Not Analyzed</span>
+              </span>
+              <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Queued for AI</span>
+            </footer>
+          </article>
+
+          <!-- Card 5: Unselected & Cached -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface border border-light-outline rounded p-lg shadow-sm flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" aria-label="Select alpha/algo-visualizer" class="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary">
+                  <h2 class="font-code text-code-md text-light-on-surface truncate" data-design-text-token="code-md">alpha/algo-visualizer</h2>
+                </div>
+                <span class="font-code text-code-sm px-sm py-xs rounded-full bg-light-surface border border-light-outline text-light-on-surface-muted shrink-0 tabular-nums" data-design-text-token="code-sm">Score 74</span>
+              </header>
+              <div class="flex flex-wrap items-center gap-md text-light-on-surface-muted">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="w-2 h-2 rounded-full bg-light-primary" aria-hidden="true"></span>JavaScript
+                </span>
+                <span class="inline-flex items-center gap-xs font-code text-code-sm tabular-nums" data-design-text-token="code-sm">★ 8</span>
+                <span class="font-code text-code-sm" data-design-text-token="code-sm">#9f12a80</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">2mo ago</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Interactive Dijkstra, A*, and BFS pathfinding visualizer built with HTML5 Canvas.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true"></span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Cached · Gemini</span>
+              </span>
+              <div class="flex items-center gap-md">
+                <a href="#" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Open README</a>
+                <button type="button" class="font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface" data-design-text-token="label-sm">Re-analyze</button>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Card 6: Disabled Empty Repository -->
+          <article aria-disabled="true" class="bg-light-background border border-light-outline rounded p-lg flex flex-col justify-between gap-md h-full">
+            <div class="flex flex-col gap-sm">
+              <header class="flex items-start justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0">
+                  <input type="checkbox" disabled aria-label="Empty repository alpha/sandbox-notes" class="w-4 h-4 rounded-xs border-light-outline-strong cursor-not-allowed">
+                  <h2 class="font-code text-code-md text-light-on-surface-muted truncate" data-design-text-token="code-md">alpha/sandbox-notes</h2>
+                </div>
+                <span class="font-label text-label-sm px-sm py-xs rounded-full bg-light-surface text-light-on-surface-muted border border-light-outline shrink-0" data-design-text-token="label-sm">Empty repository</span>
+              </header>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">No source files or package manifests detected. Excluded from AI analysis.</p>
+            </div>
+            <footer class="flex items-center justify-between pt-sm border-t border-light-outline">
+              <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Disabled</span>
+            </footer>
+          </article>
+        </section>
+      </div>
+
+      <!-- Sticky Bottom Floating Action Bar -->
+      <div class="max-w-2xl mx-auto px-xl pb-2xl">
+        <div class="bg-light-secondary text-light-on-secondary rounded-lg px-xl py-md shadow-xl flex flex-wrap items-center justify-between gap-md">
+          <div class="flex items-center gap-md">
+            <span class="font-label text-label-lg tabular-nums" data-design-text-token="label-lg">4 of 6 repositories selected</span>
+            <button type="button" class="font-label text-label-sm text-dark-on-surface-muted hover:text-light-on-secondary underline" data-design-text-token="label-sm">Clear</button>
+          </div>
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-on-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Analyze Selected with AI</span>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

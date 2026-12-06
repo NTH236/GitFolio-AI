@@ -1,0 +1,121 @@
+# AGENTS.md — Coding Agent Operating Framework
+## Project: GitFolio AI
+
+| Metadata Field | Details |
+| :--- | :--- |
+| **Document ID** | `AGENT-RULES-EN-001` |
+| **Version** | `1.0.0` |
+| **Created Date** | `2026-12-05` |
+| **Applies To** | All AI Coding Agents operating on `/home/alpha/My_Projects/DoAn` |
+
+---
+
+## 1. Mandatory Source-of-Truth Reading Order
+Before planning or writing code for ANY task, you MUST read and obey these authoritative documents in strict priority order:
+1. `doc/en/SRS.md` — Scoped functional (`FR-01`–`FR-08`) and non-functional (`NFR-01`–`NFR-07`) requirements.
+2. `doc/en/DIAGRAM.md` — Exact Component boundaries, Prisma Class schema, Sequence flows, State transitions, and Deployment topology.
+3. `doc/en/TECH_STACK.md` — Approved libraries and runtime versions. **NEVER** install unapproved packages without explicit human confirmation.
+4. `doc/en/GIT_WORK_FLOW.md` — Branching rules, English Conventional Commits, and CI quality gates.
+5. `doc/en/PROJECT_WORK_FLOW.md` — 6-step execution loop and evaluation protocol.
+6. `agent/ui_references/INDEX.md` — Authoritative mapping & Tailwind/Lucide conversion rules for all 7 exported Google Stitch UI screens (`agent/ui_references/stitch_ui_stitch_design_system/*/code.html`).
+7. `doc/en/FUTURE_EXTENSIONS.md` — **EXPLICIT DO-NOT-BUILD LIST** for MVP `v1.0.0`.
+
+---
+
+## 2. Canonical Directory Structure (Do Not Invent Random Paths)
+Keep the codebase strictly organized as a clean Next.js Modular Monolith:
+
+```text
+/
+├── agent/                          # Coding Agent framework, templates, metrics & Stitch UI references
+│   ├── AGENTS.md                   # This operating rulebook
+│   ├── TASK_REPORT_TEMPLATE.md     # Required per-task report template
+│   ├── AGENT_METRICS.csv           # Cumulative quantitative evaluation log
+│   ├── UI_STITCH_PROMPTS.md        # Standardized Google Stitch prompts per page
+│   ├── task_reports/               # Auto-generated TASK-XX_<slug>.md reports
+│   └── ui_references/              # Exported Stitch UI mockups / HTML references
+├── doc/                            # Immutable project specification baseline (en/ & vi/)
+├── prisma/
+│   ├── schema.prisma               # Exact 5-table schema matching DIAGRAM.md
+│   └── migrations/                 # Prisma SQL migrations
+├── src/
+│   ├── app/
+│   │   ├── page.tsx                # Landing Page (/)
+│   │   ├── dashboard/
+│   │   │   ├── page.tsx            # Repo Selection Dashboard (FR-02)
+│   │   │   ├── cv/page.tsx         # Technical CV Builder & PDF Preview (FR-05)
+│   │   │   ├── readme/[repoId]/page.tsx  # README.md Generator & GFM Preview (FR-06)
+│   │   │   └── portfolio/page.tsx  # Portfolio Theme & Publish Editor (FR-07)
+│   │   ├── u/[username]/page.tsx   # Public SSR Portfolio Page (FR-07)
+│   │   └── api/
+│   │       ├── auth/[...nextauth]/route.ts
+│   │       ├── repos/route.ts      # GET synced repos, POST sync from GitHub
+│   │       ├── agent/analyze/route.ts   # POST analyze repo (FR-03, FR-04)
+│   │       ├── portfolio/route.ts  # GET/PUT user portfolio & CV JSON
+│   │       ├── readme/[repoId]/route.ts # GET/PUT README markdown draft
+│   │       └── health/route.ts     # GET /api/health (FR-08)
+│   ├── agent/                      # AI Agent logic ONLY (isolated from UI & routes)
+│   │   ├── schemas.ts              # Zod AnalysisResultSchema & ReadmeStructuredData
+│   │   ├── tools.ts                # 4 bounded Octokit tools (max depth 3, <=6000 chars)
+│   │   ├── analyzer.ts             # Vercel AI SDK orchestrator (Gemini -> Groq)
+│   │   └── fallback.ts             # Tier-1 SHA cache + Tier-3 deterministic rule parser
+│   ├── services/                   # Pure business logic services
+│   │   ├── github.service.ts       # Octokit sync, fork filter & relevance ranking
+│   │   ├── portfolio.service.ts    # Portfolio & CV aggregation/persistence
+│   │   ├── readme.service.ts       # Structured JSON -> polished GFM Markdown renderer
+│   │   └── rate-limit.service.ts   # Daily per-user analysis quota (<=10/24h)
+│   ├── components/
+│   │   ├── ui/                     # shadcn/ui primitives
+│   │   ├── dashboard/              # Repo picker components
+│   │   ├── cv/                     # CV editor & @react-pdf/renderer ATS template
+│   │   ├── readme/                 # Split Markdown editor + GFM preview
+│   │   └── portfolio/              # MinimalLight & DeveloperDark theme components
+│   └── lib/
+│       ├── prisma.ts               # Singleton Prisma client
+│       ├── auth.ts                 # Auth.js v5 config (GitHub OAuth)
+│       ├── env.ts                  # Zod-validated environment variables
+│       └── logger.ts               # Structured JSON logger
+├── tests/                          # Vitest unit, integration & 15-repo eval benchmark
+├── .github/workflows/              # ci.yml, cd-staging.yml, cd-prod.yml
+├── Dockerfile                      # Multi-stage Node 22/24 LTS Alpine build
+└── docker-compose.yml              # Local Next.js + PostgreSQL 16-alpine
+```
+
+---
+
+## 3. Canonical API Endpoint Contracts (Baseline)
+
+| Method & Path | Auth | Request Payload / Params | Success Response |
+| :--- | :---: | :--- | :--- |
+| `GET /api/health` | Public | None | `200 { status: "ok", db: "up", latencyMs: number }` |
+| `GET /api/repos` | Auth | `?includeForks=false` | `200 { repositories: Repository[] }` |
+| `POST /api/repos` | Auth | `{}` (triggers GitHub sync) | `200 { syncedCount: number, repositories: Repository[] }` |
+| `POST /api/agent/analyze` | Auth | `{ repositoryId: string, forceRefresh?: boolean }` | `200 { analysis: AnalysisResultSchema, providerUsed, cached: boolean, latencyMs: number }` |
+| `GET /api/portfolio` | Auth | None | `200 { portfolio: Portfolio }` |
+| `PUT /api/portfolio` | Auth | `{ theme?, status?, cvDataJson? }` (Zod validated) | `200 { portfolio: Portfolio }` |
+| `GET /api/readme/[repoId]` | Auth | Path `repoId` | `200 { draft: ReadmeDraft }` |
+| `PUT /api/readme/[repoId]` | Auth | `{ markdownContent: string }` | `200 { draft: ReadmeDraft }` |
+
+---
+
+## 4. Hard Engineering & Anti-Hallucination Rules
+1. **Strict TypeScript:** Zero `any` unless strictly justified; `pnpm typecheck` MUST exit `0`.
+2. **Strict Layer Separation:** API route handlers MUST remain thin (Auth → Zod validate → call `src/services/` or `src/agent/` → return JSON). Never place Prisma queries or LLM calls inside Client Components.
+3. **No Local LLMs:** Never introduce Ollama or local model weights; use Vercel AI SDK (`@ai-sdk/google` primary, `@ai-sdk/groq` fallback).
+4. **No Headless Browsers for PDF:** Use `@react-pdf/renderer` (never install Puppeteer/Chromium for CV export).
+5. **Security:** Never hardcode secrets, never commit `.env*`, always validate inputs with Zod, never expose raw stack traces to clients.
+6. **Git Discipline:** Strictly obey `doc/en/GIT_WORK_FLOW.md`:
+   * Never push to `main` or `develop`.
+   * Always work on `feature/*`, `fix/*`, `chore/*`, `docs/*`, or `refactor/*`.
+   * Write **English Conventional Commits** only.
+   * Run `pnpm lint && pnpm typecheck && pnpm test` before every commit.
+
+---
+
+## 5. Mandatory Task Report & Verbatim Prompt Logging Rule
+At the end of **EVERY** assigned task (before opening the Pull Request):
+1. Create `agent/task_reports/TASK-XX_<short-slug>.md` following `agent/TASK_REPORT_TEMPLATE.md`.
+2. **Verbatim Prompt Rule:** Copy the user's exact prompt(s) word-for-word into Section 1 (`Prompt Log`), including BOTH the initial standardized prompt AND every subsequent fix/clarification prompt in that task session. **NEVER rewrite, polish, omit, or fabricate user prompts.**
+3. Record actual command outputs for `pnpm lint`, `pnpm typecheck`, `pnpm test --coverage`, and `docker build` (do not guess or invent numbers).
+4. Append exactly 1 corresponding row to `agent/AGENT_METRICS.csv`.
+5. Commit the task report and CSV update cleanly (e.g., `docs(eval): add task report and metrics for TASK-XX`).

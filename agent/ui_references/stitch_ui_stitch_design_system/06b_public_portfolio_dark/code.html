@@ -1,0 +1,321 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nguyen Van Minh — Public Portfolio (Developer Dark)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'indigo-primary': '#4F46E5',
+        'indigo-hover': '#4338CA',
+        'slate-ink': '#0F172A',
+        'slate-muted': '#64748B',
+        'emerald-success': '#10B981',
+        'amber-warning': '#F59E0B',
+        'electric-indigo': '#6366F1',
+        'cyan-accent': '#38BDF8',
+        'primary-95': '#F2EFFF',
+        'primary-90': '#E2DFFF',
+        'primary-30': '#3323CC',
+        'success-container': '#BEFFDB',
+        'on-success-container': '#005236',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#855300',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+        'light-primary': '#4F46E5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F2EFFF',
+        'light-on-primary-container': '#3323CC',
+        'light-secondary': '#0F172A',
+        'light-on-secondary': '#FFFFFF',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-surface-subtle': '#F1F5F9',
+        'light-on-surface-muted': '#64748B',
+        'light-outline': '#E2E8F0',
+        'light-outline-strong': '#CBD5E1',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#8582FF',
+        'dark-on-primary': '#0F0069',
+        'dark-primary-container': '#3323CC',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#38BDF8',
+        'dark-on-secondary': '#001E2C',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-subtle': '#1E293B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-outline': '#1F2937',
+        'dark-outline-strong': '#334155',
+        'dark-error': '#FF897D',
+        'dark-on-error': '#410002',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+        '4xl': '64px',
+        'sidebar': '240px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'code-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'code-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- 1. Terminal-Inspired Top Header Bar -->
+    <header class="border-b border-dark-outline bg-dark-background">
+      <div class="max-w-[1000px] mx-auto px-xl h-16 flex items-center justify-between gap-md">
+        <span class="font-code text-code-md text-dark-on-surface-muted" data-design-text-token="code-md">~/u/minhnguyen</span>
+        <button type="button" class="inline-flex items-center gap-sm px-lg py-sm rounded border border-electric-indigo text-dark-on-surface hover:bg-dark-surface transition-colors duration-state-change font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] text-dark-secondary" aria-hidden="true">download</span>
+          <span data-design-text-token="label-lg">Download CV (PDF)</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1000px] w-full mx-auto px-xl py-3xl flex flex-col gap-3xl">
+      <!-- 2. Hero Identity Card -->
+      <section aria-label="Developer Identity" class="bg-dark-surface border border-dark-outline rounded-lg p-2xl flex flex-col md:flex-row md:items-center justify-between gap-xl">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-xl">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDGkaoi4I_zMVCBfD9AvOz0H3Ck0bJuAVuqKv87XmfOmU-05ELHIPLLqC4TDrykuzwcDSQfKMKAvcY4BJ3RGiBrm_mqPVF7QfW6NJfcdDWim5pujojnAo_2FO2PV5YA7eff3HAU1V4gTE0l6nPMTGBPBOU2VapnxXKSh4I3sgAU0kQnI7P9MHJHnr9K1KdlNY5bViMnO1DQL8-oycD9KGKzz3AwbUZHls8hBub5mJ5SBfgLYobi" alt="Nguyen Van Minh" class="w-20 h-20 rounded-full object-cover ring-2 ring-electric-indigo shrink-0">
+          <div class="flex flex-col gap-xs">
+            <div class="flex flex-wrap items-center gap-md">
+              <h1 class="font-display text-display-md-mobile md:text-display-md text-dark-on-surface" data-design-text-token="display-md">Nguyen Van Minh</h1>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-dark-surface-subtle border border-dark-outline-strong font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">
+                <span class="w-2 h-2 rounded-full bg-emerald-success" aria-hidden="true"></span>Open to Internship / Fresher Roles
+              </span>
+            </div>
+            <p class="font-code text-code-md text-dark-secondary" data-design-text-token="code-md">&gt; Full-Stack &amp; DevOps Engineer (IT Senior)</p>
+            <p class="font-body text-body-md text-dark-on-surface-muted max-w-prose" data-design-text-token="body-md">
+              Building grounded developer tools, resilient microservices, and clean TypeScript web apps at HCMUT.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-sm shrink-0">
+          <a href="#" aria-label="GitHub" class="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span>
+          </a>
+          <a href="#" aria-label="LinkedIn" class="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">link</span>
+          </a>
+          <a href="#" aria-label="Email" class="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 3. Verified Tech Stack Matrix -->
+      <section aria-label="Verified Tech Stack" class="flex flex-col gap-md">
+        <h2 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Verified Tech Stack Matrix</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+          <div class="bg-dark-surface border border-dark-outline rounded p-lg flex flex-col gap-md">
+            <span class="font-code text-code-sm text-dark-secondary uppercase" data-design-text-token="code-sm">Core</span>
+            <div class="flex flex-wrap gap-xs">
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">TypeScript</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Next.js 15</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Go</span>
+            </div>
+          </div>
+          <div class="bg-dark-surface border border-dark-outline rounded p-lg flex flex-col gap-md">
+            <span class="font-code text-code-sm text-dark-secondary uppercase" data-design-text-token="code-sm">Backend &amp; DB</span>
+            <div class="flex flex-wrap gap-xs">
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">NestJS</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">PostgreSQL</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Prisma</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Redis</span>
+            </div>
+          </div>
+          <div class="bg-dark-surface border border-dark-outline rounded p-lg flex flex-col gap-md">
+            <span class="font-code text-code-sm text-dark-secondary uppercase" data-design-text-token="code-sm">DevOps &amp; AI</span>
+            <div class="flex flex-wrap gap-xs">
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Docker</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">GitHub Actions</span>
+              <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface">Gemini API</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Featured Projects Showcase (2-column dark cards) -->
+      <section aria-label="Featured Projects" class="flex flex-col gap-lg">
+        <h2 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Featured Projects Showcase</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg items-stretch">
+          <!-- Card 1 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface border border-dark-outline hover:border-electric-indigo rounded p-xl flex flex-col justify-between gap-lg transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-center justify-between gap-sm">
+                <h3 class="font-code text-code-md text-dark-on-surface" data-design-text-token="code-md">alpha/gitfolio-ai</h3>
+                <span class="font-code text-code-sm text-dark-secondary tabular-nums" data-design-text-token="code-sm">★ 128</span>
+              </header>
+              <p class="font-body text-body-md text-dark-on-surface-muted" data-design-text-token="body-md">
+                AI portfolio &amp; CV generator grounded in AST and package.json inspection with zero hallucination.
+              </p>
+              <ul class="list-disc pl-lg font-body text-body-md text-dark-on-surface flex flex-col gap-xs">
+                <li>Reduced student CV drafting time from 3 hours to under 5 minutes.</li>
+                <li>Deterministic A4 ATS PDF export pipeline with sub-1.8s render latency.</li>
+              </ul>
+            </div>
+            <footer class="flex items-center justify-between gap-md pt-md border-t border-dark-outline">
+              <div class="flex flex-wrap gap-xs">
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">Next.js</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">TypeScript</span>
+              </div>
+              <a href="#" class="font-label text-label-sm text-dark-secondary hover:underline shrink-0" data-design-text-token="label-sm">Source Code ↗</a>
+            </footer>
+          </article>
+
+          <!-- Card 2 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface border border-dark-outline hover:border-electric-indigo rounded p-xl flex flex-col justify-between gap-lg transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-center justify-between gap-sm">
+                <h3 class="font-code text-code-md text-dark-on-surface" data-design-text-token="code-md">alpha/smart-campus-api</h3>
+                <span class="font-code text-code-sm text-dark-secondary tabular-nums" data-design-text-token="code-sm">★ 42</span>
+              </header>
+              <p class="font-body text-body-md text-dark-on-surface-muted" data-design-text-token="body-md">
+                NestJS &amp; Redis microservice broadcasting live campus shuttle GPS and classroom occupancy.
+              </p>
+              <ul class="list-disc pl-lg font-body text-body-md text-dark-on-surface flex flex-col gap-xs">
+                <li>Handled 4,000+ daily active students with WebSocket pub/sub fan-out.</li>
+                <li>Automated integration tests and Docker builds via GitHub Actions.</li>
+              </ul>
+            </div>
+            <footer class="flex items-center justify-between gap-md pt-md border-t border-dark-outline">
+              <div class="flex flex-wrap gap-xs">
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">NestJS</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">Redis</span>
+              </div>
+              <a href="#" class="font-label text-label-sm text-dark-secondary hover:underline shrink-0" data-design-text-token="label-sm">Source Code ↗</a>
+            </footer>
+          </article>
+
+          <!-- Card 3 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface border border-dark-outline hover:border-electric-indigo rounded p-xl flex flex-col justify-between gap-lg transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-center justify-between gap-sm">
+                <h3 class="font-code text-code-md text-dark-on-surface" data-design-text-token="code-md">alpha/dev-metrics-cli</h3>
+                <span class="font-code text-code-sm text-dark-secondary tabular-nums" data-design-text-token="code-sm">★ 19</span>
+              </header>
+              <p class="font-body text-body-md text-dark-on-surface-muted" data-design-text-token="body-md">
+                Zero-dependency Go CLI analyzing local git commit logs for PR cycle time and code churn.
+              </p>
+              <ul class="list-disc pl-lg font-body text-body-md text-dark-on-surface flex flex-col gap-xs">
+                <li>Parsed 50,000+ commits in under 120ms using concurrent worker pools.</li>
+                <li>Outputs structured JSON and terminal sparkline summaries for CI.</li>
+              </ul>
+            </div>
+            <footer class="flex items-center justify-between gap-md pt-md border-t border-dark-outline">
+              <div class="flex flex-wrap gap-xs">
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">Go</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">Git</span>
+              </div>
+              <a href="#" class="font-label text-label-sm text-dark-secondary hover:underline shrink-0" data-design-text-token="label-sm">Source Code ↗</a>
+            </footer>
+          </article>
+
+          <!-- Card 4 -->
+          <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface border border-dark-outline hover:border-electric-indigo rounded p-xl flex flex-col justify-between gap-lg transition-colors duration-state-change h-full">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-center justify-between gap-sm">
+                <h3 class="font-code text-code-md text-dark-on-surface" data-design-text-token="code-md">alpha/campus-bus-tracker</h3>
+                <span class="font-code text-code-sm text-dark-secondary tabular-nums" data-design-text-token="code-sm">★ 11</span>
+              </header>
+              <p class="font-body text-body-md text-dark-on-surface-muted" data-design-text-token="body-md">
+                FastAPI GTFS-RT ingestion service with Leaflet live map and Docker Compose deployment.
+              </p>
+              <ul class="list-disc pl-lg font-body text-body-md text-dark-on-surface flex flex-col gap-xs">
+                <li>Normalized protobuf transit feeds into PostgreSQL spatial queries.</li>
+                <li>Cut cold-start API response time by 45% with async connection pooling.</li>
+              </ul>
+            </div>
+            <footer class="flex items-center justify-between gap-md pt-md border-t border-dark-outline">
+              <div class="flex flex-wrap gap-xs">
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">FastAPI</span>
+                <span class="font-code text-code-sm px-sm py-xs rounded-xs bg-dark-background border border-dark-outline text-dark-on-surface-muted">Docker</span>
+              </div>
+              <a href="#" class="font-label text-label-sm text-dark-secondary hover:underline shrink-0" data-design-text-token="label-sm">Source Code ↗</a>
+            </footer>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- 5. Subtle Dark Footer -->
+    <footer class="border-t border-dark-outline py-xl">
+      <div class="max-w-[1000px] mx-auto px-xl flex items-center justify-between">
+        <span class="font-code text-code-sm text-dark-on-surface-muted" data-design-text-token="code-sm">Built with GitFolio AI · Grounded in GitHub</span>
+        <span class="font-code text-code-sm text-dark-secondary" data-design-text-token="code-sm">developer-dark</span>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>
