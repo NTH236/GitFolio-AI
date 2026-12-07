@@ -27,13 +27,15 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 
 ```text
 /
-├── agent/                          # Coding Agent framework, templates, metrics & Stitch UI references
+├── agent/                          # Coding Agent & Independent QA framework, reports, metrics & Stitch UI references
 │   ├── AGENTS.md                   # This operating rulebook
 │   ├── TASK_BACKLOG.md             # Master 10-task sprint plan & pass criteria (TASK-00..TASK-09)
-│   ├── TASK_REPORT_TEMPLATE.md     # Required per-task report template
+│   ├── TASK_REPORT_TEMPLATE.md     # Required per-task Coding Agent report template
+│   ├── TEST_REPORT_TEMPLATE.md     # Required per-task Independent QA Test Report template
 │   ├── AGENT_METRICS.csv           # Cumulative quantitative evaluation log
 │   ├── UI_STITCH_PROMPTS.md        # Standardized Google Stitch prompts per page
-│   ├── task_reports/               # Auto-generated TASK-XX_<slug>.md reports
+│   ├── task_reports/               # Auto-generated Coding Agent reports (TASK-XX_<slug>.md)
+│   ├── test_reports/               # Independent QA system & bug-fix retest reports (TEST-TASK-XX_<slug>.md)
 │   └── ui_references/              # Exported Stitch UI mockups / HTML references
 ├── doc/                            # Immutable project specification baseline (en/ & vi/)
 ├── prisma/
@@ -104,7 +106,7 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 2. **Strict Layer Separation:** API route handlers MUST remain thin (Auth → Zod validate → call `src/services/` or `src/agent/` → return JSON). Never place Prisma queries or LLM calls inside Client Components.
 3. **No Local LLMs:** Never introduce Ollama or local model weights; use Vercel AI SDK (`@ai-sdk/google` primary, `@ai-sdk/groq` fallback).
 4. **No Headless Browsers for PDF:** Use `@react-pdf/renderer` (never install Puppeteer/Chromium for CV export).
-5. **Security:** Never hardcode secrets, never commit `.env*`, always validate inputs with Zod, never expose raw stack traces to clients.
+5. **Security & `.env` Privacy:** Never hardcode secrets, never commit `.env*`, **NEVER read, inspect, or print the contents of `.env`** (only reference `.env.example`), always validate inputs with Zod, never expose raw stack traces to clients. For local secret checks, ALWAYS run `gitleaks protect --staged --redact` and `gitleaks git . --redact` (never `--no-git` against local `.env`).
 6. **Git Discipline:** Strictly obey `doc/en/GIT_WORK_FLOW.md`:
    * Never push to `main` or `develop`.
    * Always work on `feature/*`, `fix/*`, `chore/*`, `docs/*`, or `refactor/*`.
@@ -119,8 +121,9 @@ At the end of **EVERY** assigned task (before opening the Pull Request):
 2. **Verbatim Prompt Rule:** Copy the user's exact prompt(s) word-for-word into Section 1 (`Prompt Log`), including BOTH the initial standardized prompt AND every subsequent fix/clarification prompt in that task session. **NEVER rewrite, polish, omit, or fabricate user prompts.**
 3. Record actual command outputs for `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage`, `gitleaks`, and `docker build` (do not guess or invent numbers).
 4. Append exactly 1 corresponding row to `agent/AGENT_METRICS.csv`.
-5. **Living Update Rule (Post-Review / Post-Commit Fixes):** Whenever a code review finding, CI failure, runtime bug, or follow-up adjustment occurs for an existing task `TASK-XX`, **NEVER create a second report file** (e.g., `TASK-XX_v2.md`). Instead:
-   * Append a dated `### Update #N (YYYY-MM-DD)` entry inside **Section 6 (`Post-Review Updates & Incident Log`)** of the **SAME** `agent/task_reports/TASK-XX_<slug>.md` file.
+5. **Living Update Rule (Post-Review / Post-Commit & QA Bug Fixes):** Whenever a code review finding, Independent QA defect (`BUG-XX-YY` in `agent/test_reports/TEST-TASK-XX_<slug>.md`), CI failure, runtime bug, or follow-up adjustment occurs for an existing task `TASK-XX`, **NEVER create a second report file** (e.g., `TASK-XX_v2.md`). Instead:
+   * Append a dated `### Update #N (YYYY-MM-DD)` entry inside **Section 6 (`Post-Review Updates & Incident Log`)** of the **SAME** `agent/task_reports/TASK-XX_<slug>.md` file (referencing any `BUG-XX-YY` IDs fixed).
+   * The Independent QA Agent similarly appends `### Retest Update #N (YYYY-MM-DD)` inside **Section 4** of the **SAME** `agent/test_reports/TEST-TASK-XX_<slug>.md` file rather than creating a second test file.
    * Include the verbatim follow-up prompt (if any), root cause / issue description, exact files & commit SHAs changed, and re-verified quality gate results.
    * Update the existing `TASK-XX` row in `agent/AGENT_METRICS.csv` (`prompt_iterations`, `human_intervention`, `notes`) so cumulative metrics stay truthful.
 6. Commit the task report and CSV update cleanly (e.g., `docs(eval): append Update #N to TASK-XX report and refresh agent metrics`).

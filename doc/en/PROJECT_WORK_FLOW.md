@@ -41,27 +41,33 @@ Every feature or bug fix follows the exact loop below:
 [Step 3: Scoped Implementation] ──► Strict TypeScript + Zod + Approved Tech Stack only
         │
         ▼
-[Step 4: Automated Local Verification] ──► pnpm lint && pnpm typecheck && pnpm test (Exit 0 required)
+[Step 4: Automated Local Verification] ──► pnpm lint && pnpm typecheck && pnpm test:coverage (Exit 0 required)
         │
         ▼
-[Step 5: Task Report, Verbatim Prompt Log, Commits & PR] ──► Write agent/task_reports/TASK-XX.md + update agent/AGENT_METRICS.csv
+[Step 5: Task Report, Verbatim Prompt Log, Commits & PR] ──► agent/task_reports/TASK-XX.md + agent/AGENT_METRICS.csv
         │
         ▼
-[Step 6: CI Gate + Human Review + Merge & Deploy] ──► GitHub Actions GREEN ──► Squash-Merge to develop
+[Step 6: Independent QA Testing & Bug-Fix Loop] ──► QA Agent (Claude) writes & runs agent/test_reports/TEST-TASK-XX.md
+        │  (If BUG found: Coding Agent fixes + appends Update #N; QA retests + appends Retest Update #N in same files)
+        ▼
+[Step 7: CI Gate + Human Review + Merge & Deploy] ──► GitHub Actions GREEN ──► Squash-Merge to develop
 ```
 
 ### Detailed Step Rules
-* **Step 1 — Context Grounding:** Read `agent/AGENTS.md` first, then identify the exact `FR-XX`, affected UML diagrams, UI mockups in `agent/ui_references/`, and target files. Do not guess database column names or API contracts; verify them against `DIAGRAM.md` and `prisma/schema.prisma`.
+* **Step 1 — Context Grounding:** Read `agent/AGENTS.md` first, then identify the exact `FR-XX`, affected UML diagrams, UI mockups in `agent/ui_references/`, and target files. Do not guess database column names or API contracts; verify them against `DIAGRAM.md` and `prisma/schema.prisma`. Never read `.env`.
 * **Step 2 — Branching & Planning:** Checkout a clean branch from `origin/develop` per `GIT_WORK_FLOW.md`. Outline exact files to create/edit and test cases to add.
 * **Step 3 — Scoped Implementation:** Keep business logic decoupled inside `src/services/` and `src/agent/` (never embed raw LLM prompts or SQL logic inside React components or thin API route handlers).
-* **Step 4 — Local Self-Verification:** Run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. If any check fails, fix and re-run before committing.
+* **Step 4 — Local Self-Verification:** Run `pnpm lint`, `pnpm typecheck`, and `pnpm test:coverage`. If any check fails, fix and re-run before committing.
 * **Step 5 — Task Report, Prompt Log & Pull Request:**
   1. Generate `agent/task_reports/TASK-XX_<short-slug>.md` using `agent/TASK_REPORT_TEMPLATE.md`.
   2. Copy **all user prompts verbatim** (initial standardized prompt + every follow-up fix prompt) into the `Prompt Log` section without rewriting or fabricating them.
   3. Append 1 summary row to `agent/AGENT_METRICS.csv`.
-  4. **Living Update Rule:** If post-review defects, CI failures, or follow-up fixes occur for an existing `TASK-XX`, NEVER create a duplicate report file—append a dated `### Update #N` entry inside Section 6 of the same `agent/task_reports/TASK-XX_<short-slug>.md` file and update its `agent/AGENT_METRICS.csv` row.
+  4. **Living Update Rule:** If post-review defects, Independent QA bugs, CI failures, or follow-up fixes occur for an existing `TASK-XX`, NEVER create a duplicate report file—append a dated `### Update #N` entry inside Section 6 of the same `agent/task_reports/TASK-XX_<short-slug>.md` file and update its `agent/AGENT_METRICS.csv` row.
   5. Write atomic English Conventional Commits, push branch, and open PR into `develop`.
-* **Step 6 — CI Gate, Human Review & Promotion:** Human reviewer inspects diff for logic/security edge cases, confirms GitHub Actions CI is green, updates final CI status in the task report if needed, merges to `develop` (auto-deploys Staging), and promotes `develop` → `main` at milestone boundaries.
+* **Step 6 — Independent QA Testing & Retest Loop (Multi-Agent Separation of Concerns):**
+  1. An independent QA/Tester Agent (e.g., Claude Desktop) generates the spec-based system, edge-case, security, and NFR test plan and logs results in `agent/test_reports/TEST-TASK-XX_<short-slug>.md` using `agent/TEST_REPORT_TEMPLATE.md`.
+  2. If defects (`BUG-XX-01`, …) are found, the Coding Agent resolves them on the same PR branch and appends `### Update #N` to `TASK-XX_<short-slug>.md`; the QA Agent then re-verifies the fix and appends `### Retest Update #N` inside Section 4 of the **same** `TEST-TASK-XX_<short-slug>.md` file.
+* **Step 7 — CI Gate, Human Review & Promotion:** Human reviewer inspects diff for logic/security edge cases, confirms GitHub Actions CI is green and QA verdict is `PASS`, merges to `develop` (auto-deploys Staging), and promotes `develop` → `main` at milestone boundaries.
 
 ---
 
