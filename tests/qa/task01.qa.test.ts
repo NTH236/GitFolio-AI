@@ -726,7 +726,11 @@ describe("QA TASK-01 D: static UI, migration and dependency contracts", () => {
     expect(layout).toContain("lg:w-sidebar");
     expect(layout).toContain('redirect("/")');
     expect(layout).toContain("signOut({ redirectTo: \"/\" })");
-    expect(layout).toContain("10 / 10 AI analyses left today");
+    // Updated in TASK-04: static "10 / 10 AI analyses left today" placeholder replaced by live SidebarQuotaIndicator
+    expect(layout).toContain("checkDailyAnalysisQuota");
+    expect(layout).toContain("SidebarQuotaIndicator");
+    const quotaIndicator = readProjectFile("src/components/dashboard/SidebarQuotaIndicator.tsx");
+    expect(quotaIndicator).toContain("AI analyses left today");
     expect(layout).toContain("@{username}");
     expect(layout).not.toContain("cdn.tailwindcss.com");
 
