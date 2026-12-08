@@ -399,10 +399,12 @@ describe("analyzeRepositoryWithAgent", () => {
     const fakeOpenAi = ["sk-proj-", "abcdefghijklmnopqrstuvwxyz1234567890"].join("");
     const fakeAws = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
     const fakeSlack = ["xoxb-", "123456789012-abcdefghijklmnop"].join("");
-    const raw = `api_key=secret_123 Bearer tok_abc ${fakeGoogle} ${fakePat} ${fakeOpenAi} ${fakeAws} ${fakeSlack}`;
+    const raw = `api_key=secret_123 api_key="quoted_secret_1" token='single_secret_2' Bearer tok_abc ${fakeGoogle} ${fakePat} ${fakeOpenAi} ${fakeAws} ${fakeSlack}`;
     const cleaned = sanitizeSensitiveText(raw);
 
     expect(cleaned).not.toContain("secret_123");
+    expect(cleaned).not.toContain("quoted_secret_1");
+    expect(cleaned).not.toContain("single_secret_2");
     expect(cleaned).not.toContain("tok_abc");
     expect(cleaned).not.toContain(fakeGoogle);
     expect(cleaned).not.toContain(fakePat);

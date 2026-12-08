@@ -159,7 +159,7 @@ const SENSITIVE_TOKEN_PATTERNS: readonly RegExp[] = [
   /AKIA[0-9A-Z]{16}/g,
   /xox[baprs]-[0-9A-Za-z-]{10,}/g,
   /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
-  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*)[^\s&'"]+/gi,
+  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*['"]?)[^\s&'"]+/gi,
 ];
 
 export function sanitizeSensitiveText(input: string): string {
@@ -412,38 +412,44 @@ async function hydrateMinimalEvidenceIfEmpty(
   evidence: EvidenceCollector
 ): Promise<void> {
   const snapshot = evidence.getSnapshot();
-  if (snapshot.filesRead.length > 0 || Object.keys(snapshot.languages).length > 0) {
+  const needsLanguages = Object.keys(snapshot.languages).length === 0;
+  const needsFiles = snapshot.filesRead.length === 0;
+  if (!needsLanguages && !needsFiles) {
     return;
   }
 
   const execCtx = { toolCallId: "tc_grounding_safety_net", messages: [], context: {} };
 
-  try {
-    await tools.get_repo_languages.execute!({}, execCtx);
-  } catch {
-    // Best-effort safety-net hydration
-  }
-
-  let candidatePaths: string[] = [];
-  try {
-    const treeResult = await tools.get_repo_tree.execute!({}, execCtx);
-    if (treeResult && typeof treeResult === "object" && "entries" in treeResult) {
-      const treeEntries = (treeResult as { entries?: Array<{ path: string }> }).entries ?? [];
-      const treeSet = new Set(treeEntries.map((e) => e.path));
-      candidatePaths = SAFETY_NET_MANIFEST_CANDIDATES.filter((p) => treeSet.has(p)).slice(0, 5);
+  if (needsLanguages) {
+    try {
+      await tools.get_repo_languages.execute!({}, execCtx);
+    } catch {
+      // Best-effort safety-net hydration
     }
-  } catch {
-    // Best-effort safety-net hydration
   }
 
-  if (candidatePaths.length === 0) {
-    candidatePaths = ["package.json", "README.md"];
-  }
+  if (needsFiles) {
+    let candidatePaths: string[] = [];
+    try {
+      const treeResult = await tools.get_repo_tree.execute!({}, execCtx);
+      if (treeResult && typeof treeResult === "object" && "entries" in treeResult) {
+        const treeEntries = (treeResult as { entries?: Array<{ path: string }> }).entries ?? [];
+        const treeSet = new Set(treeEntries.map((e) => e.path));
+        candidatePaths = SAFETY_NET_MANIFEST_CANDIDATES.filter((p) => treeSet.has(p)).slice(0, 5);
+      }
+    } catch {
+      // Best-effort safety-net hydration
+    }
 
-  try {
-    await tools.read_key_files.execute!({ paths: candidatePaths }, execCtx);
-  } catch {
-    // Best-effort safety-net hydration
+    if (candidatePaths.length === 0) {
+      candidatePaths = ["package.json", "README.md"];
+    }
+
+    try {
+      await tools.read_key_files.execute!({ paths: candidatePaths }, execCtx);
+    } catch {
+      // Best-effort safety-net hydration
+    }
   }
 }
 
@@ -801,14 +807,17 @@ export async function analyzeRepositoryWithAgent(
       evidence.getSnapshot()
     );
 
-    if (groundedResult.techStack.length === 0) {
+    const finalValidation = analysisResultSchema.safeParse(groundedResult);
+    if (!finalValidation.success) {
       const zeroEvidenceErr = new AgentSchemaValidationError({
         attempts: attempt,
-        issues: ["No verified technology evidence available to ground analysis"],
+        issues: finalValidation.error.issues.map(
+          (issue) => `${issue.path.join(".") || "root"}: ${issue.message}`
+        ),
       });
       emitTelemetryLog({
         level: "error",
-        message: "AI repository analysis rejected due to zero verified grounding evidence",
+        message: "AI repository analysis rejected because grounded output violated schema",
         repositoryId: params.repositoryId,
         repoFullName,
         providerUsed: provider,
