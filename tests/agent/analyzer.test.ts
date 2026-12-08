@@ -1,0 +1,406 @@
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError, type LanguageModel } from "ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  AgentProviderError,
+  AgentSchemaValidationError,
+  analyzeRepositoryWithAgent,
+  sanitizeSensitiveText,
+  type AgentGenerateFn,
+} from "@/agent/analyzer";
+import type { AnalysisResult } from "@/agent/schemas";
+import type { RepoInspectorOctokit } from "@/agent/tools";
+import { logger } from "@/lib/logger";
+
+const FAKE_MODEL = { specificationVersion: "v3", provider: "google", modelId: "gemini-2.5-flash" } as unknown as LanguageModel;
+
+function makeMockOctokit(): RepoInspectorOctokit {
+  return {
+    git: {
+      getTree: vi.fn().mockResolvedValue({
+        data: {
+          tree: [
+            { path: "package.json", type: "blob", size: 320 },
+            { path: "README.md", type: "blob", size: 500 },
+          ],
+          truncated: false,
+        },
+      }),
+    },
+    repos: {
+      getContent: vi.fn().mockImplementation(async ({ path }: { path: string }) => {
+        if (path === "package.json") {
+          return {
+            data: {
+              type: "file",
+              encoding: "base64",
+              content: Buffer.from(
+                JSON.stringify({
+                  dependencies: { next: "^15.5.0", react: "^19.0.0", "@prisma/client": "^6.19.3" },
+                }),
+                "utf8"
+              ).toString("base64"),
+            },
+          };
+        }
+        return {
+          data: {
+            type: "file",
+            encoding: "base64",
+            content: Buffer.from("# GitFolio AI\nAutomated developer portfolio.", "utf8").toString(
+              "base64"
+            ),
+          },
+        };
+      }),
+      listLanguages: vi.fn().mockResolvedValue({
+        data: { TypeScript: 42000, CSS: 3000 },
+      }),
+      listCommits: vi.fn().mockResolvedValue({
+        data: [
+          {
+            sha: "9e4a4c0111111111111111111111111111111111",
+            commit: {
+              message: "feat(github): implement FR-02 repository sync",
+              author: { date: "2026-12-08T11:00:00Z" },
+            },
+          },
+        ],
+      }),
+    },
+  };
+}
+
+function makeRawOutput(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
+  return {
+    projectTitle: "GitFolio AI",
+    oneLineSummary: "Automated developer CV, README, and portfolio generator grounded in GitHub repos.",
+    problemSolved: "Eliminates manual CV and README authoring from scattered repositories.",
+    architectureSummary: "Next.js App Router modular monolith with Prisma ORM and bounded AI tools.",
+    techStack: ["Next.js", "React", "TypeScript", "Prisma", "Kubernetes"],
+    cvHighlights: [
+      "Built Next.js 15 App Router full-stack web application with strict TypeScript.",
+      "Designed relational PostgreSQL data layer using Prisma ORM.",
+      "Implemented bounded Octokit repository inspection for grounded summaries.",
+    ],
+    readmeDraft: {
+      badges: ["Next.js", "TypeScript", "Prisma"],
+      features: ["GitHub repository sync", "Automated CV highlights"],
+      prerequisites: ["Node.js 24 LTS"],
+      installationSteps: ["pnpm install", "pnpm dev"],
+      usageExample: "pnpm dev",
+    },
+    evidenceFiles: ["package.json", "README.md", "src/hallucinated.ts"],
+    confidenceScore: 0.91,
+    ...overrides,
+  };
+}
+
+describe("analyzeRepositoryWithAgent", () => {
+  const originalGeminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalGeminiKey === undefined) {
+      delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    } else {
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalGeminiKey;
+    }
+  });
+
+  it("executes multi-step tool inspection, grounds techStack & evidenceFiles, and emits FR-08 structured telemetry", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    const octokit = makeMockOctokit();
+
+    const generateFn: AgentGenerateFn = vi.fn().mockImplementation(async (request) => {
+      expect(request.maxRetries).toBe(0);
+      expect(request.abortSignal).toBeInstanceOf(AbortSignal);
+      expect(Object.keys(request.tools)).toEqual([
+        "get_repo_tree",
+        "read_key_files",
+        "get_repo_languages",
+        "get_recent_commits",
+      ]);
+
+      // Simulate agent invoking bounded tools during reasoning steps
+      const execCtx = { toolCallId: "tc_sim", messages: [], context: {} };
+      await request.tools.get_repo_tree.execute!({}, execCtx);
+      await request.tools.get_repo_languages.execute!({}, execCtx);
+      await request.tools.read_key_files.execute!(
+        { paths: ["package.json", "README.md"] },
+        execCtx
+      );
+      await request.tools.get_recent_commits.execute!({ limit: 5 }, execCtx);
+
+      return {
+        output: makeRawOutput(),
+        usage: { inputTokens: 1400, outputTokens: 520, totalTokens: 1920 },
+        toolCalls: [{}, {}, {}, {}],
+      };
+    });
+
+    const analysis = await analyzeRepositoryWithAgent({
+      repositoryId: "repo_1",
+      owner: "NTH236",
+      repo: "GitFolio-AI",
+      branch: "develop",
+      description: "Automated developer portfolio generator",
+      primaryLanguage: "TypeScript",
+      model: FAKE_MODEL,
+      octokit,
+      generateFn,
+    });
+
+    expect(analysis.providerUsed).toBe("GEMINI");
+    // "Kubernetes" filtered out; verified stack kept
+    expect(analysis.result.techStack).toEqual(["Next.js", "React", "TypeScript", "Prisma"]);
+    // Fabricated file removed; only actually read files kept
+    expect(analysis.result.evidenceFiles).toEqual(["package.json", "README.md"]);
+    expect(analysis.telemetry).toMatchObject({
+      promptTokens: 1400,
+      completionTokens: 520,
+      totalTokens: 1920,
+      toolCallsCount: 4,
+      schemaValid: true,
+      ungroundedFilteredCount: 1,
+    });
+
+    expect(infoSpy).toHaveBeenCalledWith(
+      "AI repository analysis completed",
+      expect.objectContaining({
+        repositoryId: "repo_1",
+        repoFullName: "NTH236/GitFolio-AI",
+        providerUsed: "GEMINI",
+        fallbackTriggered: false,
+        promptTokens: 1400,
+        completionTokens: 520,
+        totalTokens: 1920,
+        toolCallsCount: 4,
+        schemaValid: true,
+        ungroundedFilteredCount: 1,
+      })
+    );
+  });
+
+  it("retries once automatically when attempt #1 fails Zod validation and succeeds on attempt #2", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+
+    const generateFn = vi
+      .fn<AgentGenerateFn>()
+      .mockResolvedValueOnce({
+        output: makeRawOutput({ oneLineSummary: "z".repeat(200) }),
+        usage: { inputTokens: 800, outputTokens: 300, totalTokens: 1100 },
+        steps: [{ toolCalls: [{}, {}] }],
+      })
+      .mockImplementationOnce(async (request) => {
+        expect(request.prompt).toContain("Previous output failed schema validation");
+        return {
+          output: makeRawOutput({ techStack: ["TypeScript"] }),
+          usage: { inputTokens: 900, outputTokens: 350, totalTokens: 1250 },
+          steps: [{ toolCalls: [{}] }],
+        };
+      });
+
+    const outcome = await analyzeRepositoryWithAgent({
+      repositoryId: "repo_retry",
+      owner: "NTH236",
+      repo: "GitFolio-AI",
+      initialLanguages: { TypeScript: 10000 },
+      model: FAKE_MODEL,
+      octokit: makeMockOctokit(),
+      generateFn,
+    });
+
+    expect(generateFn).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    expect(outcome.telemetry.promptTokens).toBe(1700);
+    expect(outcome.telemetry.completionTokens).toBe(650);
+    expect(outcome.telemetry.toolCallsCount).toBe(3);
+    expect(outcome.telemetry.schemaValid).toBe(true);
+  });
+
+  it("retries once on NoObjectGeneratedError / NoOutputGeneratedError and throws AgentSchemaValidationError if both fail", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+
+    const generateFn = vi
+      .fn<AgentGenerateFn>()
+      .mockRejectedValueOnce(
+        new NoObjectGeneratedError({
+          message: "No object generated",
+          response: { id: "r1", timestamp: new Date(), modelId: "gemini-2.5-flash" },
+          usage: {
+            inputTokens: 100,
+            inputTokenDetails: { noCacheTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            outputTokens: 20,
+            outputTokenDetails: { textTokens: 20, reasoningTokens: 0 },
+            totalTokens: 120,
+          },
+          finishReason: "stop",
+        })
+      )
+      .mockResolvedValueOnce({
+        get output() {
+          throw new NoOutputGeneratedError({ message: "No structured output produced" });
+        },
+        usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150 },
+        toolCalls: [],
+      });
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_fail_schema",
+        owner: "NTH236",
+        repo: "broken-output",
+        model: FAKE_MODEL,
+        octokit: makeMockOctokit(),
+        generateFn,
+      })
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AgentSchemaValidationError);
+      const schemaErr = error as AgentSchemaValidationError;
+      expect(schemaErr.attempts).toBe(2);
+      expect(schemaErr.issues.length).toBeGreaterThan(0);
+      return true;
+    });
+
+    expect(generateFn).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("structured output"),
+      expect.objectContaining({
+        repositoryId: "repo_fail_schema",
+        schemaValid: false,
+        errorType: "AgentSchemaValidationError",
+      })
+    );
+  });
+
+  it("classifies HTTP 429 rate-limit, HTTP 503 service unavailable, and timeout errors into AgentProviderError without retrying", async () => {
+    const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+
+    // 429 Rate limit
+    const fakeGoogleKey = ["AIza", "SyFakeSecretKey1234567890abcd"].join("");
+    const rateLimitFn = vi.fn<AgentGenerateFn>().mockRejectedValueOnce(
+      new APICallError({
+        message: `Quota exceeded for key=${fakeGoogleKey}`,
+        url: "https://generativelanguage.googleapis.com/v1beta/models",
+        requestBodyValues: {},
+        statusCode: 429,
+        isRetryable: true,
+      })
+    );
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_429",
+        owner: "NTH236",
+        repo: "GitFolio-AI",
+        model: FAKE_MODEL,
+        octokit: makeMockOctokit(),
+        generateFn: rateLimitFn,
+      })
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AgentProviderError);
+      const err = error as AgentProviderError;
+      expect(err.provider).toBe("GEMINI");
+      expect(err.statusCode).toBe(429);
+      expect(err.isRateLimit).toBe(true);
+      expect(err.isTimeout).toBe(false);
+      expect(err.message).not.toContain(fakeGoogleKey);
+      return true;
+    });
+    expect(rateLimitFn).toHaveBeenCalledTimes(1);
+
+    // 503 Service unavailable with secret scrubbing check
+    const unavailableFn = vi.fn<AgentGenerateFn>().mockRejectedValueOnce(
+      new APICallError({
+        message: "Service Unavailable with Authorization Bearer super_secret_token_999",
+        url: "https://generativelanguage.googleapis.com/v1beta/models",
+        requestBodyValues: {},
+        statusCode: 503,
+        isRetryable: true,
+      })
+    );
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_503",
+        owner: "NTH236",
+        repo: "GitFolio-AI",
+        model: FAKE_MODEL,
+        octokit: makeMockOctokit(),
+        generateFn: unavailableFn,
+      })
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AgentProviderError);
+      const err = error as AgentProviderError;
+      expect(err.statusCode).toBe(503);
+      expect(err.isRateLimit).toBe(false);
+      expect(err.isTimeout).toBe(false);
+      expect(err.message).not.toContain("super_secret_token_999");
+      expect(err.message).toContain("[REDACTED]");
+      return true;
+    });
+
+    // Timeout / AbortError
+    const timeoutErr = new Error("The operation was aborted due to timeout");
+    timeoutErr.name = "TimeoutError";
+    const timeoutFn = vi.fn<AgentGenerateFn>().mockRejectedValueOnce(timeoutErr);
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_timeout",
+        owner: "NTH236",
+        repo: "GitFolio-AI",
+        provider: "GROQ",
+        model: FAKE_MODEL,
+        octokit: makeMockOctokit(),
+        generateFn: timeoutFn,
+      })
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AgentProviderError);
+      const err = error as AgentProviderError;
+      expect(err.provider).toBe("GROQ");
+      expect(err.isTimeout).toBe(true);
+      expect(err.isRateLimit).toBe(false);
+      return true;
+    });
+
+    expect(errorSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails fast with AgentProviderError (401) when GOOGLE_GENERATIVE_AI_API_KEY is missing and no model is injected", async () => {
+    delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_nokey",
+        owner: "NTH236",
+        repo: "GitFolio-AI",
+        octokit: makeMockOctokit(),
+      })
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AgentProviderError);
+      const err = error as AgentProviderError;
+      expect(err.statusCode).toBe(401);
+      expect(err.isRateLimit).toBe(false);
+      return true;
+    });
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrubs API keys and tokens via sanitizeSensitiveText", () => {
+    const fakeKey = ["AIza", "SyAbCdEfGhIjKlMnOpQrStUvWx"].join("");
+    const raw = `Failed calling https://api.example.com?key=secret_123 with Bearer tok_abc and ${fakeKey}`;
+    const cleaned = sanitizeSensitiveText(raw);
+
+    expect(cleaned).not.toContain("secret_123");
+    expect(cleaned).not.toContain("tok_abc");
+    expect(cleaned).not.toContain(fakeKey);
+    expect(cleaned).toContain("[REDACTED]");
+  });
+});
