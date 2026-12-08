@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr04-resilience-fallback` |
 | **Pull Request** | `PENDING` (Target: `develop`; Milestone tag `v0.5.0` due upon merge) |
-| **Commit SHAs** | `45409fb` (`feat(fallback): add rolling 24h daily AI rate limiter service`), `19ea25f` (`feat(fallback): implement 3-tier resilience engine with SHA cache, Groq and rule fallback`), `c35cacc` (`feat(agent): add authenticated POST /api/agent/analyze endpoint`), `a8a4580` (`feat(ui): wire live dashboard analysis progress, re-analyze and real sidebar quota`), `9600840` (`test(fallback): add chaos, rate-limit and /api/agent/analyze security tests`), `5b80a6a` (`fix(fallback): resolve QA defects BUG-04-01 through BUG-04-04`) |
+| **Commit SHAs** | `45409fb` (`feat(fallback): add rolling 24h daily AI rate limiter service`), `19ea25f` (`feat(fallback): implement 3-tier resilience engine with SHA cache, Groq and rule fallback`), `c35cacc` (`feat(agent): add authenticated POST /api/agent/analyze endpoint`), `a8a4580` (`feat(ui): wire live dashboard analysis progress, re-analyze and real sidebar quota`), `9600840` (`test(fallback): add chaos, rate-limit and /api/agent/analyze security tests`), `5b80a6a` (`fix(fallback): resolve QA defects BUG-04-01 through BUG-04-04`), `ccf92bc` (`fix(fallback): persist durable rate-limit overwrite ledger across restarts and rule fallbacks`) |
 
 ---
 
@@ -172,4 +172,20 @@ Deliverables (Execute on a new GitFlow branch `feature/fr04-resilience-fallback`
   * `pnpm build`: `PASS` (`8.9s`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
 * **Next Action:** Trigger OpenCode Independent QA Retest Update #1.
+
+### Update #2 (2026-12-08)
+* **Trigger:** OpenCode Independent QA Retest Update #1 (`FAIL (Blocked)` — `40/42` QA tests passed; `BUG-04-01`, `BUG-04-03`, and `BUG-04-04` `VERIFIED`, while `BUG-04-02` remained `OPEN` due to two new probes: `TC-04-39` `RULE_FALLBACK` overwrite erasing prior AI quota and `TC-04-40` process restart resetting in-memory overwrite ledger).
+* **Fix Commit SHA:** `ccf92bc` (`fix(fallback): persist durable rate-limit overwrite ledger across restarts and rule fallbacks`)
+* **Root Causes & Fixes (Zero Schema/Package Drift):**
+  1. **`TC-04-39` (`RULE_FALLBACK` overwrite):** Updated `src/agent/fallback.ts` to inspect `existingForQuota` before EVERY upsert (including `RULE_FALLBACK`) and call `recordAnalysisRowUpdate(...)`, recording the displaced in-window `GEMINI`/`GROQ` timestamp and updating the bucket's anchor `(latestRowCreatedAtMs, latestRowProvider)`. Updated `getReconciledOverwriteTimestamps` in `src/services/rate-limit.service.ts` to verify non-AI anchors against `prisma.repoAnalysis.findUnique` rather than assuming missing timestamps from the `GEMINI`/`GROQ`-filtered `findMany` mean the row was deleted.
+  2. **`TC-04-40` (Process restart durability):** Replaced the process-memory-only `Map` in `src/services/rate-limit.service.ts` with an atomic temp-file-and-rename JSON ledger (`0o600`, configurable via `GITFOLIO_RATE_LIMIT_STORE_PATH`, default in `os.tmpdir()` with worker isolation under `VITEST`) that reloads directly from disk on every check/write and degrades gracefully to memory if the filesystem is read-only. Zero changes to `prisma/schema.prisma` or `package.json`.
+* **Regression Tests Added:** Expanded `tests/rate-limit.test.ts` with restart-durability (`vi.resetModules()`), `RULE_FALLBACK` overwrite preservation, DB-reset eviction, and corrupt-ledger recovery tests.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm vitest run tests/qa/task04.qa.test.ts`: `PASS` (`42/42` passed, including `TC-04-39` & `TC-04-40`)
+  * `pnpm test:coverage`: `PASS` (`259/259` passed across 17 test files); Overall `94.98%` Lines (`fallback.ts`: **`94.69%`**, `api/agent/analyze/route.ts`: **`97.43%`**, `rate-limit.service.ts`: **`87.23%`**, `logger.ts`: **`100%`**)
+  * `pnpm build`: `PASS` (`8.3s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
+* **Next Action:** Trigger OpenCode Independent QA Retest Update #2 (Loop 2 of max 2).
 
