@@ -1,0 +1,1 @@
+bug_id,task_id,test_case_id,severity,status,title,file_location,violated_spec,description_repro,expected_behavior,actual_behavior,found_date,fixed_commit,verified_date,reporter
