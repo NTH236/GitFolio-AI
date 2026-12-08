@@ -20,7 +20,7 @@
 | `TASK-01` | `feature/fr01-auth-and-landing` | `2026-12-06` – `2026-12-08` | `v0.1.0` (Tagged `a6c34c7`) | **DONE (PR #7 Merged, QA + CI PASS, 55/55)** |
 | `TASK-02` | `feature/fr02-github-repo-sync` | `2026-12-08` | — | **DONE (PR #8 Merged, QA + CI PASS, 117/117)** |
 | `TASK-03` | `feature/fr03-ai-repo-analyzer` | `2026-12-08` | — | **DONE (PR #9 Merged, CI PASS `1m58s`, QA PASS 9/9 VERIFIED, 199/199)** |
-| `TASK-04` | `feature/fr04-resilience-fallback` | `2026-12-08` | **`v0.5.0`** *(Tag upon PR #10 merge)* | **DONE (PR #10 CI PASS `2m10s`, QA PASS 4/4 VERIFIED, 265/265)** |
+| `TASK-04` | `feature/fr04-resilience-fallback` | `2026-12-08` | **`v0.5.0`** (Tagged `1c1b1c4`) | **DONE (PR #10 Merged, CI PASS `2m10s`, QA PASS 4/4 VERIFIED, 265/265)** |
 | `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-11` – `2026-12-12` | — | **NEXT** |
 | `TASK-06` | `feature/fr06-readme-studio` | `2026-12-12` – `2026-12-13` | — | Pending |
 | `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-13` – `2026-12-14` | **`v0.9.0`** | Pending |
@@ -76,7 +76,7 @@
 
 ---
 
-### `TASK-04` — 3-Tier Resilience, Rate Limiting (`FR-04`) & Live Analyze Flow *(COMPLETED — PR #10 Ready to Merge, Milestone `v0.5.0`)*
+### `TASK-04` — 3-Tier Resilience, Rate Limiting (`FR-04`) & Live Analyze Flow *(COMPLETED — PR #10 Merged, Tagged `v0.5.0`)*
 * **Scope:**
   * Implement `src/agent/fallback.ts` per `DIAGRAM.md` Diagrams 4–5: Tier-1 Commit-SHA DB cache (0 tokens), Tier-2 Groq fallback (`@ai-sdk/groq`) on Gemini `429`/`503`/timeout (>20s), Tier-3 deterministic rule-based parser (`RULE_FALLBACK`) using GitHub metadata + manifests + 500-char README snippet.
   * Implement `src/services/rate-limit.service.ts` enforcing **≤ 10 fresh AI analyses / user / 24h**.
