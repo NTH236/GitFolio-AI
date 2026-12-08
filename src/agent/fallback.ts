@@ -26,7 +26,7 @@ import {
   DAILY_AI_ANALYSIS_LIMIT,
   RATE_LIMIT_WINDOW_MS,
   checkDailyAnalysisQuota,
-  recordFreshAiAnalysisOverwrite,
+  recordAnalysisRowUpdate,
   type DailyAnalysisQuota,
 } from "@/services/rate-limit.service";
 
@@ -617,32 +617,28 @@ export async function analyzeRepositoryWithResilience(
   const latencyMs = computeLatency();
   const resultJson = finalAnalysis as unknown as Prisma.InputJsonValue;
 
-  // Detect whether this fresh AI upsert overwrites an existing in-window AI row so
-  // repeated forceRefresh calls still count toward the 10/24h daily limit.
-  const isFreshAiProvider = providerUsed === "GEMINI" || providerUsed === "GROQ";
-  let overwroteInWindowAiRow = false;
-  if (isFreshAiProvider) {
-    const existingForQuota = await prisma.repoAnalysis.findUnique({
-      where: {
-        repositoryId_commitSha: {
-          repositoryId: repo.id,
-          commitSha: repo.lastCommitSha,
-        },
+  // Inspect any existing row before upsert so overwriting an in-window GEMINI/GROQ
+  // row (by another AI run OR by RULE_FALLBACK) never erases performed AI quota usage.
+  const existingForQuota = await prisma.repoAnalysis.findUnique({
+    where: {
+      repositoryId_commitSha: {
+        repositoryId: repo.id,
+        commitSha: repo.lastCommitSha,
       },
-      select: {
-        providerUsed: true,
-        createdAt: true,
-      },
-    });
-    const windowStartMs = now.getTime() - RATE_LIMIT_WINDOW_MS;
-    if (
-      existingForQuota &&
-      (existingForQuota.providerUsed === "GEMINI" || existingForQuota.providerUsed === "GROQ") &&
-      existingForQuota.createdAt.getTime() >= windowStartMs
-    ) {
-      overwroteInWindowAiRow = true;
-    }
-  }
+    },
+    select: {
+      providerUsed: true,
+      createdAt: true,
+    },
+  });
+  const windowStartMs = now.getTime() - RATE_LIMIT_WINDOW_MS;
+  const displacedAiCreatedAt =
+    existingForQuota &&
+    (existingForQuota.providerUsed === "GEMINI" || existingForQuota.providerUsed === "GROQ") &&
+    existingForQuota.createdAt instanceof Date &&
+    existingForQuota.createdAt.getTime() >= windowStartMs
+      ? existingForQuota.createdAt
+      : null;
 
   // Persist analysis in repo_analyses (updating createdAt so forceRefresh counts in 24h window)
   const persisted = await prisma.repoAnalysis.upsert({
@@ -674,9 +670,15 @@ export async function analyzeRepositoryWithResilience(
     },
   });
 
-  if (overwroteInWindowAiRow) {
-    recordFreshAiAnalysisOverwrite(params.userId, repo.id, repo.lastCommitSha, now);
-  }
+  recordAnalysisRowUpdate({
+    userId: params.userId,
+    repositoryId: repo.id,
+    commitSha: repo.lastCommitSha,
+    newRowProvider: providerUsed,
+    newRowCreatedAt: now,
+    displacedAiCreatedAt,
+    now,
+  });
 
   // Seed initial readme_drafts ONLY if absent (never overwrite user edits)
   const existingDraft = await prisma.readmeDraft.findUnique({

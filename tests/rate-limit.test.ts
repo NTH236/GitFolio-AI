@@ -1,11 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const findManyMock = vi.fn();
+const findUniqueMock = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     repoAnalysis: {
       findMany: (...args: unknown[]) => findManyMock(...args),
+      findUnique: (...args: unknown[]) => findUniqueMock(...args),
     },
   },
 }));
@@ -16,14 +21,35 @@ import {
   RATE_LIMIT_WINDOW_MS,
   checkDailyAnalysisQuota,
   computeRetryAfterSeconds,
+  recordAnalysisRowUpdate,
   recordFreshAiAnalysisOverwrite,
 } from "@/services/rate-limit.service";
 
 const FIXED_NOW = new Date("2026-12-08T12:00:00.000Z");
 
 describe("rate-limit.service: checkDailyAnalysisQuota", () => {
+  const originalStorePath = process.env.GITFOLIO_RATE_LIMIT_STORE_PATH;
+  let tempLedgerPath: string;
+
+  beforeEach(() => {
+    tempLedgerPath = path.join(
+      os.tmpdir(),
+      `gitfolio-rate-limit-unit-${process.pid}-${Math.random().toString(16).slice(2)}.json`
+    );
+    process.env.GITFOLIO_RATE_LIMIT_STORE_PATH = tempLedgerPath;
+    findUniqueMock.mockResolvedValue(null);
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
+    if (existsSync(tempLedgerPath)) {
+      unlinkSync(tempLedgerPath);
+    }
+    if (originalStorePath === undefined) {
+      delete process.env.GITFOLIO_RATE_LIMIT_STORE_PATH;
+    } else {
+      process.env.GITFOLIO_RATE_LIMIT_STORE_PATH = originalStorePath;
+    }
   });
 
   it("allows analysis and returns full quota (10/10) when no AI analyses exist in rolling 24h window", async () => {
@@ -87,23 +113,65 @@ describe("rate-limit.service: checkDailyAnalysisQuota", () => {
     expect(err.message).toContain("10/10");
   });
 
-  it("tracks repeated in-window forceRefresh overwrites toward the 10/24h quota and reconciles cleanly", async () => {
-    for (let i = 0; i < 9; i += 1) {
+  it("tracks repeated in-window forceRefresh overwrites durably across restarts and RULE_FALLBACK overwrites", async () => {
+    for (let i = 0; i < 4; i += 1) {
       recordFreshAiAnalysisOverwrite("user_overwrite", "repo_1", "sha_1", FIXED_NOW);
     }
-    // 1 DB row at FIXED_NOW + 9 in-window overwrites = 10/10 used (blocked)
-    findManyMock.mockResolvedValueOnce([{ createdAt: FIXED_NOW }]);
-    const blocked = await checkDailyAnalysisQuota("user_overwrite", FIXED_NOW);
-    expect(blocked.allowed).toBe(false);
-    expect(blocked.used).toBe(10);
-    expect(blocked.remaining).toBe(0);
+    // 5th AI row is displaced by a RULE_FALLBACK overwrite 60s later
+    const ruleAt = new Date(FIXED_NOW.getTime() + 60_000);
+    recordAnalysisRowUpdate({
+      userId: "user_overwrite",
+      repositoryId: "repo_1",
+      commitSha: "sha_1",
+      newRowProvider: "RULE_FALLBACK",
+      newRowCreatedAt: ruleAt,
+      displacedAiCreatedAt: FIXED_NOW,
+      now: ruleAt,
+    });
 
-    // When DB has 0 rows in window, stale overwrites are automatically pruned
+    // Simulate process restart via module reset while DB holds the RULE_FALLBACK row
+    vi.resetModules();
+    const restarted = await import("@/services/rate-limit.service");
+
     findManyMock.mockResolvedValueOnce([]);
-    const reset = await checkDailyAnalysisQuota("user_overwrite", FIXED_NOW);
-    expect(reset.allowed).toBe(true);
-    expect(reset.used).toBe(0);
-    expect(reset.remaining).toBe(10);
+    findUniqueMock.mockResolvedValueOnce({
+      providerUsed: "RULE_FALLBACK",
+      createdAt: ruleAt,
+    });
+
+    const afterRuleQuota = await restarted.checkDailyAnalysisQuota(
+      "user_overwrite",
+      new Date(FIXED_NOW.getTime() + 120_000)
+    );
+    expect(afterRuleQuota).toMatchObject({
+      allowed: true,
+      used: 5,
+      remaining: 5,
+    });
+
+    // When the DB row is removed/reset, stale ledger buckets are automatically evicted
+    findManyMock.mockResolvedValueOnce([]);
+    findUniqueMock.mockResolvedValueOnce(null);
+    const resetQuota = await restarted.checkDailyAnalysisQuota("user_overwrite", FIXED_NOW);
+    expect(resetQuota).toMatchObject({
+      allowed: true,
+      used: 0,
+      remaining: 10,
+    });
+  });
+
+  it("recovers cleanly if the persisted ledger file is corrupted JSON", async () => {
+    writeFileSync(tempLedgerPath, "{not-valid-json", "utf8");
+    findManyMock.mockResolvedValueOnce([]);
+
+    const quota = await checkDailyAnalysisQuota("user_corrupt", FIXED_NOW);
+    expect(quota).toEqual({
+      allowed: true,
+      used: 0,
+      limit: 10,
+      remaining: 10,
+      resetAt: null,
+    });
   });
 
   it("handles invalid Date or null resetAt gracefully in computeRetryAfterSeconds", () => {
@@ -114,4 +182,3 @@ describe("rate-limit.service: checkDailyAnalysisQuota", () => {
     expect(computeRetryAfterSeconds("2026-12-08T11:00:00.000Z", FIXED_NOW)).toBe(1);
   });
 });
-
