@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, GitFork, Star } from "lucide-react";
+import { ExternalLink, GitFork, Loader2, RefreshCw, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import {
@@ -13,7 +13,10 @@ export interface RepoCardProps {
   repository: DashboardRepository;
   isSelected: boolean;
   isLimitReached: boolean;
+  isAnalyzing?: boolean;
+  disableActions?: boolean;
   onToggleSelect: (repositoryId: string) => void;
+  onReanalyze?: (repositoryId: string) => void;
 }
 
 function renderAnalysisBadge(repository: DashboardRepository) {
@@ -57,7 +60,10 @@ export function RepoCard({
   repository,
   isSelected,
   isLimitReached,
+  isAnalyzing = false,
+  disableActions = false,
   onToggleSelect,
+  onReanalyze,
 }: RepoCardProps) {
   const isEmpty = repository.isEmpty || repository.lastCommitSha === "";
 
@@ -106,9 +112,11 @@ export function RepoCard({
     );
   }
 
-  const isCheckboxDisabled = !isSelected && isLimitReached;
+  const isCheckboxDisabled = disableActions || (!isSelected && isLimitReached);
   const shortSha = getShortSha(repository.lastCommitSha);
   const roundedScore = Math.round(repository.relevanceScore);
+  const isAnalyzed =
+    repository.latestAnalysis !== null && repository.latestAnalysis.status === "COMPLETED";
 
   return (
     <article
@@ -191,10 +199,32 @@ export function RepoCard({
       </div>
 
       <footer className="flex items-center justify-between gap-sm pt-sm border-t border-light-outline">
-        {renderAnalysisBadge(repository)}
+        {isAnalyzing ? (
+          <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <span className="font-label text-label-sm">Analyzing...</span>
+          </span>
+        ) : (
+          renderAnalysisBadge(repository)
+        )}
 
         <div className="flex items-center gap-md">
-          {isSelected && (!repository.latestAnalysis || repository.latestAnalysis.status !== "COMPLETED") && (
+          {isAnalyzed && onReanalyze && (
+            <button
+              type="button"
+              disabled={disableActions}
+              onClick={() => onReanalyze(repository.id)}
+              aria-label={`Re-analyze ${repository.fullName}`}
+              className="inline-flex items-center gap-xs font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+            >
+              <RefreshCw
+                className={cn("w-3.5 h-3.5", isAnalyzing && "animate-spin")}
+                aria-hidden="true"
+              />
+              <span>Re-analyze</span>
+            </button>
+          )}
+          {isSelected && !isAnalyzed && !isAnalyzing && (
             <span className="font-label text-label-sm text-light-on-surface-muted">
               Queued for AI
             </span>

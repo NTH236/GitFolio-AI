@@ -3,8 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GitBranch, LogOut } from "lucide-react";
 import { auth, signOut } from "@/lib/auth";
+import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import { DashboardSidebarNav } from "@/components/dashboard/DashboardSidebarNav";
+import { SidebarQuotaIndicator } from "@/components/dashboard/SidebarQuotaIndicator";
+import {
+  DAILY_AI_ANALYSIS_LIMIT,
+  checkDailyAnalysisQuota,
+} from "@/services/rate-limit.service";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +31,19 @@ export default async function DashboardLayout({
 
   const { username, name, image } = session.user;
   const initials = (name || username).slice(0, 2).toUpperCase();
+
+  let quotaRemaining = DAILY_AI_ANALYSIS_LIMIT;
+  let quotaLimit = DAILY_AI_ANALYSIS_LIMIT;
+  try {
+    const quota = await checkDailyAnalysisQuota(session.user.id);
+    quotaRemaining = quota.remaining;
+    quotaLimit = quota.limit;
+  } catch (error) {
+    logger.warn("Unable to load daily analysis quota for sidebar", {
+      userId: session.user.id,
+      error,
+    });
+  }
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-light-background text-light-on-background">
@@ -82,16 +101,10 @@ export default async function DashboardLayout({
             </form>
           </div>
 
-          <div className="flex flex-col gap-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-light-on-surface-muted tabular-nums">
-                10 / 10 AI analyses left today
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-light-outline overflow-hidden">
-              <div className="h-1.5 rounded-full bg-light-primary w-full" />
-            </div>
-          </div>
+          <SidebarQuotaIndicator
+            initialRemaining={quotaRemaining}
+            initialLimit={quotaLimit}
+          />
         </div>
       </aside>
 

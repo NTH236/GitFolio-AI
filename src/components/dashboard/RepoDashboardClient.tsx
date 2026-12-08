@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   FolderGit2,
   Info,
+  Loader2,
   RefreshCw,
   Search,
   Sparkles,
@@ -15,6 +16,10 @@ import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import { RepoCard } from "@/components/dashboard/RepoCard";
 import { formatRelativeTime } from "@/components/dashboard/format-relative-time";
+import {
+  QUOTA_UPDATED_EVENT,
+  type QuotaUpdateDetail,
+} from "@/components/dashboard/SidebarQuotaIndicator";
 
 const MAX_SELECTED_REPOS = 6;
 
@@ -43,6 +48,19 @@ interface ListSuccessPayload {
   lastSyncedAt: string | null;
 }
 
+interface AnalyzeSuccessPayload {
+  providerUsed: "GEMINI" | "GROQ" | "RULE_FALLBACK";
+  cached: boolean;
+  fallbackTriggered: boolean;
+  latencyMs: number;
+  quota?: QuotaUpdateDetail;
+}
+
+interface AnalyzeErrorPayload {
+  error?: string;
+  resetAt?: string | null;
+}
+
 function isRepoAnalyzed(repo: DashboardRepository): boolean {
   return repo.latestAnalysis !== null && repo.latestAnalysis.status === "COMPLETED";
 }
@@ -56,7 +74,14 @@ export function RepoDashboardClient({
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialLastSyncedAt);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isLoadingForks, setIsLoadingForks] = useState(false);
+  const [isAnalyzingBatch, setIsAnalyzingBatch] = useState(false);
+  const [analyzingRepoId, setAnalyzingRepoId] = useState<string | null>(null);
+  const [analysisProgress, setAnalysisProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,6 +90,7 @@ export function RepoDashboardClient({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  const isBusyAnalyzing = isAnalyzingBatch || analyzingRepoId !== null;
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const isLimitReached = selectedIds.length >= MAX_SELECTED_REPOS;
 
@@ -120,12 +146,13 @@ export function RepoDashboardClient({
   }, [repositories, searchQuery, showForks, sortBy, statusFilter]);
 
   async function handleSyncGithub() {
-    if (isSyncing) {
+    if (isSyncing || isBusyAnalyzing) {
       return;
     }
 
     setIsSyncing(true);
     setErrorMessage(null);
+    setFallbackWarning(null);
     setStatusNotice(null);
 
     try {
@@ -182,7 +209,7 @@ export function RepoDashboardClient({
   }
 
   async function handleToggleForks() {
-    if (isLoadingForks) {
+    if (isLoadingForks || isBusyAnalyzing) {
       return;
     }
 
@@ -222,6 +249,9 @@ export function RepoDashboardClient({
   }
 
   function handleToggleSelect(repositoryId: string) {
+    if (isBusyAnalyzing) {
+      return;
+    }
     const target = repositories.find((repo) => repo.id === repositoryId);
     if (!target || target.isEmpty || target.lastCommitSha === "") {
       return;
@@ -239,18 +269,196 @@ export function RepoDashboardClient({
   }
 
   function handleClearSelection() {
+    if (isBusyAnalyzing) {
+      return;
+    }
     setSelectedIds([]);
     setStatusNotice(null);
   }
 
-  function handleAnalyzeSelected() {
-    const count = selectedIds.length;
-    if (count === 0) {
+  function dispatchQuotaUpdate(quota: QuotaUpdateDetail | undefined) {
+    if (typeof window !== "undefined" && quota) {
+      window.dispatchEvent(new CustomEvent<QuotaUpdateDetail>(QUOTA_UPDATED_EVENT, { detail: quota }));
+    }
+  }
+
+  async function requestRepoAnalysis(
+    repositoryId: string,
+    forceRefresh: boolean
+  ): Promise<
+    | { ok: true; data: AnalyzeSuccessPayload }
+    | { ok: false; rateLimited: boolean; error: string }
+  > {
+    try {
+      const response = await fetch("/api/agent/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ repositoryId, forceRefresh }),
+      });
+
+      if (!response.ok) {
+        let payload: AnalyzeErrorPayload = {};
+        try {
+          payload = (await response.json()) as AnalyzeErrorPayload;
+        } catch {
+          payload = {};
+        }
+
+        if (response.status === 429) {
+          const resetLabel = payload.resetAt
+            ? ` Quota resets at ${new Date(payload.resetAt).toLocaleTimeString()}.`
+            : "";
+          return {
+            ok: false,
+            rateLimited: true,
+            error: `${payload.error ?? "Daily AI analysis limit reached (10/10 used in 24h)."}${resetLabel}`,
+          };
+        }
+
+        return {
+          ok: false,
+          rateLimited: false,
+          error: payload.error ?? "Unable to analyze repository right now. Please try again.",
+        };
+      }
+
+      const data = (await response.json()) as AnalyzeSuccessPayload;
+      const nowIso = new Date().toISOString();
+
+      setRepositories((prev) =>
+        prev.map((repo) =>
+          repo.id === repositoryId
+            ? {
+                ...repo,
+                latestAnalysis: {
+                  id: repo.latestAnalysis?.id ?? `live_${repositoryId}`,
+                  commitSha: repo.lastCommitSha,
+                  providerUsed: data.providerUsed,
+                  status: "COMPLETED",
+                  createdAt: nowIso,
+                },
+              }
+            : repo
+        )
+      );
+
+      dispatchQuotaUpdate(data.quota);
+      return { ok: true, data };
+    } catch {
+      return {
+        ok: false,
+        rateLimited: false,
+        error: "Network error while analyzing repository. Please check your connection.",
+      };
+    }
+  }
+
+  async function handleAnalyzeSelected() {
+    if (isBusyAnalyzing || isSyncing || selectedIds.length === 0) {
       return;
     }
-    setStatusNotice(
-      `${count} ${count === 1 ? "repository" : "repositories"} queued. AI repository analysis activates in TASK-04 (3-tier Gemini/Groq/Rule Fallback pipeline).`
-    );
+
+    const targets = [...selectedIds];
+    setIsAnalyzingBatch(true);
+    setErrorMessage(null);
+    setFallbackWarning(null);
+    setStatusNotice(null);
+
+    let completedCount = 0;
+    let cachedCount = 0;
+    const ruleFallbackNames: string[] = [];
+    const failedMessages: string[] = [];
+    let hitRateLimit = false;
+
+    try {
+      for (let index = 0; index < targets.length; index += 1) {
+        const repoId = targets[index] as string;
+        const repoMeta = repositories.find((r) => r.id === repoId);
+
+        setAnalyzingRepoId(repoId);
+        setAnalysisProgress({ current: index + 1, total: targets.length });
+
+        const outcome = await requestRepoAnalysis(repoId, false);
+        if (!outcome.ok) {
+          if (outcome.rateLimited) {
+            hitRateLimit = true;
+            setErrorMessage(outcome.error);
+            break;
+          }
+          failedMessages.push(`${repoMeta?.name ?? repoId}: ${outcome.error}`);
+          continue;
+        }
+
+        completedCount += 1;
+        if (outcome.data.cached) {
+          cachedCount += 1;
+        }
+        if (outcome.data.providerUsed === "RULE_FALLBACK") {
+          ruleFallbackNames.push(repoMeta?.fullName ?? repoId);
+        }
+      }
+
+      if (ruleFallbackNames.length > 0) {
+        setFallbackWarning(
+          `Rule Fallback used for ${ruleFallbackNames.join(", ")}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+        );
+      }
+
+      if (!hitRateLimit && failedMessages.length > 0) {
+        setErrorMessage(`Some repositories failed analysis: ${failedMessages.join(" · ")}`);
+      }
+
+      if (completedCount > 0) {
+        const cacheSummary = cachedCount > 0 ? ` (${cachedCount} served from commit-SHA cache)` : "";
+        setStatusNotice(
+          `Analyzed ${completedCount} of ${targets.length} ${targets.length === 1 ? "repository" : "repositories"}${cacheSummary}.`
+        );
+      }
+    } finally {
+      setAnalyzingRepoId(null);
+      setAnalysisProgress(null);
+      setIsAnalyzingBatch(false);
+    }
+  }
+
+  async function handleReanalyzeRepo(repositoryId: string) {
+    if (isBusyAnalyzing || isSyncing) {
+      return;
+    }
+
+    const repoMeta = repositories.find((r) => r.id === repositoryId);
+    setAnalyzingRepoId(repositoryId);
+    setErrorMessage(null);
+    setFallbackWarning(null);
+    setStatusNotice(null);
+
+    try {
+      const outcome = await requestRepoAnalysis(repositoryId, true);
+      if (!outcome.ok) {
+        setErrorMessage(outcome.error);
+        return;
+      }
+
+      if (outcome.data.providerUsed === "RULE_FALLBACK") {
+        setFallbackWarning(
+          `Rule Fallback used for ${repoMeta?.fullName ?? repositoryId}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+        );
+      }
+
+      setStatusNotice(
+        `Re-analyzed ${repoMeta?.fullName ?? "repository"} via ${
+          outcome.data.providerUsed === "GEMINI"
+            ? "Gemini"
+            : outcome.data.providerUsed === "GROQ"
+              ? "Groq (Tier-2 fallback)"
+              : "Rule Fallback"
+        }.`
+      );
+    } finally {
+      setAnalyzingRepoId(null);
+    }
   }
 
   function handleResetFilters() {
@@ -286,7 +494,7 @@ export function RepoDashboardClient({
             type="button"
             variant="secondary"
             onClick={handleSyncGithub}
-            disabled={isSyncing}
+            disabled={isSyncing || isBusyAnalyzing}
           >
             <RefreshCw
               className={cn("w-[18px] h-[18px]", isSyncing && "animate-spin")}
@@ -311,6 +519,27 @@ export function RepoDashboardClient({
             type="button"
             onClick={() => setErrorMessage(null)}
             aria-label="Dismiss error"
+            className="p-xs rounded-xs hover:bg-light-surface/40 shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Rule Fallback Warning Banner */}
+      {fallbackWarning && (
+        <div
+          role="status"
+          className="bg-warning-container text-on-warning-container border border-amber-warning/40 rounded px-lg py-md flex items-start justify-between gap-md"
+        >
+          <div className="flex items-start gap-sm min-w-0">
+            <AlertTriangle className="w-[18px] h-[18px] shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-body text-body-md">{fallbackWarning}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFallbackWarning(null)}
+            aria-label="Dismiss fallback warning"
             className="p-xs rounded-xs hover:bg-light-surface/40 shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -495,7 +724,10 @@ export function RepoDashboardClient({
               repository={repo}
               isSelected={selectedSet.has(repo.id)}
               isLimitReached={isLimitReached}
+              isAnalyzing={analyzingRepoId === repo.id}
+              disableActions={isBusyAnalyzing || isSyncing}
               onToggleSelect={handleToggleSelect}
+              onReanalyze={handleReanalyzeRepo}
             />
           ))}
         </section>
@@ -507,12 +739,15 @@ export function RepoDashboardClient({
           <div className="bg-light-secondary text-light-on-secondary rounded-lg px-lg sm:px-xl py-md shadow-xl flex flex-wrap items-center justify-between gap-md">
             <div className="flex items-center gap-md">
               <span className="font-label text-label-lg tabular-nums">
-                {selectedIds.length} of {MAX_SELECTED_REPOS} repositories selected
+                {analysisProgress
+                  ? `Analyzing ${analysisProgress.current} of ${analysisProgress.total} ${analysisProgress.total === 1 ? "repository" : "repositories"}...`
+                  : `${selectedIds.length} of ${MAX_SELECTED_REPOS} repositories selected`}
               </span>
               <button
                 type="button"
+                disabled={isBusyAnalyzing}
                 onClick={handleClearSelection}
-                className="font-label text-label-sm text-dark-on-surface-muted hover:text-light-on-secondary underline"
+                className="font-label text-label-sm text-dark-on-surface-muted hover:text-light-on-secondary underline disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Clear
               </button>
@@ -521,11 +756,18 @@ export function RepoDashboardClient({
             <Button
               type="button"
               variant="primary"
+              disabled={isBusyAnalyzing || isSyncing}
               onClick={handleAnalyzeSelected}
               className="focus-visible:ring-light-on-primary"
             >
-              <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span>Analyze Selected with AI</span>
+              {isAnalyzingBatch ? (
+                <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
+              )}
+              <span>
+                {isAnalyzingBatch ? "Analyzing..." : "Analyze Selected with AI"}
+              </span>
             </Button>
           </div>
         </div>
