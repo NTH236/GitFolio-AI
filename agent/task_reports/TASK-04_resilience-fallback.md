@@ -8,7 +8,7 @@
 | **Task Category** | `Fallback/Logic` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr04-resilience-fallback` |
-| **Pull Request** | `PENDING` (Target: `develop`; Milestone tag `v0.5.0` due upon merge) |
+| **Pull Request** | `PR #10` (Target: `develop`; CI `PASS` in `2m10s`, run `48070375367`; Milestone tag `v0.5.0` upon merge) |
 | **Commit SHAs** | `45409fb` (`feat(fallback): add rolling 24h daily AI rate limiter service`), `19ea25f` (`feat(fallback): implement 3-tier resilience engine with SHA cache, Groq and rule fallback`), `c35cacc` (`feat(agent): add authenticated POST /api/agent/analyze endpoint`), `a8a4580` (`feat(ui): wire live dashboard analysis progress, re-analyze and real sidebar quota`), `9600840` (`test(fallback): add chaos, rate-limit and /api/agent/analyze security tests`), `5b80a6a` (`fix(fallback): resolve QA defects BUG-04-01 through BUG-04-04`), `ccf92bc` (`fix(fallback): persist durable rate-limit overwrite ledger across restarts and rule fallbacks`) |
 
 ---
@@ -128,14 +128,14 @@ Deliverables (Execute on a new GitFlow branch `feature/fr04-resilience-fallback`
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0 errors, 0 warnings` (`next lint`) |
-| `pnpm typecheck` | `PASS` | `PENDING` | `0 errors` (`TypeScript 5.9.3 strict`) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `213/213 tests passed` (16 files); Overall: `94.57% Lines`; `rate-limit.service.ts`: **`100%`**, `api/agent/analyze/route.ts`: **`92.30%`**, `fallback.ts`: **`87.21%`** |
-| `pnpm build` | `PASS` | `PENDING` | Next.js `15.5.29` production build compiled in `12.8s` |
-| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PENDING` | `0 leaks found` across 46 commits and all staged files |
-| `docker build` | `N/A` (no Dockerfile/dep changes) | `PENDING` | Verified on PR CI |
+| `pnpm lint` | `PASS` | `PASS` | `0 errors, 0 warnings` (`next lint`) |
+| `pnpm typecheck` | `PASS` | `PASS` | `0 errors` (`TypeScript 5.9.3 strict`) |
+| `pnpm test:coverage` | `PASS` | `PASS` | `265/265 tests passed` (17 files); Overall: `95.16% Lines`; `api/agent/analyze/route.ts`: **`97.43%`**, `fallback.ts`: **`94.69%`**, `rate-limit.service.ts`: **`89.36%`**, `logger.ts`: **`100%`** |
+| `pnpm build` | `PASS` | `PASS` | Next.js `15.5.29` production build compiled cleanly |
+| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PASS` | `0 leaks found` across 57 commits and all staged files |
+| `docker build` | `PASS` | `PASS` | Verified on PR #10 CI (`Lint, Typecheck, Tests, Security & Docker Build` in `2m10s`, run `48070375367`) |
 
-* **First-Pass CI Status:** `PENDING` *(Pending OpenCode Independent QA gate and PR creation)*
+* **First-Pass CI Status:** `PASS` *(PR #10 passed all CI gates on first run in `2m10s`)*
 
 ---
 

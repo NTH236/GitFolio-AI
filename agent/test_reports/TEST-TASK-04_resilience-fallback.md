@@ -3,7 +3,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Test Report ID** | `TEST-TASK-04` |
-| **Target Task / PR** | `TASK-04` (`feature/fr04-resilience-fallback` → PR pending, target `develop`; milestone `v0.5.0` due upon merge; commits `45409fb`, `19ea25f`, `c35cacc`, `a8a4580`, `9600840`, `dbb8277`, fix `5b80a6a`, docs `823f342`, fix2 `ccf92bc`, docs `bb32861`) |
+| **Target Task / PR** | `TASK-04` (`feature/fr04-resilience-fallback` → `PR #10`, target `develop`; milestone `v0.5.0` upon merge; commits `45409fb`, `19ea25f`, `c35cacc`, `a8a4580`, `9600840`, `dbb8277`, fix `5b80a6a`, docs `823f342`, fix2 `ccf92bc`, docs `bb32861`) |
 | **Tester Agent** | `Independent QA Agent (OpenCode CLI qa)` |
 | **Created Date** | `2026-12-08` |
 | **Related Requirements** | `FR-04`, `FR-08`, `NFR-01`, `NFR-03`, `NFR-04`, `NFR-06` |
