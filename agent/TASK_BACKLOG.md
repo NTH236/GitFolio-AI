@@ -19,9 +19,9 @@
 | `TASK-00` | `main` + `chore/task00-review-fixes` | `2026-12-06` | `v0.0.1-bootstrap` (Tagged) | **DONE (PR #1 Merged, CI PASS)** |
 | `TASK-01` | `feature/fr01-auth-and-landing` | `2026-12-06` – `2026-12-08` | `v0.1.0` (Tagged `a6c34c7`) | **DONE (PR #7 Merged, QA + CI PASS, 55/55)** |
 | `TASK-02` | `feature/fr02-github-repo-sync` | `2026-12-08` | — | **DONE (PR #8 Merged, QA + CI PASS, 117/117)** |
-| `TASK-03` | `feature/fr03-ai-repo-analyzer` | `2026-12-08` | — | **DONE (PR #9 CI PASS `1m58s`, QA PASS 9/9 VERIFIED, 199/199)** |
-| `TASK-04` | `feature/fr04-resilience-fallback` | `2026-12-09` – `2026-12-10` | **`v0.5.0`** | **NEXT** |
-| `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-11` – `2026-12-12` | — | Pending |
+| `TASK-03` | `feature/fr03-ai-repo-analyzer` | `2026-12-08` | — | **DONE (PR #9 Merged, CI PASS `1m58s`, QA PASS 9/9 VERIFIED, 199/199)** |
+| `TASK-04` | `feature/fr04-resilience-fallback` | `2026-12-08` | **`v0.5.0`** *(Due upon merge)* | **IN REVIEW (QA Gate & PR Pending)** |
+| `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-11` – `2026-12-12` | — | **NEXT** |
 | `TASK-06` | `feature/fr06-readme-studio` | `2026-12-12` – `2026-12-13` | — | Pending |
 | `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-13` – `2026-12-14` | **`v0.9.0`** | Pending |
 | `TASK-08` | `ci/cd-deploy-observability` | `2026-12-15` – `2026-12-16` | `v1.0.0-rc1` | Pending |
@@ -64,7 +64,7 @@
 
 ---
 
-### `TASK-03` — Core Repo Analyzer AI Agent (`FR-03`) & Structured Telemetry (`FR-08`) *(COMPLETED — PR #9 Ready to Merge)*
+### `TASK-03` — Core Repo Analyzer AI Agent (`FR-03`) & Structured Telemetry (`FR-08`) *(COMPLETED — PR #9 Merged)*
 * **Scope:**
   * Define `src/agent/schemas.ts` (`AnalysisResultSchema`, `ReadmeStructuredData`) matching `DIAGRAM.md` Diagram 3.
   * Implement `src/agent/tools.ts`: 4 bounded Octokit tools (`get_repo_tree` max depth 3 / ≤ 150 entries excluding `node_modules`/`.git`/lockfiles; `read_key_files` max 5 files / ≤ 6,000 chars each; `get_repo_languages`; `get_recent_commits` limit 10).
