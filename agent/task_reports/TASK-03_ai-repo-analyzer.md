@@ -147,4 +147,26 @@ Deliverables (Execute on a new GitFlow branch `feature/fr03-ai-repo-analyzer` br
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-08) — Fix Independent QA Defects `BUG-03-01` through `BUG-03-09`
+* **Branch / PR:** `feature/fr03-ai-repo-analyzer` → Target `develop`
+* **Trigger / Source:** OpenCode Independent QA Run #1 (`agent/test_reports/TEST-TASK-03_ai-repo-analyzer.md`, 4 Medium + 5 Low defects: `BUG-03-01`..`BUG-03-09`)
+* **Issues / Risks Addressed:**
+  * `BUG-03-01` (`Medium`): Scoped `parsePyprojectTomlDeps` strictly to `[project]` `dependencies = [...]`, `[project.optional-dependencies]`, `[dependency-groups]`, and Poetry dependency tables so `[project]` metadata (`name`, `version`, `description`) is never registered as verified tech.
+  * `BUG-03-02` (`Medium`): Resolved `@ai-sdk/groq` (`createGroq`, default `llama-3.3-70b-versatile`) natively in `resolveModel` when `provider === "GROQ"` (failing fast with 401 `AgentProviderError` if `GROQ_API_KEY` is missing) instead of silently instantiating Google/Gemini.
+  * `BUG-03-03` (`Medium`): Grounded `readmeDraft.badges` through the same verified-evidence check as `techStack`, removing unverified badges and counting them in `ungroundedFilteredCount`.
+  * `BUG-03-04` (`Medium`): Harvested `error.usage` from thrown schema errors (`NoObjectGeneratedError`) across retries and added `emitTelemetryLog` to the generic output-accessor error path so every invocation emits complete `FR-08` telemetry.
+  * `BUG-03-05` (`Low`): Updated `stripVersionSuffix` to strip trailing `LTS` and `.x`/`.*` version forms (`Node.js 24 LTS`, `TypeScript 5.x`).
+  * `BUG-03-06` (`Low`): Extended `sanitizeSensitiveText` to redact `github_pat_*`, `sk-*`, `AKIA*`, `xox[baprs]-*`, and bare `key=/api_key=/token=/secret=/password=` assignments.
+  * `BUG-03-07` (`Low`): Added `spring-boot-starter-parent` to Spring Boot aliases and scoped `parsePomXmlDeps` to `<dependency>` elements and known framework `<parent>` artifacts (excluding own project `<artifactId>` and `<build>` plugins).
+  * `BUG-03-08` (`Low`): Enforced SRS `FR-03` minimums (`cvHighlights` 3–4, non-empty `techStack`/`evidenceFiles`, non-empty `readmeDraft` sections) and added bounded safety-net evidence hydration + zero-evidence rejection so the analyzer never returns `schemaValid: true` with empty grounded stack.
+  * `BUG-03-09` (`Low`): Validated `timeoutMs` against finite positive bounds up front, classifying invalid values (`NaN`, `<= 0`, overflow) as `AgentProviderError` with structured error telemetry instead of letting `AbortSignal.timeout` throw raw `RangeError`.
+* **Changes Applied & Commit SHAs:**
+  * `f541c3a` (`fix(agent): resolve QA defects BUG-03-01 through BUG-03-09`) — Updated `src/agent/schemas.ts`, `src/agent/analyzer.ts`, `tests/agent/schemas.test.ts`, and `tests/agent/analyzer.test.ts`.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`176/176` tests across 13 files including `38/38` `task03.qa.test.ts`; `94.54%` overall lines; `src/agent/*`: `92.75%` lines — `schemas.ts` `95.01%`, `tools.ts` `93.33%`, `analyzer.ts` `88.94%`)
+  * `pnpm build`: `PASS` (`5.7s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks`)
+
