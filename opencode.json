@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "agent/QA_AGENT.md",
+    "doc/en/SRS.md",
+    "doc/en/DIAGRAM.md",
+    "agent/AGENTS.md",
+    "agent/TASK_BACKLOG.md",
+    "agent/TEST_REPORT_TEMPLATE.md",
+    "agent/ui_references/INDEX.md"
+  ],
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow"
+    },
+    "shell": {
+      "*": "allow",
+      "git push*": "deny",
+      "git merge*": "deny",
+      "git reset*": "deny",
+      "rm -rf*": "deny",
+      "*gitleaks*--no-git*": "deny"
+    }
+  }
+}
