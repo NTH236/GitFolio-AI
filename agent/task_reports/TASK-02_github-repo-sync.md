@@ -140,4 +140,18 @@ Deliverables (Execute on a new GitFlow branch `feature/fr02-github-repo-sync` br
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-08) — Fix Independent QA Low Defect `BUG-02-01`
+* **Branch / PR:** `feature/fr02-github-repo-sync` → Target `develop`
+* **Trigger / Source:** OpenCode Independent QA Run #1 (`agent/test_reports/TEST-TASK-02_github-repo-sync.md`, `BUG-02-01`, `TC-02-41`)
+* **Issues / Risks Addressed:**
+  * `BUG-02-01` (`Low`): `handleToggleForks` in `src/components/dashboard/RepoDashboardClient.tsx` mutated `showForks` optimistically before `GET /api/repos?includeForks=...` resolved and did not revert it on `!response.ok` or network error, leaving switch state, repository list, and selection count potentially inconsistent until the next successful fetch.
+* **Changes Applied & Commit SHAs:**
+  * `59b9217` (`fix(ui): avoid optimistic fork toggle drift on fetch failure`) — Updated `handleToggleForks` in `src/components/dashboard/RepoDashboardClient.tsx` to preserve `previousShowForks`, commit `setShowForks(nextShowForks)` atomically with refreshed `repositories` only after a successful response, explicitly restore `previousShowForks` on both `!response.ok` and `catch` error paths, and expose `aria-busy={isLoadingForks}` while loading.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`116/116` tests across 9 files; `97.36%` overall lines — `github.service.ts` `96.84%`, `api/repos/route.ts` `100%`)
+  * `pnpm build`: `PASS` (`7.4s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks`)
+
