@@ -10,7 +10,7 @@
  * PostgreSQL, or real GitHub OAuth is required. Live OAuth timing and
  * browser responsiveness remain MANUAL CHECK REQUIRED (see QA report).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Account, Profile, Session, User } from "next-auth";
 import type { JWT } from "next-auth/jwt";
@@ -738,14 +738,108 @@ describe("QA TASK-01 D: static UI, migration and dependency contracts", () => {
     expect(nav).toContain('from "lucide-react"');
   });
 
-  it("TC-01-26 root layout loads fonts via next/font/google (Inter + JetBrains Mono), with no CDN font links", () => {
+  it("TC-01-26 root layout loads self-hosted fonts via next/font/local (INDEX.md rule 2), with no Google/CDN font fetches", () => {
     const rootLayout = readProjectFile("src/app/layout.tsx");
 
-    expect(rootLayout).toContain('from "next/font/google"');
-    expect(rootLayout).toContain("Inter");
-    expect(rootLayout).toContain("JetBrains_Mono");
+    // INDEX.md rule 2 (updated in b63f83b): next/font/local + committed woff2,
+    // never live next/font/google network fetches (offline-safe Docker CI).
+    expect(rootLayout).toContain('import localFont from "next/font/local"');
+    expect(rootLayout).toContain('src: "./fonts/inter-latin.woff2"');
+    expect(rootLayout).toContain('src: "./fonts/jetbrains-mono-latin.woff2"');
+    expect(rootLayout).toContain('variable: "--font-inter"');
+    expect(rootLayout).toContain('variable: "--font-jetbrains-mono"');
+    expect(rootLayout).toContain('display: "swap"');
+    expect(rootLayout).not.toContain("next/font/google");
     expect(rootLayout).not.toContain("fonts.googleapis.com");
     expect(rootLayout).not.toContain("cdn.tailwindcss.com");
+    expect(existsSync(path.join(process.cwd(), "src/app/fonts/inter-latin.woff2"))).toBe(true);
+    expect(existsSync(path.join(process.cwd(), "src/app/fonts/jetbrains-mono-latin.woff2"))).toBe(true);
+  });
+
+  it("TC-01-32 BUG-01-01 regression: blank/whitespace email, avatar_url and bio fall back or null instead of persisting ''", () => {
+    const user = {
+      id: "temp",
+      name: "Fallback Name",
+      email: "fallback@example.com",
+      image: "https://avatars.githubusercontent.com/u/fallback",
+    } as User;
+
+    // Original probe: email:"" / avatar_url:"" must NOT shadow valid user fallbacks.
+    const blank = extractGithubProfile(
+      {
+        id: 424242,
+        login: "nth236",
+        name: "Hoang Nguyen",
+        email: "",
+        avatar_url: "",
+        bio: "   ",
+      } as unknown as Profile,
+      user,
+      githubAccount()
+    );
+    expect(blank).toEqual({
+      githubId: "424242",
+      username: "nth236",
+      displayName: "Hoang Nguyen",
+      email: "fallback@example.com",
+      avatarUrl: "https://avatars.githubusercontent.com/u/fallback",
+      bio: null,
+    });
+
+    // No usable fallback + whitespace-only values -> null (not "").
+    const whitespaceOnly = extractGithubProfile(
+      {
+        id: "55",
+        login: "noname",
+        email: "   ",
+        avatar_url: "  ",
+        bio: "",
+      } as unknown as Profile,
+      { id: "t", name: null, email: "  ", image: "" } as User,
+      githubAccount({ providerAccountId: "55" })
+    );
+    expect(whitespaceOnly?.email).toBeNull();
+    expect(whitespaceOnly?.avatarUrl).toBeNull();
+    expect(whitespaceOnly?.bio).toBeNull();
+
+    // Valid padded values are trimmed, not blanked.
+    const padded = extractGithubProfile(
+      {
+        id: "77",
+        login: "padded",
+        email: "  padded@example.com ",
+        avatar_url: " https://avatars.githubusercontent.com/u/77 ",
+        bio: "  hello ",
+      } as unknown as Profile,
+      { id: "t" } as User,
+      githubAccount({ providerAccountId: "77" })
+    );
+    expect(padded?.email).toBe("padded@example.com");
+    expect(padded?.avatarUrl).toBe("https://avatars.githubusercontent.com/u/77");
+    expect(padded?.bio).toBe("hello");
+  });
+
+  it("TC-01-33 BUG-01-02 regression: throwing session resolver fails closed with 401 JSON (no propagation, no leak)", async () => {
+    // Original probe: getter throwing Error("QA session backend exploded")
+    // propagated out of requireAuthSession; fix must return the 401 contract.
+    const result = await requireAuthSession(async () => {
+      throw new Error("QA session backend exploded");
+    });
+
+    expect(result.session).toBeNull();
+    expect(result.response?.status).toBe(401);
+    expect(result.response?.headers.get("cache-control")).toBe("no-store");
+    const body = await result.response?.json();
+    expect(body).toEqual({ error: "Unauthorized" });
+    expect(JSON.stringify(body)).not.toContain("QA session backend exploded");
+
+    // Non-Error throws fail closed the same way.
+    const nonError = await requireAuthSession(async () => {
+      throw "plain-string-failure"; // eslint-disable-line no-throw-literal
+    });
+    expect(nonError.session).toBeNull();
+    expect(nonError.response?.status).toBe(401);
+    expect(await nonError.response?.json()).toEqual({ error: "Unauthorized" });
   });
 
   it("TC-01-27 initial migration matches schema.prisma: 5 tables, 4 enums, unique indexes and FK cascade rules", () => {
