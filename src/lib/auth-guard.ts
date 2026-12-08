@@ -1,6 +1,7 @@
 import type { Session } from "next-auth";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { logger } from "@/lib/logger";
 
 export interface AuthenticatedSession {
   user: {
@@ -17,24 +18,34 @@ export type AuthGuardResult =
   | { session: AuthenticatedSession; response: null }
   | { session: null; response: NextResponse<{ error: string }> };
 
+function unauthorizedResult(): AuthGuardResult {
+  return {
+    session: null,
+    response: NextResponse.json(
+      { error: "Unauthorized" },
+      {
+        status: 401,
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    ),
+  };
+}
+
 export async function requireAuthSession(
   getSession: () => Promise<Session | null> = () => auth()
 ): Promise<AuthGuardResult> {
-  const rawSession = await getSession();
+  let rawSession: Session | null;
+  try {
+    rawSession = await getSession();
+  } catch (error) {
+    logger.error("Failed to resolve auth session in requireAuthSession", { error });
+    return unauthorizedResult();
+  }
 
   if (!rawSession?.user?.id || !rawSession.user.username) {
-    return {
-      session: null,
-      response: NextResponse.json(
-        { error: "Unauthorized" },
-        {
-          status: 401,
-          headers: {
-            "Cache-Control": "no-store",
-          },
-        }
-      ),
-    };
+    return unauthorizedResult();
   }
 
   const safeSession: AuthenticatedSession = {

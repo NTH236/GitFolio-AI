@@ -38,13 +38,16 @@ export function extractGithubProfile(
     (typeof user.name === "string" && user.name.trim()) ||
     username;
 
+  const normalizeOptional = (value: unknown): string | null =>
+    typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+
   return {
     githubId,
     username,
     displayName,
-    email: ghProfile?.email ?? user.email ?? null,
-    avatarUrl: ghProfile?.avatar_url ?? user.image ?? null,
-    bio: typeof ghProfile?.bio === "string" ? ghProfile.bio : null,
+    email: normalizeOptional(ghProfile?.email) ?? normalizeOptional(user.email),
+    avatarUrl: normalizeOptional(ghProfile?.avatar_url) ?? normalizeOptional(user.image),
+    bio: normalizeOptional(ghProfile?.bio),
   };
 }
 

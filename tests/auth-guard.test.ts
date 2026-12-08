@@ -227,4 +227,46 @@ describe("auth-guard: requireAuthSession & Auth.js callbacks", () => {
     expect(typeof authPost).toBe("function");
     expect(cn("px-4 py-2", "px-6", false && "hidden")).toBe("py-2 px-6");
   });
+
+  it("BUG-01-01 regression: normalizes empty/whitespace email, avatar_url, and bio with fallbacks", () => {
+    const user: User = {
+      id: "temp",
+      name: "Fallback User",
+      email: "  fallback@example.com  ",
+      image: "https://avatars.githubusercontent.com/u/999",
+    };
+    const account = {
+      provider: "github",
+      providerAccountId: "999",
+      type: "oauth",
+    } as Account;
+    const profile = {
+      id: 999,
+      login: "dev999",
+      email: "   ",
+      avatar_url: "",
+      bio: "   ",
+    } as unknown as Profile;
+
+    const extracted = extractGithubProfile(profile, user, account);
+    expect(extracted).toEqual({
+      githubId: "999",
+      username: "dev999",
+      displayName: "Fallback User",
+      email: "fallback@example.com",
+      avatarUrl: "https://avatars.githubusercontent.com/u/999",
+      bio: null,
+    });
+  });
+
+  it("BUG-01-02 regression: fails closed with 401 JSON when session resolver throws", async () => {
+    const result = await requireAuthSession(async () => {
+      throw new Error("Session backend exploded");
+    });
+
+    expect(result.session).toBeNull();
+    expect(result.response?.status).toBe(401);
+    expect(result.response?.headers.get("cache-control")).toBe("no-store");
+    expect(await result.response?.json()).toEqual({ error: "Unauthorized" });
+  });
 });
