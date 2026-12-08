@@ -58,5 +58,25 @@ describe("GET /api/health", () => {
       })
     );
   });
+
+  it("includes deployed RENDER_GIT_COMMIT SHA when running on Render", async () => {
+    const previousCommit = process.env.RENDER_GIT_COMMIT;
+    process.env.RENDER_GIT_COMMIT = "1c1b1c4abcdef0123456789abcdef01234567890";
+    queryRawMock.mockResolvedValueOnce([{ "?column?": 1 }]);
+
+    try {
+      const response = await GET();
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.commit).toBe("1c1b1c4abcdef0123456789abcdef01234567890");
+    } finally {
+      if (previousCommit === undefined) {
+        delete process.env.RENDER_GIT_COMMIT;
+      } else {
+        process.env.RENDER_GIT_COMMIT = previousCommit;
+      }
+    }
+  });
 });
 
