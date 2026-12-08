@@ -941,10 +941,14 @@ describe("TASK-03 QA â€” dependency pins and TASK-04 scope boundary (AGENTS.md Â
     expect(Object.keys(allDeps).some((d) => /ollama|puppeteer|chromium/i.test(d))).toBe(false);
   });
 
-  it("TC-03-38 has not prematurely built TASK-04 fallback/rate-limit/analyze-route scope", () => {
-    expect(existsSync(path.join(process.cwd(), "src/agent/fallback.ts"))).toBe(false);
-    expect(existsSync(path.join(process.cwd(), "src/services/rate-limit.service.ts"))).toBe(false);
-    expect(existsSync(path.join(process.cwd(), "src/app/api/agent/analyze/route.ts"))).toBe(false);
+  it("TC-03-38 keeps TASK-03 core agent modules decoupled from TASK-04 resilience/rate-limit layer", () => {
+    // Updated in TASK-04: fallback.ts, rate-limit.service.ts, and /api/agent/analyze/route.ts
+    // are now implemented in TASK-04; verify TASK-03 core modules remain strictly decoupled.
+    const coreFiles = ["src/agent/schemas.ts", "src/agent/tools.ts", "src/agent/analyzer.ts"];
+    for (const relPath of coreFiles) {
+      const source = readFileSync(path.join(process.cwd(), relPath), "utf8");
+      expect(source).not.toMatch(/agent\/fallback|rate-limit\.service|api\/agent\/analyze/);
+    }
   });
 });
 

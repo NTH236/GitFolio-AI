@@ -9,6 +9,16 @@ export interface LogEntry {
 }
 
 const REDACTED_KEY_PATTERN = /(secret|token|password|apikey|api_key|authorization|cookie)/i;
+const SAFE_NUMERIC_TELEMETRY_KEYS = new Set([
+  "promptTokens",
+  "completionTokens",
+  "totalTokens",
+  "inputTokens",
+  "outputTokens",
+  "cacheReadTokens",
+  "cacheWriteTokens",
+  "reasoningTokens",
+]);
 
 function sanitizeValue(value: unknown, depth = 0): unknown {
   if (depth > 4) {
@@ -26,7 +36,9 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (value !== null && typeof value === "object") {
     const sanitized: Record<string, unknown> = {};
     for (const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
-      if (REDACTED_KEY_PATTERN.test(key)) {
+      if (SAFE_NUMERIC_TELEMETRY_KEYS.has(key) && typeof entryValue === "number") {
+        sanitized[key] = entryValue;
+      } else if (REDACTED_KEY_PATTERN.test(key)) {
         sanitized[key] = "[REDACTED]";
       } else {
         sanitized[key] = sanitizeValue(entryValue, depth + 1);
