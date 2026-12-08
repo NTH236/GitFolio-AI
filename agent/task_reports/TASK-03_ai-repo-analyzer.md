@@ -186,3 +186,21 @@ Deliverables (Execute on a new GitFlow branch `feature/fr03-ai-repo-analyzer` br
   * `pnpm test:coverage`: `PASS` (`187/187` tests across 13 files including `49/49` `task03.qa.test.ts`; `95.67%` overall lines; `src/agent/*`: `94.61%` lines — `schemas.ts` `96.88%`, `tools.ts` `93.33%`, `analyzer.ts` `92.37%`)
   * `pnpm build`: `PASS` (`6.8s`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks`)
+
+### Update #3 (2026-12-08) — Human-in-the-Loop Escalation Fix for `BUG-03-06` (Circuit Breaker Resolution)
+* **Branch / PR:** `feature/fr03-ai-repo-analyzer` → Target `develop`
+* **Trigger / Verbatim Follow-up Prompt:**
+  ```text
+  được, đóng vai Human-in-the-loop đi, rồi cứ ghi lại báo cáo như khuân khổ đã đưa ra là được
+  ```
+* **Circuit-Breaker Context (`agent/AGENTS.md` §5.6):** After 2 automated fix loops resolved 8/9 QA defects (`BUG-03-01`–`05`, `07`, `08`, `09`), OpenCode QA Retest #2 surfaced a narrowed Low residual (`TC-03-56` / `BUG-03-06`: quoted secret values containing internal spaces stopped redacting at the first space) and escalated cleanly to Human-in-the-Loop per the max-2-loop circuit breaker.
+* **Issues Fixed:**
+  * `BUG-03-06` (`Low` final residual): Separated `KEY_VALUE_SECRET_PATTERN` in `src/agent/analyzer.ts` with quoted-value alternatives (`"(?:\\.|[^"])*"` and `'(?:\\.|[^'])*'`) matched before bare tokens (`[^\s&'"]+`), preserving quote delimiters (`"[REDACTED]"` / `'[REDACTED]'`) while redacting multi-word quoted passphrases and escaped quotes completely.
+* **Changes Applied & Commit SHAs:**
+  * `e903ee9` (`fix(agent): redact quoted secrets containing spaces in sanitizeSensitiveText (BUG-03-06)`) — Updated `src/agent/analyzer.ts` and added regression test in `tests/agent/analyzer.test.ts`.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`195/195` tests across 13 files including `56/56` `task03.qa.test.ts`; **`95.69%` overall lines** — `schemas.ts` `96.88%`, `tools.ts` `93.33%`, `analyzer.ts` `92.57%`)
+  * `pnpm build`: `PASS` (`6.2s`)
+  * `gitleaks protect --staged`: `PASS` (`0 leaks`)
