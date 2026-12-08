@@ -159,18 +159,26 @@ const SENSITIVE_TOKEN_PATTERNS: readonly RegExp[] = [
   /AKIA[0-9A-Z]{16}/g,
   /xox[baprs]-[0-9A-Za-z-]{10,}/g,
   /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
-  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*['"]?)[^\s&'"]+/gi,
 ];
+
+const KEY_VALUE_SECRET_PATTERN =
+  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*)(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&'"]+)/gi;
 
 export function sanitizeSensitiveText(input: string): string {
   let sanitized = input;
   for (const pattern of SENSITIVE_TOKEN_PATTERNS) {
-    if (pattern.source.startsWith("(\\b(?:key")) {
-      sanitized = sanitized.replace(pattern, "$1[REDACTED]");
-    } else {
-      sanitized = sanitized.replace(pattern, "[REDACTED]");
-    }
+    sanitized = sanitized.replace(pattern, "[REDACTED]");
   }
+  sanitized = sanitized.replace(KEY_VALUE_SECRET_PATTERN, (match, prefix: string) => {
+    const value = match.slice(prefix.length);
+    if (value.startsWith('"') && value.endsWith('"')) {
+      return `${prefix}"[REDACTED]"`;
+    }
+    if (value.startsWith("'") && value.endsWith("'")) {
+      return `${prefix}'[REDACTED]'`;
+    }
+    return `${prefix}[REDACTED]`;
+  });
   return sanitized;
 }
 

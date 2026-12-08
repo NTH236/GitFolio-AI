@@ -455,4 +455,21 @@ describe("analyzeRepositoryWithAgent", () => {
       expect.objectContaining({ repositoryId: "repo_nan_timeout", schemaValid: false })
     );
   });
+
+  it("BUG-03-06 regression: fully redacts quoted key=value secrets containing spaces", () => {
+    const doubleQuoted = sanitizeSensitiveText(
+      'login failed password="correct horse battery staple" next=ok'
+    );
+    expect(doubleQuoted).toBe('login failed password="[REDACTED]" next=ok');
+
+    const singleQuoted = sanitizeSensitiveText(
+      "auth error secret='my multi word secret' status=401"
+    );
+    expect(singleQuoted).toBe("auth error secret='[REDACTED]' status=401");
+
+    const escaped = sanitizeSensitiveText('token="part1 \\"quoted\\" part2" done');
+    expect(escaped).toBe('token="[REDACTED]" done');
+    expect(escaped).not.toContain("part1");
+    expect(escaped).not.toContain("part2");
+  });
 });
