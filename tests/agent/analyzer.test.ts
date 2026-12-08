@@ -485,15 +485,15 @@ describe("analyzeRepositoryWithAgent", () => {
       delete process.env.GROQ_MODEL_ID;
 
       expect(DEFAULT_GEMINI_MODEL_ID).toBe("gemini-3.5-flash-lite");
-      expect(DEFAULT_GROQ_MODEL_ID).toBe("openai/gpt-oss-120b");
+      expect(DEFAULT_GROQ_MODEL_ID).toBe("openai/gpt-oss-20b");
       expect(resolveDefaultModelId("GEMINI")).toBe("gemini-3.5-flash-lite");
-      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-120b");
+      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-20b");
 
       process.env.GEMINI_MODEL_ID = "  gemini-3.5-flash  ";
-      process.env.GROQ_MODEL_ID = "  openai/gpt-oss-20b  ";
+      process.env.GROQ_MODEL_ID = "  openai/gpt-oss-120b  ";
 
       expect(resolveDefaultModelId("GEMINI")).toBe("gemini-3.5-flash");
-      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-20b");
+      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-120b");
 
       process.env.GEMINI_MODEL_ID = "   ";
       process.env.GROQ_MODEL_ID = "";
@@ -506,5 +506,102 @@ describe("analyzeRepositoryWithAgent", () => {
       if (prevGroq === undefined) delete process.env.GROQ_MODEL_ID;
       else process.env.GROQ_MODEL_ID = prevGroq;
     }
+  });
+
+  it("enforces prepareStep final-answer guarantee, low-latency providerOptions, and evidence-reusing retries", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const capturedRequests: Parameters<AgentGenerateFn>[0][] = [];
+
+    const generateFn = vi.fn<AgentGenerateFn>().mockImplementation(async (req) => {
+      capturedRequests.push(req);
+      if (capturedRequests.length === 1) {
+        // Simulate step 0 reading tree & step 1 reading files before failing schema validation
+        await req.tools.get_repo_tree.execute!({}, { toolCallId: "t1", messages: [], context: {} });
+        await req.tools.read_key_files.execute!(
+          { paths: ["package.json"] },
+          { toolCallId: "t2", messages: [], context: {} }
+        );
+        throw new NoObjectGeneratedError({
+          message: "No object generated: response did not match schema.",
+          response: { id: "r1", timestamp: new Date(), modelId: DEFAULT_GEMINI_MODEL_ID },
+          usage: {
+            inputTokens: 1200,
+            inputTokenDetails: { noCacheTokens: 1200, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            outputTokens: 200,
+            outputTokenDetails: { textTokens: 200, reasoningTokens: 0 },
+            totalTokens: 1400,
+          },
+          finishReason: "tool-calls",
+          cause: new Error("Expected at least 3 cvHighlights"),
+        });
+      }
+      return {
+        output: makeRawOutput(),
+        usage: { inputTokens: 700, outputTokens: 250, totalTokens: 950 },
+      };
+    });
+
+    const result = await analyzeRepositoryWithAgent({
+      repositoryId: "repo_opt",
+      owner: "NTH236",
+      repo: "GitFolio-AI",
+      provider: "GEMINI",
+      initialLanguages: { TypeScript: 9000 },
+      model: FAKE_MODEL,
+      octokit: makeMockOctokit(),
+      generateFn,
+    });
+
+    expect(result.result.projectTitle).toBe("GitFolio AI");
+    expect(capturedRequests).toHaveLength(2);
+
+    // Attempt 1: skips redundant get_repo_languages when initialLanguages provided & uses minimal thinking
+    const attempt1 = capturedRequests[0]!;
+    expect(attempt1.activeTools).toEqual(["get_repo_tree", "read_key_files", "get_recent_commits"]);
+    expect(attempt1.providerOptions).toEqual({
+      google: { thinkingConfig: { thinkingLevel: "minimal" } },
+    });
+    // prepareStep disables tools once files are read at step >= 2 OR at final step (step 4)
+    expect(attempt1.prepareStep?.({ stepNumber: 0 })).toEqual({
+      activeTools: ["get_repo_tree", "read_key_files", "get_recent_commits"],
+    });
+    expect(attempt1.prepareStep?.({ stepNumber: 2 })).toEqual({ activeTools: [] });
+    expect(attempt1.prepareStep?.({ stepNumber: 4 })).toEqual({ activeTools: [] });
+
+    // Attempt 2: reuses already-collected evidence with zero tools (single fast JSON completion)
+    const attempt2 = capturedRequests[1]!;
+    expect(attempt2.activeTools).toEqual([]);
+    expect(attempt2.prepareStep?.({ stepNumber: 0 })).toEqual({ activeTools: [] });
+    expect(attempt2.prompt).toContain("Already-read key files");
+    expect(attempt2.prompt).toContain("finishReason=tool-calls");
+    expect(attempt2.prompt).toContain("Expected at least 3 cvHighlights");
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("retrying once"),
+      expect.objectContaining({
+        issues: expect.arrayContaining([
+          expect.stringContaining("finishReason=tool-calls"),
+          expect.stringContaining("Expected at least 3 cvHighlights"),
+        ]),
+      })
+    );
+
+    // Groq uses reasoningEffort: "low" to stay inside 8K TPM Free Tier
+    const groqRequests: Parameters<AgentGenerateFn>[0][] = [];
+    await analyzeRepositoryWithAgent({
+      repositoryId: "repo_groq_opt",
+      owner: "NTH236",
+      repo: "GitFolio-AI",
+      provider: "GROQ",
+      model: FAKE_MODEL,
+      octokit: makeMockOctokit(),
+      generateFn: async (req) => {
+        groqRequests.push(req);
+        return { output: makeRawOutput(), usage: { inputTokens: 800, outputTokens: 200, totalTokens: 1000 } };
+      },
+    });
+    expect(groqRequests[0]?.providerOptions).toEqual({
+      groq: { reasoningEffort: "low" },
+    });
   });
 });
