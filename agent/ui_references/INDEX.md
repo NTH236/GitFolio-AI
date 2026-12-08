@@ -26,7 +26,7 @@
 ## 2. Mandatory Conversion Rules for Coding Agents
 When implementing any UI page from the Stitch HTML references above, Coding Agents MUST follow these 5 rules:
 1. **Extract Design Tokens Once (Stage 0):** Port the exact custom colors (`indigo-primary: #4F46E5`, `light-background: #F8FAFC`, `dark-background: #0B1120`, `dark-surface: #111827`, etc.), border radii, and spacing tokens from `01_landing_page/code.html` (`#tailwind-config`) into Next.js Tailwind config / `src/app/globals.css`. **NEVER** include `<script src="https://cdn.tailwindcss.com">`.
-2. **Use `next/font/google`:** Load `Inter` and `JetBrains_Mono` via `next/font/google` in `src/app/layout.tsx` instead of `<link>` CDN tags.
+2. **Use `next/font/local` (Self-Hosted):** Load self-hosted `Inter` (`src/app/fonts/inter-latin.woff2`) and `JetBrains Mono` (`src/app/fonts/jetbrains-mono-latin.woff2`) via `next/font/local` in `src/app/layout.tsx` instead of CDN `<link>` tags or live `next/font/google` network fetches (ensures 100% deterministic, offline-safe Docker CI builds).
 3. **Replace Material Symbols with `lucide-react`:** Convert `<span class="material-symbols-outlined">...</span>` placeholders into semantic `lucide-react` components (per `doc/en/TECH_STACK.md`).
 4. **Extract Shared Layout Shell:** Pages `02`, `03`, `04`, and `05` share the authenticated left sidebar (`240px`) — implement it once in `src/app/dashboard/layout.tsx` rather than duplicating sidebar markup across pages.
 5. **Bind Real Data & State:** Replace all hardcoded demo strings (`@minhnguyen`, sample repos, sample bullets) with live API / Prisma data, loading skeletons, empty states, and Zod-validated interactive forms.

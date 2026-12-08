@@ -6,6 +6,7 @@ coverage
 .github
 .opencode
 opencode.json
+scripts
 agent
 doc
 .env
