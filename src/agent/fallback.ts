@@ -23,7 +23,10 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import {
   AnalysisRateLimitError,
+  DAILY_AI_ANALYSIS_LIMIT,
+  RATE_LIMIT_WINDOW_MS,
   checkDailyAnalysisQuota,
+  recordFreshAiAnalysisOverwrite,
   type DailyAnalysisQuota,
 } from "@/services/rate-limit.service";
 
@@ -229,7 +232,7 @@ function inferSetupMetadata(
     usageExample = "cargo run";
   } else if (lowerFiles.has("pom.xml")) {
     installationSteps.push("mvn clean install");
-    usageExample = "mvn spring-boot:run";
+    usageExample = lowerStack.has("spring boot") ? "mvn spring-boot:run" : "mvn test";
   } else if (lowerFiles.has("docker-compose.yml")) {
     installationSteps.push("docker compose up --build");
     usageExample = "docker compose up";
@@ -450,7 +453,23 @@ export async function analyzeRepositoryWithResilience(
     if (cachedRecord && cachedRecord.status === "COMPLETED") {
       const parsedCache = analysisResultSchema.safeParse(cachedRecord.resultJson);
       if (parsedCache.success) {
-        const quota = await quotaChecker(params.userId, now);
+        let quota: DailyAnalysisQuota;
+        try {
+          quota = await quotaChecker(params.userId, now);
+        } catch (quotaError) {
+          logger.warn("Quota lookup failed during Tier-1 cache hit; serving cached analysis", {
+            repositoryId: repo.id,
+            userId: params.userId,
+            error: quotaError,
+          });
+          quota = {
+            allowed: true,
+            used: 0,
+            limit: DAILY_AI_ANALYSIS_LIMIT,
+            remaining: DAILY_AI_ANALYSIS_LIMIT,
+            resetAt: null,
+          };
+        }
         const latencyMs = computeLatency();
 
         logger.info("Repository analysis served from Tier-1 commit-SHA cache", {
@@ -598,6 +617,33 @@ export async function analyzeRepositoryWithResilience(
   const latencyMs = computeLatency();
   const resultJson = finalAnalysis as unknown as Prisma.InputJsonValue;
 
+  // Detect whether this fresh AI upsert overwrites an existing in-window AI row so
+  // repeated forceRefresh calls still count toward the 10/24h daily limit.
+  const isFreshAiProvider = providerUsed === "GEMINI" || providerUsed === "GROQ";
+  let overwroteInWindowAiRow = false;
+  if (isFreshAiProvider) {
+    const existingForQuota = await prisma.repoAnalysis.findUnique({
+      where: {
+        repositoryId_commitSha: {
+          repositoryId: repo.id,
+          commitSha: repo.lastCommitSha,
+        },
+      },
+      select: {
+        providerUsed: true,
+        createdAt: true,
+      },
+    });
+    const windowStartMs = now.getTime() - RATE_LIMIT_WINDOW_MS;
+    if (
+      existingForQuota &&
+      (existingForQuota.providerUsed === "GEMINI" || existingForQuota.providerUsed === "GROQ") &&
+      existingForQuota.createdAt.getTime() >= windowStartMs
+    ) {
+      overwroteInWindowAiRow = true;
+    }
+  }
+
   // Persist analysis in repo_analyses (updating createdAt so forceRefresh counts in 24h window)
   const persisted = await prisma.repoAnalysis.upsert({
     where: {
@@ -627,6 +673,10 @@ export async function analyzeRepositoryWithResilience(
       createdAt: now,
     },
   });
+
+  if (overwroteInWindowAiRow) {
+    recordFreshAiAnalysisOverwrite(params.userId, repo.id, repo.lastCommitSha, now);
+  }
 
   // Seed initial readme_drafts ONLY if absent (never overwrite user edits)
   const existingDraft = await prisma.readmeDraft.findUnique({

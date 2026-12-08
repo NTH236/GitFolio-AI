@@ -406,5 +406,66 @@ describe("3-Tier Resilience Engine (analyzeRepositoryWithResilience)", () => {
     expect(result.techStack).toEqual(expect.arrayContaining(["Rust", "Axum", "Tokio"]));
     expect(result.readmeDraft.installationSteps).toContain("cargo build");
   });
+
+  it("serves Tier-1 cache hit gracefully when quotaChecker throws and avoids fabricating spring-boot:run for plain Maven repos", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    vi.spyOn(logger, "info").mockImplementation(() => undefined);
+
+    repoFindFirstMock.mockResolvedValueOnce(makeRepoRow());
+    analysisFindUniqueMock.mockResolvedValueOnce({
+      id: "an_cached_resilient",
+      repositoryId: "repo_1",
+      commitSha: "a4f8c12999999999999999999999999999999999",
+      providerUsed: "GEMINI",
+      resultJson: makeValidAnalysis(),
+      status: "COMPLETED",
+    });
+
+    const cachedOutcome = await analyzeRepositoryWithResilience({
+      userId: "user_1",
+      repositoryId: "repo_1",
+      quotaChecker: async () => {
+        throw new Error("Transient DB error");
+      },
+      now: FIXED_NOW,
+    });
+    expect(cachedOutcome.cached).toBe(true);
+    expect(cachedOutcome.quota.limit).toBe(10);
+
+    const mavenOctokit = makeOctokit({
+      getContent: vi.fn().mockImplementation(async ({ path }: { path: string }) => {
+        if (path === "pom.xml") {
+          return {
+            data: {
+              type: "file",
+              encoding: "base64",
+              content: Buffer.from(
+                "<project><dependencies><dependency><artifactId>junit-jupiter</artifactId></dependency></dependencies></project>",
+                "utf8"
+              ).toString("base64"),
+            },
+          };
+        }
+        throw { status: 404, message: "Not Found" };
+      }),
+    });
+
+    const mavenResult = await parseDeterministicRepositoryAnalysis({
+      repo: {
+        name: "plain-maven-tool",
+        fullName: "nth236/plain-maven-tool",
+        description: "Plain Java utility.",
+        primaryLanguage: "Java",
+        languagesJson: { Java: 8000 },
+        defaultBranch: "main",
+        stars: 1,
+        htmlUrl: "https://github.com/nth236/plain-maven-tool",
+      },
+      owner: "nth236",
+      octokit: mavenOctokit,
+    });
+    expect(mavenResult.readmeDraft.usageExample).toBe("mvn test");
+    expect(mavenResult.readmeDraft.usageExample).not.toContain("spring-boot");
+  });
 });
 

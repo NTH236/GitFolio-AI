@@ -16,6 +16,7 @@ import {
   RATE_LIMIT_WINDOW_MS,
   checkDailyAnalysisQuota,
   computeRetryAfterSeconds,
+  recordFreshAiAnalysisOverwrite,
 } from "@/services/rate-limit.service";
 
 const FIXED_NOW = new Date("2026-12-08T12:00:00.000Z");
@@ -84,6 +85,25 @@ describe("rate-limit.service: checkDailyAnalysisQuota", () => {
     expect(err.retryAfterSeconds).toBe(4 * 3600);
     expect(err.quota).toEqual(quota);
     expect(err.message).toContain("10/10");
+  });
+
+  it("tracks repeated in-window forceRefresh overwrites toward the 10/24h quota and reconciles cleanly", async () => {
+    for (let i = 0; i < 9; i += 1) {
+      recordFreshAiAnalysisOverwrite("user_overwrite", "repo_1", "sha_1", FIXED_NOW);
+    }
+    // 1 DB row at FIXED_NOW + 9 in-window overwrites = 10/10 used (blocked)
+    findManyMock.mockResolvedValueOnce([{ createdAt: FIXED_NOW }]);
+    const blocked = await checkDailyAnalysisQuota("user_overwrite", FIXED_NOW);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.used).toBe(10);
+    expect(blocked.remaining).toBe(0);
+
+    // When DB has 0 rows in window, stale overwrites are automatically pruned
+    findManyMock.mockResolvedValueOnce([]);
+    const reset = await checkDailyAnalysisQuota("user_overwrite", FIXED_NOW);
+    expect(reset.allowed).toBe(true);
+    expect(reset.used).toBe(0);
+    expect(reset.remaining).toBe(10);
   });
 
   it("handles invalid Date or null resetAt gracefully in computeRetryAfterSeconds", () => {

@@ -12,6 +12,79 @@ export interface DailyAnalysisQuota {
   resetAt: string | null;
 }
 
+interface OverwriteBucket {
+  latestRowCreatedAtMs: number;
+  timestampsMs: number[];
+}
+
+// Tracks additional fresh AI invocations that overwrote an existing in-window
+// (repositoryId, commitSha) row via forceRefresh so repeated re-analyses of the
+// same commit cannot bypass the 10/24h cap without modifying the DB schema.
+const overwriteLedgerByUser = new Map<string, Map<string, OverwriteBucket>>();
+
+export function recordFreshAiAnalysisOverwrite(
+  userId: string,
+  repositoryId: string,
+  commitSha: string,
+  at: Date = new Date()
+): void {
+  const safeAt = Number.isNaN(at.getTime()) ? new Date() : at;
+  const atMs = safeAt.getTime();
+  const windowStartMs = atMs - RATE_LIMIT_WINDOW_MS;
+
+  let userBuckets = overwriteLedgerByUser.get(userId);
+  if (!userBuckets) {
+    userBuckets = new Map<string, OverwriteBucket>();
+    overwriteLedgerByUser.set(userId, userBuckets);
+  }
+
+  const key = `${repositoryId}:${commitSha}`;
+  const existing = userBuckets.get(key);
+  const pruned = (existing?.timestampsMs ?? []).filter((ts) => ts >= windowStartMs && ts <= atMs);
+  pruned.push(atMs);
+
+  userBuckets.set(key, {
+    latestRowCreatedAtMs: atMs,
+    timestampsMs: pruned,
+  });
+}
+
+function getReconciledOverwriteTimestamps(
+  userId: string,
+  dbTimestampsMs: readonly number[],
+  windowStartMs: number,
+  nowMs: number
+): number[] {
+  const userBuckets = overwriteLedgerByUser.get(userId);
+  if (!userBuckets || userBuckets.size === 0) {
+    return [];
+  }
+
+  if (dbTimestampsMs.length === 0) {
+    overwriteLedgerByUser.delete(userId);
+    return [];
+  }
+
+  const dbTimestampSet = new Set(dbTimestampsMs);
+  const activeTimestamps: number[] = [];
+
+  for (const [key, bucket] of userBuckets.entries()) {
+    const pruned = bucket.timestampsMs.filter((ts) => ts >= windowStartMs && ts <= nowMs);
+    if (pruned.length === 0 || !dbTimestampSet.has(bucket.latestRowCreatedAtMs)) {
+      userBuckets.delete(key);
+      continue;
+    }
+    bucket.timestampsMs = pruned;
+    activeTimestamps.push(...pruned);
+  }
+
+  if (userBuckets.size === 0) {
+    overwriteLedgerByUser.delete(userId);
+  }
+
+  return activeTimestamps;
+}
+
 export function computeRetryAfterSeconds(
   resetAt: string | null,
   now: Date = new Date()
@@ -52,7 +125,8 @@ export async function checkDailyAnalysisQuota(
 ): Promise<DailyAnalysisQuota> {
   const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
   const nowMs = safeNow.getTime();
-  const windowStart = new Date(nowMs - RATE_LIMIT_WINDOW_MS);
+  const windowStartMs = nowMs - RATE_LIMIT_WINDOW_MS;
+  const windowStart = new Date(windowStartMs);
 
   const recentAiAnalyses = await prisma.repoAnalysis.findMany({
     where: {
@@ -74,7 +148,19 @@ export async function checkDailyAnalysisQuota(
     },
   });
 
-  const used = recentAiAnalyses.length;
+  const dbTimestampsMs = recentAiAnalyses.map((row) => row.createdAt.getTime());
+  const extraOverwriteTimestampsMs = getReconciledOverwriteTimestamps(
+    userId,
+    dbTimestampsMs,
+    windowStartMs,
+    nowMs
+  );
+
+  const combinedTimestampsMs = [...dbTimestampsMs, ...extraOverwriteTimestampsMs].sort(
+    (a, b) => a - b
+  );
+
+  const used = combinedTimestampsMs.length;
   const limit = DAILY_AI_ANALYSIS_LIMIT;
   const remaining = Math.max(0, limit - used);
   const allowed = used < limit;
@@ -82,9 +168,9 @@ export async function checkDailyAnalysisQuota(
   let resetAt: string | null = null;
   if (used > 0) {
     const relevantIndex = used >= limit ? used - limit : 0;
-    const referenceRecord = recentAiAnalyses[relevantIndex] ?? recentAiAnalyses[0];
-    if (referenceRecord) {
-      resetAt = new Date(referenceRecord.createdAt.getTime() + RATE_LIMIT_WINDOW_MS).toISOString();
+    const referenceMs = combinedTimestampsMs[relevantIndex] ?? combinedTimestampsMs[0];
+    if (referenceMs !== undefined) {
+      resetAt = new Date(referenceMs + RATE_LIMIT_WINDOW_MS).toISOString();
     }
   }
 
@@ -96,4 +182,3 @@ export async function checkDailyAnalysisQuota(
     resetAt,
   };
 }
-
