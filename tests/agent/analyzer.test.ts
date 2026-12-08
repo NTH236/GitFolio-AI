@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AgentProviderError,
   AgentSchemaValidationError,
+  DEFAULT_GEMINI_MODEL_ID,
+  DEFAULT_GROQ_MODEL_ID,
   analyzeRepositoryWithAgent,
+  resolveDefaultModelId,
   sanitizeSensitiveText,
   type AgentGenerateFn,
 } from "@/agent/analyzer";
@@ -471,5 +474,37 @@ describe("analyzeRepositoryWithAgent", () => {
     expect(escaped).toBe('token="[REDACTED]" done');
     expect(escaped).not.toContain("part1");
     expect(escaped).not.toContain("part2");
+  });
+
+  it("uses updated Gemini & Groq default model IDs and honors GEMINI_MODEL_ID / GROQ_MODEL_ID env overrides", () => {
+    const prevGemini = process.env.GEMINI_MODEL_ID;
+    const prevGroq = process.env.GROQ_MODEL_ID;
+
+    try {
+      delete process.env.GEMINI_MODEL_ID;
+      delete process.env.GROQ_MODEL_ID;
+
+      expect(DEFAULT_GEMINI_MODEL_ID).toBe("gemini-3.5-flash-lite");
+      expect(DEFAULT_GROQ_MODEL_ID).toBe("openai/gpt-oss-120b");
+      expect(resolveDefaultModelId("GEMINI")).toBe("gemini-3.5-flash-lite");
+      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-120b");
+
+      process.env.GEMINI_MODEL_ID = "  gemini-3.5-flash  ";
+      process.env.GROQ_MODEL_ID = "  openai/gpt-oss-20b  ";
+
+      expect(resolveDefaultModelId("GEMINI")).toBe("gemini-3.5-flash");
+      expect(resolveDefaultModelId("GROQ")).toBe("openai/gpt-oss-20b");
+
+      process.env.GEMINI_MODEL_ID = "   ";
+      process.env.GROQ_MODEL_ID = "";
+
+      expect(resolveDefaultModelId("GEMINI")).toBe(DEFAULT_GEMINI_MODEL_ID);
+      expect(resolveDefaultModelId("GROQ")).toBe(DEFAULT_GROQ_MODEL_ID);
+    } finally {
+      if (prevGemini === undefined) delete process.env.GEMINI_MODEL_ID;
+      else process.env.GEMINI_MODEL_ID = prevGemini;
+      if (prevGroq === undefined) delete process.env.GROQ_MODEL_ID;
+      else process.env.GROQ_MODEL_ID = prevGroq;
+    }
   });
 });

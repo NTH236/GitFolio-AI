@@ -580,7 +580,8 @@ describe("TASK-03 QA — analyzer orchestrator (FR-03 agent loop, FR-08 telemetr
   it("TC-03-25 enforces at most 5 reasoning steps even when caller requests more; defaults are spec values", async () => {
     expect(DEFAULT_MAX_STEPS).toBe(5);
     expect(DEFAULT_AGENT_TIMEOUT_MS).toBe(20000);
-    expect(DEFAULT_GEMINI_MODEL_ID).toBe("gemini-2.5-flash");
+    // Updated after live staging verification: Google retired gemini-2.5-flash for new users in favor of gemini-3.5-flash-lite
+    expect(DEFAULT_GEMINI_MODEL_ID).toBe("gemini-3.5-flash-lite");
     expect(REPO_ANALYZER_SYSTEM_PROMPT).toContain("at most 5");
     expect(REPO_ANALYZER_SYSTEM_PROMPT).toContain("NEVER fabricate");
 

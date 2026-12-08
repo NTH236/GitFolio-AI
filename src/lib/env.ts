@@ -18,6 +18,8 @@ export const envSchema = z.object({
   AUTH_GITHUB_SECRET: optionalNonEmptyString,
   GOOGLE_GENERATIVE_AI_API_KEY: optionalNonEmptyString,
   GROQ_API_KEY: optionalNonEmptyString,
+  GEMINI_MODEL_ID: optionalNonEmptyString,
+  GROQ_MODEL_ID: optionalNonEmptyString,
   NEXT_PUBLIC_APP_URL: optionalUrlString,
   SENTRY_DSN: optionalUrlString,
 });
