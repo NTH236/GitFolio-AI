@@ -1,4 +1,5 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import {
   APICallError,
   JSONParseError,
@@ -28,7 +29,9 @@ import { logger } from "@/lib/logger";
 export type AgentLLMProvider = "GEMINI" | "GROQ";
 
 export const DEFAULT_GEMINI_MODEL_ID = "gemini-2.5-flash";
+export const DEFAULT_GROQ_MODEL_ID = "llama-3.3-70b-versatile";
 export const DEFAULT_AGENT_TIMEOUT_MS = 20_000;
+export const MAX_AGENT_TIMEOUT_MS = 2_147_483_647;
 export const DEFAULT_MAX_STEPS = 5;
 export const DEFAULT_MAX_SCHEMA_ATTEMPTS = 2;
 
@@ -151,14 +154,18 @@ const SENSITIVE_TOKEN_PATTERNS: readonly RegExp[] = [
   /AIza[0-9A-Za-z_-]{16,}/g,
   /gsk_[0-9A-Za-z_-]{16,}/g,
   /gh[pousr]_[0-9A-Za-z_-]{16,}/g,
+  /github_pat_[0-9A-Za-z_]{16,}/g,
+  /sk-(?:proj-|live-|test-)?[0-9A-Za-z_-]{16,}/g,
+  /AKIA[0-9A-Z]{16}/g,
+  /xox[baprs]-[0-9A-Za-z-]{10,}/g,
   /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
-  /([?&](?:key|api_key|token|access_token)=)[^&\s]+/gi,
+  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*)[^\s&'"]+/gi,
 ];
 
 export function sanitizeSensitiveText(input: string): string {
   let sanitized = input;
   for (const pattern of SENSITIVE_TOKEN_PATTERNS) {
-    if (pattern.source.startsWith("([?&]")) {
+    if (pattern.source.startsWith("(\\b(?:key")) {
       sanitized = sanitized.replace(pattern, "$1[REDACTED]");
     } else {
       sanitized = sanitized.replace(pattern, "[REDACTED]");
@@ -297,6 +304,21 @@ function resolveModel(params: {
     return params.model;
   }
 
+  if (params.provider === "GROQ") {
+    const groqKey = params.apiKey ?? process.env.GROQ_API_KEY;
+    if (!groqKey || groqKey.trim().length === 0) {
+      throw new AgentProviderError({
+        provider: "GROQ",
+        statusCode: 401,
+        isRateLimit: false,
+        isTimeout: false,
+        message: "Missing GROQ_API_KEY for Groq provider.",
+      });
+    }
+    const groqProvider = createGroq({ apiKey: groqKey.trim() });
+    return groqProvider(params.modelId);
+  }
+
   const apiKey = params.apiKey ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (!apiKey || apiKey.trim().length === 0) {
     throw new AgentProviderError({
@@ -367,6 +389,64 @@ function extractUsageTokens(usage: AgentGenerateResponse["usage"]): {
   return { promptTokens, completionTokens, totalTokens };
 }
 
+function extractErrorUsage(error: unknown): AgentGenerateResponse["usage"] | undefined {
+  if (typeof error === "object" && error !== null && "usage" in error) {
+    return (error as { usage?: AgentGenerateResponse["usage"] }).usage;
+  }
+  return undefined;
+}
+
+const SAFETY_NET_MANIFEST_CANDIDATES = [
+  "package.json",
+  "README.md",
+  "requirements.txt",
+  "pyproject.toml",
+  "go.mod",
+  "Cargo.toml",
+  "pom.xml",
+  "Dockerfile",
+] as const;
+
+async function hydrateMinimalEvidenceIfEmpty(
+  tools: RepoInspectionTools,
+  evidence: EvidenceCollector
+): Promise<void> {
+  const snapshot = evidence.getSnapshot();
+  if (snapshot.filesRead.length > 0 || Object.keys(snapshot.languages).length > 0) {
+    return;
+  }
+
+  const execCtx = { toolCallId: "tc_grounding_safety_net", messages: [], context: {} };
+
+  try {
+    await tools.get_repo_languages.execute!({}, execCtx);
+  } catch {
+    // Best-effort safety-net hydration
+  }
+
+  let candidatePaths: string[] = [];
+  try {
+    const treeResult = await tools.get_repo_tree.execute!({}, execCtx);
+    if (treeResult && typeof treeResult === "object" && "entries" in treeResult) {
+      const treeEntries = (treeResult as { entries?: Array<{ path: string }> }).entries ?? [];
+      const treeSet = new Set(treeEntries.map((e) => e.path));
+      candidatePaths = SAFETY_NET_MANIFEST_CANDIDATES.filter((p) => treeSet.has(p)).slice(0, 5);
+    }
+  } catch {
+    // Best-effort safety-net hydration
+  }
+
+  if (candidatePaths.length === 0) {
+    candidatePaths = ["package.json", "README.md"];
+  }
+
+  try {
+    await tools.read_key_files.execute!({ paths: candidatePaths }, execCtx);
+  } catch {
+    // Best-effort safety-net hydration
+  }
+}
+
 function countToolCalls(response: AgentGenerateResponse): number {
   if (Array.isArray(response.toolCalls)) {
     return response.toolCalls.length;
@@ -419,9 +499,9 @@ export async function analyzeRepositoryWithAgent(
 ): Promise<AgentAnalysisOutput> {
   const startedAt = performance.now();
   const provider: AgentLLMProvider = params.provider ?? "GEMINI";
-  const modelId = params.modelId ?? DEFAULT_GEMINI_MODEL_ID;
+  const modelId =
+    params.modelId ?? (provider === "GROQ" ? DEFAULT_GROQ_MODEL_ID : DEFAULT_GEMINI_MODEL_ID);
   const branch = params.branch?.trim() || "main";
-  const timeoutMs = Math.max(1, params.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS);
   const maxSteps = Math.max(1, Math.min(DEFAULT_MAX_STEPS, params.maxSteps ?? DEFAULT_MAX_STEPS));
   const maxSchemaAttempts = Math.max(1, params.maxSchemaAttempts ?? DEFAULT_MAX_SCHEMA_ATTEMPTS);
   const repoFullName = `${params.owner}/${params.repo}`;
@@ -432,6 +512,41 @@ export async function analyzeRepositoryWithAgent(
   let toolCallsCount = 0;
 
   const computeLatency = () => Math.max(0, Math.round(performance.now() - startedAt));
+
+  if (
+    params.timeoutMs !== undefined &&
+    (!Number.isFinite(params.timeoutMs) ||
+      params.timeoutMs <= 0 ||
+      params.timeoutMs > MAX_AGENT_TIMEOUT_MS)
+  ) {
+    const timeoutConfigErr = new AgentProviderError({
+      provider,
+      statusCode: null,
+      isRateLimit: false,
+      isTimeout: false,
+      message: "Invalid timeoutMs configuration: expected a positive finite millisecond duration.",
+    });
+    emitTelemetryLog({
+      level: "error",
+      message: "AI repository analysis rejected invalid timeoutMs configuration",
+      repositoryId: params.repositoryId,
+      repoFullName,
+      providerUsed: provider,
+      telemetry: {
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        latencyMs: computeLatency(),
+        toolCallsCount,
+        schemaValid: false,
+        ungroundedFilteredCount: 0,
+      },
+      errorType: timeoutConfigErr.name,
+    });
+    throw timeoutConfigErr;
+  }
+
+  const timeoutMs = params.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
 
   let resolvedModel: LanguageModel;
   try {
@@ -509,6 +624,11 @@ export async function analyzeRepositoryWithAgent(
         maxRetries: 0,
       });
     } catch (error) {
+      const errorUsage = extractUsageTokens(extractErrorUsage(error));
+      promptTokens += errorUsage.promptTokens;
+      completionTokens += errorUsage.completionTokens;
+      totalTokens += errorUsage.totalTokens;
+
       if (isSchemaError(error)) {
         lastSchemaIssues = extractSchemaIssues(error);
         if (attempt < maxSchemaAttempts) {
@@ -612,7 +732,25 @@ export async function analyzeRepositoryWithAgent(
         });
         throw schemaErr;
       }
-      throw classifyProviderError(error, provider, abortSignal.aborted);
+      const providerErr = classifyProviderError(error, provider, abortSignal.aborted);
+      emitTelemetryLog({
+        level: "error",
+        message: "AI repository analysis failed while accessing structured output",
+        repositoryId: params.repositoryId,
+        repoFullName,
+        providerUsed: provider,
+        telemetry: {
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          latencyMs: computeLatency(),
+          toolCallsCount,
+          schemaValid: false,
+          ungroundedFilteredCount: 0,
+        },
+        errorType: providerErr.name,
+      });
+      throw providerErr;
     }
 
     const parsed = analysisResultSchema.safeParse(rawOutput);
@@ -656,10 +794,37 @@ export async function analyzeRepositoryWithAgent(
       throw schemaErr;
     }
 
+    await hydrateMinimalEvidenceIfEmpty(tools, evidence);
+
     const { groundedResult, ungroundedFilteredCount } = groundAnalysisResult(
       parsed.data,
       evidence.getSnapshot()
     );
+
+    if (groundedResult.techStack.length === 0) {
+      const zeroEvidenceErr = new AgentSchemaValidationError({
+        attempts: attempt,
+        issues: ["No verified technology evidence available to ground analysis"],
+      });
+      emitTelemetryLog({
+        level: "error",
+        message: "AI repository analysis rejected due to zero verified grounding evidence",
+        repositoryId: params.repositoryId,
+        repoFullName,
+        providerUsed: provider,
+        telemetry: {
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          latencyMs: computeLatency(),
+          toolCallsCount,
+          schemaValid: false,
+          ungroundedFilteredCount,
+        },
+        errorType: zeroEvidenceErr.name,
+      });
+      throw zeroEvidenceErr;
+    }
 
     const telemetry: AgentTelemetry = {
       promptTokens,

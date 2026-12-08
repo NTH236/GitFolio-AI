@@ -231,14 +231,22 @@ describe("groundAnalysisResult", () => {
         "GraphQL",
         "MongoDB",
       ],
+      readmeDraft: {
+        badges: ["Next.js", "TypeScript", "Kubernetes"],
+        features: ["SSR app"],
+        prerequisites: ["Node.js 24 LTS"],
+        installationSteps: ["pnpm install"],
+        usageExample: "pnpm dev",
+      },
       evidenceFiles: ["package.json", "./README.md", "src/fabricated-file.ts"],
     });
 
     const outcome = groundAnalysisResult(aiResult, evidence);
 
     expect(outcome.groundedResult.techStack).toEqual(["Next.js", "TypeScript", "Prisma"]);
-    expect(outcome.ungroundedFilteredCount).toBe(3);
-    expect(outcome.ungroundedItems).toEqual(["Kubernetes", "GraphQL", "MongoDB"]);
+    expect(outcome.groundedResult.readmeDraft.badges).toEqual(["Next.js", "TypeScript"]);
+    expect(outcome.ungroundedFilteredCount).toBe(4);
+    expect(outcome.ungroundedItems).toEqual(["Kubernetes", "GraphQL", "MongoDB", "Kubernetes"]);
     expect(outcome.groundedResult.evidenceFiles).toEqual(["package.json", "README.md"]);
   });
 
@@ -253,6 +261,13 @@ describe("groundAnalysisResult", () => {
 
     const aiResult = makeValidAnalysis({
       techStack: ["Kubernetes", "Elixir"],
+      readmeDraft: {
+        badges: ["Python"],
+        features: ["FastAPI endpoints"],
+        prerequisites: ["Python 3.12"],
+        installationSteps: ["pip install -r requirements.txt"],
+        usageExample: "uvicorn main:app",
+      },
       evidenceFiles: ["nonexistent/file.py"],
     });
 
@@ -263,6 +278,57 @@ describe("groundAnalysisResult", () => {
       expect.arrayContaining(["Python", "FastAPI", "pytest"])
     );
     expect(outcome.groundedResult.evidenceFiles).toEqual(["requirements.txt"]);
+  });
+
+  it("ignores pyproject metadata, detects spring-boot-starter-parent, and strips LTS/x version suffixes", () => {
+    const pyEvidence = extractGroundedTechEvidence({
+      languages: { Python: 5000 },
+      treePaths: [],
+      filesRead: [
+        {
+          path: "pyproject.toml",
+          content:
+            '[project]\nname = "kubernetes"\nversion = "0.1.0"\ndescription = "demo"\ndependencies = [\n  "fastapi>=0.110"\n]\n',
+        },
+      ],
+    });
+    expect(pyEvidence.detectedStack).toContain("FastAPI");
+    expect(pyEvidence.detectedStack).not.toContain("Kubernetes");
+
+    const pomEvidence = extractGroundedTechEvidence({
+      languages: { Java: 4000 },
+      treePaths: [],
+      filesRead: [
+        {
+          path: "pom.xml",
+          content:
+            "<parent><artifactId>spring-boot-starter-parent</artifactId></parent><artifactId>my-app</artifactId><build><plugins><plugin><artifactId>maven-surefire-plugin</artifactId></plugin></plugins></build>",
+        },
+      ],
+    });
+    expect(pomEvidence.detectedStack).toContain("Spring Boot");
+    expect(pomEvidence.rawDependencies).not.toContain("my-app");
+    expect(pomEvidence.rawDependencies).not.toContain("maven-surefire-plugin");
+
+    const groundedVersions = groundAnalysisResult(
+      makeValidAnalysis({
+        techStack: ["Node.js 24 LTS", "TypeScript 5.x"],
+        readmeDraft: {
+          badges: ["Node.js 24 LTS", "TypeScript 5.x"],
+          features: ["API"],
+          prerequisites: ["Node.js 24 LTS"],
+          installationSteps: ["pnpm install"],
+          usageExample: "pnpm dev",
+        },
+      }),
+      {
+        languages: { TypeScript: 8000 },
+        treePaths: [],
+        filesRead: [{ path: "Dockerfile", content: "FROM node:24-alpine\n" }],
+      }
+    );
+    expect(groundedVersions.groundedResult.techStack).toEqual(["Node.js", "TypeScript"]);
+    expect(groundedVersions.groundedResult.readmeDraft.badges).toEqual(["Node.js", "TypeScript"]);
   });
 });
 

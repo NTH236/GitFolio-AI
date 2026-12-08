@@ -2,15 +2,15 @@ import { z } from "zod";
 
 export const MAX_PROJECT_TITLE_LENGTH = 120;
 export const MAX_ONE_LINE_SUMMARY_LENGTH = 160;
-export const MIN_CV_HIGHLIGHTS = 1;
-export const MAX_CV_HIGHLIGHTS = 5;
+export const MIN_CV_HIGHLIGHTS = 3;
+export const MAX_CV_HIGHLIGHTS = 4;
 
 export const readmeStructuredDataSchema = z.object({
   badges: z.array(z.string().trim().min(1)),
-  features: z.array(z.string().trim().min(1)),
+  features: z.array(z.string().trim().min(1)).min(1),
   prerequisites: z.array(z.string().trim().min(1)),
-  installationSteps: z.array(z.string().trim().min(1)),
-  usageExample: z.string().trim(),
+  installationSteps: z.array(z.string().trim().min(1)).min(1),
+  usageExample: z.string().trim().min(1),
 });
 
 export type ReadmeStructuredData = z.infer<typeof readmeStructuredDataSchema>;
@@ -20,10 +20,10 @@ export const analysisResultSchema = z.object({
   oneLineSummary: z.string().trim().min(1).max(MAX_ONE_LINE_SUMMARY_LENGTH),
   problemSolved: z.string().trim().min(1),
   architectureSummary: z.string().trim().min(1),
-  techStack: z.array(z.string().trim().min(1)),
+  techStack: z.array(z.string().trim().min(1)).min(1),
   cvHighlights: z.array(z.string().trim().min(1)).min(MIN_CV_HIGHLIGHTS).max(MAX_CV_HIGHLIGHTS),
   readmeDraft: readmeStructuredDataSchema,
-  evidenceFiles: z.array(z.string().trim().min(1)),
+  evidenceFiles: z.array(z.string().trim().min(1)).min(1),
   confidenceScore: z.number().min(0).max(1),
 });
 
@@ -158,7 +158,17 @@ const TECH_DEFINITIONS: readonly TechDefinition[] = [
   { canonical: "Clap", aliases: ["clap"] },
 
   // Java / Maven
-  { canonical: "Spring Boot", aliases: ["spring-boot-starter", "spring-boot-starter-web", "spring boot", "springboot"] },
+  {
+    canonical: "Spring Boot",
+    aliases: [
+      "spring-boot-starter",
+      "spring-boot-starter-web",
+      "spring-boot-starter-parent",
+      "spring-boot-dependencies",
+      "spring boot",
+      "springboot",
+    ],
+  },
   { canonical: "Spring Security", aliases: ["spring-boot-starter-security", "spring-security", "spring security"] },
   { canonical: "Spring Data JPA", aliases: ["spring-boot-starter-data-jpa", "hibernate", "jpa", "spring data jpa"] },
   { canonical: "Maven", aliases: ["maven", "pom.xml"] },
@@ -201,8 +211,9 @@ function compactToken(value: string): string {
 function stripVersionSuffix(value: string): string {
   return value
     .trim()
-    .replace(/\s+v?\d+(?:\.\d+)*(?:-[a-z0-9.]+)?$/i, "")
     .replace(/\s*\([^)]*\)$/, "")
+    .replace(/\s+v?\d+(?:\.(?:\d+|x|\*))*(?:-[a-z0-9.]+)?(?:\s+(?:lts|beta|alpha|rc\d*))?$/i, "")
+    .replace(/\s+lts$/i, "")
     .trim();
 }
 
@@ -311,26 +322,94 @@ function parseRequirementsTxtDeps(content: string): string[] {
   return deps;
 }
 
-function parsePyprojectTomlDeps(content: string): string[] {
+function extractQuotedDepsFromArray(arrayBody: string): string[] {
   const deps: string[] = [];
-  // PEP 621 quoted dependencies: "fastapi>=0.110.0" or "pydantic[email]==2.0"
-  const quotedRegex = /["']([A-Za-z0-9._-]+)(?:\[[^\]]+\])?(?:\s*[><=!~^][^"']*)?["']/g;
-  let match: RegExpExecArray | null = quotedRegex.exec(content);
+  const quotedRegex = /["']([A-Za-z0-9._-]+)(?:\[[^\]]+\])?(?:\s*[><=!~^;@][^"']*)?["']/g;
+  let match: RegExpExecArray | null = quotedRegex.exec(arrayBody);
   while (match !== null) {
     if (match[1]) {
       deps.push(match[1]);
     }
-    match = quotedRegex.exec(content);
+    match = quotedRegex.exec(arrayBody);
   }
-  // Poetry table style: fastapi = "^0.110.0"
-  const poetryRegex = /^\s*([A-Za-z0-9._-]+)\s*=\s*(?:["'^~>=<\d]|\{)/gm;
-  let poetryMatch: RegExpExecArray | null = poetryRegex.exec(content);
-  while (poetryMatch !== null) {
-    if (poetryMatch[1]) {
-      deps.push(poetryMatch[1]);
+  return deps;
+}
+
+function parsePyprojectTomlDeps(content: string): string[] {
+  const deps: string[] = [];
+  const lines = content.split(/\r?\n/);
+  let currentSection = "";
+  let inDepsArray = false;
+  let arrayBuffer = "";
+
+  for (const rawLine of lines) {
+    const line = rawLine.split("#")[0]?.trim() ?? "";
+    if (!line) {
+      continue;
     }
-    poetryMatch = poetryRegex.exec(content);
+
+    if (line.startsWith("[") && !inDepsArray) {
+      const sectionMatch = /^\[([^\]]+)\]/.exec(line);
+      currentSection = (sectionMatch?.[1] ?? "").trim().toLowerCase();
+      continue;
+    }
+
+    if (inDepsArray) {
+      arrayBuffer += ` ${line}`;
+      if (line.includes("]")) {
+        deps.push(...extractQuotedDepsFromArray(arrayBuffer));
+        inDepsArray = false;
+        arrayBuffer = "";
+      }
+      continue;
+    }
+
+    // PEP 621: [project] dependencies = [ ... ]
+    if (currentSection === "project") {
+      const depAssign = /^dependencies\s*=\s*\[(.*)$/i.exec(line);
+      if (depAssign) {
+        const rest = depAssign[1] ?? "";
+        if (rest.includes("]")) {
+          deps.push(...extractQuotedDepsFromArray(rest));
+        } else {
+          inDepsArray = true;
+          arrayBuffer = rest;
+        }
+      }
+      continue;
+    }
+
+    // PEP 621 optional dependencies or PEP 735 dependency-groups
+    if (
+      currentSection === "project.optional-dependencies" ||
+      currentSection === "dependency-groups"
+    ) {
+      const groupAssign = /^[A-Za-z0-9._-]+\s*=\s*\[(.*)$/.exec(line);
+      if (groupAssign) {
+        const rest = groupAssign[1] ?? "";
+        if (rest.includes("]")) {
+          deps.push(...extractQuotedDepsFromArray(rest));
+        } else {
+          inDepsArray = true;
+          arrayBuffer = rest;
+        }
+      }
+      continue;
+    }
+
+    // Poetry dependency tables: [tool.poetry.dependencies], [tool.poetry.dev-dependencies], [tool.poetry.group.*.dependencies]
+    if (
+      currentSection === "tool.poetry.dependencies" ||
+      currentSection === "tool.poetry.dev-dependencies" ||
+      /^tool\.poetry\.group\.[^.]+\.dependencies$/.test(currentSection)
+    ) {
+      const poetryMatch = /^([A-Za-z0-9._-]+)\s*=\s*(?:["'^~>=<\d]|\{)/.exec(line);
+      if (poetryMatch?.[1]) {
+        deps.push(poetryMatch[1]);
+      }
+    }
   }
+
   return deps;
 }
 
@@ -375,14 +454,40 @@ function parseCargoTomlDeps(content: string): string[] {
 
 function parsePomXmlDeps(content: string): string[] {
   const deps: string[] = [];
-  const artifactRegex = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/gi;
-  let match: RegExpExecArray | null = artifactRegex.exec(content);
-  while (match !== null) {
-    if (match[1]) {
-      deps.push(match[1]);
+
+  // Detect known framework parents (e.g., spring-boot-starter-parent) without polluting deps with arbitrary parent names
+  const parentBlockRegex = /<parent>([\s\S]*?)<\/parent>/gi;
+  let parentMatch: RegExpExecArray | null = parentBlockRegex.exec(content);
+  while (parentMatch !== null) {
+    const parentArtifact = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(parentMatch[1] ?? "");
+    if (parentArtifact?.[1]) {
+      const candidate = parentArtifact[1];
+      if (
+        ALIAS_TO_DEFINITION.has(normalizeToken(candidate)) ||
+        ALIAS_TO_DEFINITION.has(compactToken(candidate))
+      ) {
+        deps.push(candidate);
+      }
     }
-    match = artifactRegex.exec(content);
+    parentMatch = parentBlockRegex.exec(content);
   }
+
+  // Strip <build> and <reporting> blocks so plugin artifactIds are not treated as runtime dependencies
+  const withoutPlugins = content
+    .replace(/<build>[\s\S]*?<\/build>/gi, "")
+    .replace(/<reporting>[\s\S]*?<\/reporting>/gi, "");
+
+  // Extract only <dependency> elements inside <dependencies> (excludes own project <artifactId>)
+  const dependencyBlockRegex = /<dependency>([\s\S]*?)<\/dependency>/gi;
+  let depMatch: RegExpExecArray | null = dependencyBlockRegex.exec(withoutPlugins);
+  while (depMatch !== null) {
+    const artifact = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(depMatch[1] ?? "");
+    if (artifact?.[1]) {
+      deps.push(artifact[1]);
+    }
+    depMatch = dependencyBlockRegex.exec(withoutPlugins);
+  }
+
   return deps;
 }
 
@@ -600,11 +705,36 @@ export function groundAnalysisResult(
     }
   }
 
+  // Ground readmeDraft.badges strictly against verified evidence (prevents fabricated README badges)
+  const verifiedBadges: string[] = [];
+  const seenBadgesLower = new Set<string>();
+  for (const rawBadge of result.readmeDraft.badges) {
+    const badge = rawBadge.trim();
+    if (!badge) {
+      continue;
+    }
+
+    const matched = matchVerifiedTech(badge, grounded);
+    if (matched) {
+      const key = matched.toLowerCase();
+      if (!seenBadgesLower.has(key)) {
+        seenBadgesLower.add(key);
+        verifiedBadges.push(matched);
+      }
+    } else {
+      ungroundedItems.push(badge);
+    }
+  }
+
   const clampedConfidence = Math.max(0, Math.min(1, Number(result.confidenceScore.toFixed(3))));
 
   const groundedResult: AnalysisResult = {
     ...result,
     techStack: verifiedStack,
+    readmeDraft: {
+      ...result.readmeDraft,
+      badges: verifiedBadges,
+    },
     evidenceFiles: groundedEvidenceFiles,
     confidenceScore: clampedConfidence,
   };

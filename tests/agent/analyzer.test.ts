@@ -394,13 +394,63 @@ describe("analyzeRepositoryWithAgent", () => {
   });
 
   it("scrubs API keys and tokens via sanitizeSensitiveText", () => {
-    const fakeKey = ["AIza", "SyAbCdEfGhIjKlMnOpQrStUvWx"].join("");
-    const raw = `Failed calling https://api.example.com?key=secret_123 with Bearer tok_abc and ${fakeKey}`;
+    const fakeGoogle = ["AIza", "SyAbCdEfGhIjKlMnOpQrStUvWx"].join("");
+    const fakePat = ["github_pat_", "11ABCDEFG0abcDEF1234567890token"].join("");
+    const fakeOpenAi = ["sk-proj-", "abcdefghijklmnopqrstuvwxyz1234567890"].join("");
+    const fakeAws = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+    const fakeSlack = ["xoxb-", "123456789012-abcdefghijklmnop"].join("");
+    const raw = `api_key=secret_123 Bearer tok_abc ${fakeGoogle} ${fakePat} ${fakeOpenAi} ${fakeAws} ${fakeSlack}`;
     const cleaned = sanitizeSensitiveText(raw);
 
     expect(cleaned).not.toContain("secret_123");
     expect(cleaned).not.toContain("tok_abc");
-    expect(cleaned).not.toContain(fakeKey);
+    expect(cleaned).not.toContain(fakeGoogle);
+    expect(cleaned).not.toContain(fakePat);
+    expect(cleaned).not.toContain(fakeOpenAi);
+    expect(cleaned).not.toContain(fakeAws);
+    expect(cleaned).not.toContain(fakeSlack);
     expect(cleaned).toContain("[REDACTED]");
+  });
+
+  it("resolves Groq provider natively and rejects non-finite timeoutMs with AgentProviderError + telemetry", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+
+    let capturedProvider = "";
+    const groqFakeKey = ["gsk_", "unitTestGroqPlaceholderKey12345"].join("");
+    const groqResult = await analyzeRepositoryWithAgent({
+      repositoryId: "repo_groq_native",
+      owner: "NTH236",
+      repo: "GitFolio-AI",
+      provider: "GROQ",
+      apiKey: groqFakeKey,
+      octokit: makeMockOctokit(),
+      generateFn: async (request) => {
+        capturedProvider = String((request.model as { provider?: unknown }).provider);
+        return {
+          output: makeRawOutput(),
+          usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
+        };
+      },
+    });
+
+    expect(groqResult.providerUsed).toBe("GROQ");
+    expect(capturedProvider).toContain("groq");
+    expect(infoSpy).toHaveBeenCalled();
+
+    await expect(
+      analyzeRepositoryWithAgent({
+        repositoryId: "repo_nan_timeout",
+        owner: "NTH236",
+        repo: "GitFolio-AI",
+        timeoutMs: Number.NaN,
+        model: FAKE_MODEL,
+        octokit: makeMockOctokit(),
+      })
+    ).rejects.toBeInstanceOf(AgentProviderError);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("timeoutMs"),
+      expect.objectContaining({ repositoryId: "repo_nan_timeout", schemaValid: false })
+    );
   });
 });
