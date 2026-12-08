@@ -170,3 +170,19 @@ Deliverables (Execute on a new GitFlow branch `feature/fr03-ai-repo-analyzer` br
   * `pnpm build`: `PASS` (`5.7s`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks`)
 
+
+
+### Update #2 (2026-12-08) — Fix Remaining Independent QA Residuals (`BUG-03-06`, `BUG-03-08`)
+* **Branch / PR:** `feature/fr03-ai-repo-analyzer` → Target `develop`
+* **Trigger / Source:** OpenCode Independent QA Retest Update #1 (`agent/test_reports/TEST-TASK-03_ai-repo-analyzer.md`, residuals `BUG-03-06` (`TC-03-47`) & `BUG-03-08` (`TC-03-43`))
+* **Issues / Risks Addressed:**
+  * `BUG-03-06` (`Low` residual): Extended the `key=value` redaction regex in `sanitizeSensitiveText` (`src/agent/analyzer.ts`) to match optional opening quotes (`['"]?`) so quoted assignments (`api_key="secret"`, `token='secret'`) are fully redacted.
+  * `BUG-03-08` (`Low` residual): Updated `hydrateMinimalEvidenceIfEmpty` to independently hydrate missing `filesRead` even when `initialLanguages` is already populated, and re-validated `groundedResult` against `analysisResultSchema` before emitting `schemaValid: true` so language-only or empty-evidence results can never return `evidenceFiles: []`.
+* **Changes Applied & Commit SHAs:**
+  * `bbe08e6` (`fix(agent): resolve BUG-03-06 quoted secret redaction and BUG-03-08 evidenceFiles guard`) — Updated `src/agent/analyzer.ts` and `tests/agent/analyzer.test.ts`.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`187/187` tests across 13 files including `49/49` `task03.qa.test.ts`; `95.67%` overall lines; `src/agent/*`: `94.61%` lines — `schemas.ts` `96.88%`, `tools.ts` `93.33%`, `analyzer.ts` `92.37%`)
+  * `pnpm build`: `PASS` (`6.8s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks`)
