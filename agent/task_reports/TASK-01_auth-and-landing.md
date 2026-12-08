@@ -143,3 +143,23 @@ Deliverables (Step-by-Step):
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
 *(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-08) — Fix Independent QA Low Defects (`BUG-01-01`, `BUG-01-02`)
+* **Trigger / Verbatim Follow-up Prompt:**
+  ```text
+  fail khi CI ở phần docker rồi, còn việc 2 bug kia thì cứ xử lí luôn
+  ```
+* **Linked Independent QA Report:** `agent/test_reports/TEST-TASK-01_auth-and-landing.md` (`BUG-01-01`, `BUG-01-02`)
+* **Issues Fixed:**
+  1. **`BUG-01-01` (`src/lib/auth.ts`):** Added `normalizeOptional()` helper in `extractGithubProfile()` so blank or whitespace-only `email`, `avatar_url`, and `bio` fall back cleanly to `user.email` / `user.image` / `null` instead of persisting empty strings.
+  2. **`BUG-01-02` (`src/lib/auth-guard.ts`):** Wrapped `await getSession()` in `try/catch` inside `requireAuthSession()`, logging unexpected session backend errors via `logger.error` and returning the standard fail-closed `401 { error: "Unauthorized" }` (`Cache-Control: no-store`) JSON response.
+* **Changes Applied:**
+  * `src/lib/auth.ts` — Normalized blank/whitespace profile fields with fallback.
+  * `src/lib/auth-guard.ts` — Fail-closed `401` handling when session resolver throws.
+  * `tests/auth-guard.test.ts` — Added 2 dedicated regression tests for `BUG-01-01` and `BUG-01-02`.
+* **Re-Verification Results (Local):**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`53/53 tests` across 6 files including 28 QA tests; **`97.09%` Lines ≥ 75%**, `auth.ts` `100%`, `auth-guard.ts` `90%`)
+  * `pnpm build`: `PASS` (`Compiled successfully in 7.4s`)
+  * `gitleaks git .`: `PASS` (`0 leaks`)
