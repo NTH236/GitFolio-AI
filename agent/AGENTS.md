@@ -27,8 +27,12 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 
 ```text
 /
+├── .opencode/
+│   └── agents/qa.md                # OpenCode custom primary QA agent (strictly scoped permissions)
+├── opencode.json                   # OpenCode project instructions & hard .env/git deny rules
 ├── agent/                          # Coding Agent & Independent QA framework, reports, metrics & Stitch UI references
-│   ├── AGENTS.md                   # This operating rulebook
+│   ├── AGENTS.md                   # This operating rulebook (Coding Agent)
+│   ├── QA_AGENT.md                 # Independent QA Agent operating manual (OpenCode CLI)
 │   ├── TASK_BACKLOG.md             # Master 10-task sprint plan & pass criteria (TASK-00..TASK-09)
 │   ├── TASK_REPORT_TEMPLATE.md     # Required per-task Coding Agent report template
 │   ├── TEST_REPORT_TEMPLATE.md     # Required per-task Independent QA Test Report template
@@ -78,7 +82,7 @@ Keep the codebase strictly organized as a clean Next.js Modular Monolith:
 │       ├── auth.ts                 # Auth.js v5 config (GitHub OAuth)
 │       ├── env.ts                  # Zod-validated environment variables
 │       └── logger.ts               # Structured JSON logger
-├── tests/                          # Vitest unit, integration & 15-repo eval benchmark
+├── tests/                          # Vitest unit, integration, QA (tests/qa/) & 15-repo eval benchmark
 ├── .github/workflows/              # ci.yml, cd-staging.yml, cd-prod.yml
 ├── Dockerfile                      # Multi-stage Node 22/24 LTS Alpine build
 └── docker-compose.yml              # Local Next.js + PostgreSQL 16-alpine
@@ -126,7 +130,19 @@ At the end of **EVERY** assigned task (before opening the Pull Request):
    * The Independent QA Agent similarly appends `### Retest Update #N (YYYY-MM-DD)` inside **Section 4** of the **SAME** `agent/test_reports/TEST-TASK-XX_<slug>.md` file rather than creating a second test file.
    * Include the verbatim follow-up prompt (if any), root cause / issue description, exact files & commit SHAs changed, and re-verified quality gate results.
    * Update the existing `TASK-XX` row in `agent/AGENT_METRICS.csv` (`prompt_iterations`, `human_intervention`, `notes`) so cumulative metrics stay truthful.
-6. Commit the task report and CSV update cleanly (e.g., `docs(eval): append Update #N to TASK-XX report and refresh agent metrics`).
+6. **Automated Dual-Agent Pre-PR QA Trigger (OpenCode CLI — Zero-Hint Rule):**
+   * After writing `agent/task_reports/TASK-XX_<slug>.md` and verifying local gates pass, invoke the Independent QA Agent (`opencode` CLI running an independent model) BEFORE opening the Pull Request:
+     ```bash
+     opencode run --agent qa --auto "Run Independent QA for TASK-XX on current branch."
+     ```
+   * **Zero-Hint Rule:** Pass ONLY the task ID trigger above. **NEVER** supply a test plan, hints, or suggested assertions to the QA Agent.
+   * **Circuit Breaker (Max 2 Fix Loops):** If QA sets verdict `FAIL (Blocked)` with `BUG-XX-*` in `agent/test_reports/TEST-TASK-XX_<slug>.md`, fix the defects, append `Update #N` to `TASK-XX_<slug>.md`, and re-trigger:
+     ```bash
+     opencode run --agent qa --auto "Retest TASK-XX fixes and append Retest Update #N to TEST-TASK-XX."
+     ```
+     If QA still returns `FAIL` after **2 fix loops**, STOP immediately and escalate to the human maintainer.
+   * Once QA returns `PASS`, commit `tests/qa/taskXX.qa.test.ts` and `agent/test_reports/TEST-TASK-XX_<slug>.md` cleanly on the same `feature/*` branch, push, and open the Pull Request into `develop`.
+7. Commit the task report and CSV update cleanly (e.g., `docs(eval): append Update #N to TASK-XX report and refresh agent metrics`).
 
 ---
 
