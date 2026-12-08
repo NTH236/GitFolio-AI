@@ -28,8 +28,15 @@ import { logger } from "@/lib/logger";
 
 export type AgentLLMProvider = "GEMINI" | "GROQ";
 
-export const DEFAULT_GEMINI_MODEL_ID = "gemini-2.5-flash";
-export const DEFAULT_GROQ_MODEL_ID = "llama-3.3-70b-versatile";
+export const DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
+export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+
+export function resolveDefaultModelId(provider: AgentLLMProvider): string {
+  if (provider === "GROQ") {
+    return process.env.GROQ_MODEL_ID?.trim() || DEFAULT_GROQ_MODEL_ID;
+  }
+  return process.env.GEMINI_MODEL_ID?.trim() || DEFAULT_GEMINI_MODEL_ID;
+}
 export const DEFAULT_AGENT_TIMEOUT_MS = 20_000;
 export const MAX_AGENT_TIMEOUT_MS = 2_147_483_647;
 export const DEFAULT_MAX_STEPS = 5;
@@ -513,8 +520,7 @@ export async function analyzeRepositoryWithAgent(
 ): Promise<AgentAnalysisOutput> {
   const startedAt = performance.now();
   const provider: AgentLLMProvider = params.provider ?? "GEMINI";
-  const modelId =
-    params.modelId ?? (provider === "GROQ" ? DEFAULT_GROQ_MODEL_ID : DEFAULT_GEMINI_MODEL_ID);
+  const modelId = params.modelId?.trim() || resolveDefaultModelId(provider);
   const branch = params.branch?.trim() || "main";
   const maxSteps = Math.max(1, Math.min(DEFAULT_MAX_STEPS, params.maxSteps ?? DEFAULT_MAX_STEPS));
   const maxSchemaAttempts = Math.max(1, params.maxSchemaAttempts ?? DEFAULT_MAX_SCHEMA_ATTEMPTS);
