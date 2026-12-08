@@ -148,8 +148,8 @@ Deliverables (Execute on a new GitFlow branch `feature/fr04-resilience-fallback`
 ---
 
 ## 5. Integration & Deployment Status
-* **Merged to `develop`:** `NO` *(Milestone tag `v0.5.0` due upon merge)*
-* **Staging Preview / `/api/health` Verified:** `NO`
+* **Merged to `develop`:** `YES` (PR #10 squash-merged at `1c1b1c4`; milestone tag **`v0.5.0`** pushed to `origin`)
+* **Staging Preview / `/api/health` Verified:** `YES` — Live Staging deployed automatically via `.github/workflows/cd-staging.yml` to **Render Docker Web Service (Oregon US West)** + **Neon PostgreSQL (Singapore)** at `https://gitfolio-ai-staging.onrender.com/api/health` (`HTTP 200`, `status: "ok"`, `db: "up"`, `latencyMs: 3ms`, `commit` SHA verified).
 
 ---
 
@@ -188,4 +188,32 @@ Deliverables (Execute on a new GitFlow branch `feature/fr04-resilience-fallback`
   * `pnpm build`: `PASS` (`8.3s`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
 * **Next Action:** Trigger OpenCode Independent QA Retest Update #2 (Loop 2 of max 2).
+
+### Update #3 (2026-12-08 – 2026-12-09) — Accelerated Render Docker Staging CD & Live Cloud Integration Hardening (`PR #11`, `PR #12`, `PR #13`)
+* **Trigger:** Human Maintainer decision to accelerate Continuous Deployment (Staging CD) immediately after milestone `v0.5.0` (`1c1b1c4`) so every subsequent sprint (`TASK-05`–`TASK-07`) auto-deploys to a real HTTPS Staging environment on **Render Docker** + **Neon PostgreSQL**, rather than waiting until `TASK-08`.
+* **Linked Commits & Pull Requests (All Merged to `develop`, First-Pass CI `PASS`):**
+  1. **`PR #11` (`dbcc4d5` — `ci(cd): add Render Docker Staging CD workflow with Neon migrate and commit-verified health smoke test`):**
+     * Added `.github/workflows/cd-staging.yml` triggered on `push` → `develop` (plus `workflow_dispatch`) inside isolated GitHub Environment `staging` (`STAGING_DATABASE_URL`, `RENDER_STAGING_DEPLOY_HOOK_URL`, `STAGING_HEALTHCHECK_URL`).
+     * Enforced strict DevOps ordering: **Validate Secrets → Idempotent `pnpm prisma migrate deploy` on Neon Staging → Trigger Render Deploy Hook (Auto-Deploy OFF on Render) → Poll `/api/health` until `HTTP 200`, `status="ok"`, `db="up"`, and deployed `commit === GITHUB_SHA`**.
+     * Updated `src/app/api/health/route.ts` (+ `tests/health.test.ts`, 100% lines) to expose optional `commit` from `RENDER_GIT_COMMIT` so post-deploy smoke tests never false-pass against a prior container while Docker builds.
+  2. **`PR #12` (`2b2963e` — `fix(agent): update retired Gemini/Groq model IDs and add env overrides`):**
+     * Replaced retired `gemini-2.5-flash` → `gemini-3.5-flash-lite` and `llama-3.3-70b-versatile` → active Groq model, and introduced 12-Factor optional env overrides (`GEMINI_MODEL_ID`, `GROQ_MODEL_ID` via `resolveDefaultModelId` in `src/agent/analyzer.ts` and `src/lib/env.ts`).
+  3. **`PR #13` (`f556da9` — `fix(agent): enforce prepareStep final-answer guarantee, low-latency thinking/reasoning, and evidence-reusing retries`):**
+     * Added `prepareStep` disabling tools (`activeTools: []`) on the final step (`stepNumber >= maxSteps - 1`) and once key files are read by step 2, eliminating `NoObjectGeneratedError` caused by exhausting `stepCountIs(5)` mid-tool-call.
+     * Injected DB-known `initialLanguages` into the prompt (removing redundant `get_repo_languages`), configured low-latency `providerOptions` (`google.thinkingConfig.thinkingLevel = "minimal"`, `groq.reasoningEffort = "low"`), defaulted Groq to `openai/gpt-oss-20b` (~1,000 tok/s), reused collected evidence with `activeTools: []` on schema retry, and logged `finishReason` + root `cause` in `extractSchemaIssues`.
+* **Live Staging Incident & Postmortem Log (Empirical Evidence: Mocked Unit Tests vs. Real Cloud Integration):**
+
+| Incident / Defect ID | Observed on Live Staging (`gitfolio-ai-staging.onrender.com`) | Root Cause (Verified via Render Logs + Provider Dashboards) | Resolution & Verification |
+| :--- | :--- | :--- | :--- |
+| **`BUG-04-05`** *(High)* | Both Tier-2A Gemini & Tier-2B Groq failed with `HTTP 404` on first live analysis; system degraded to `RULE_FALLBACK` (`1.4s`, `0` quota used) | Hardcoded model IDs (`gemini-2.5-flash`, `llama-3.3-70b-versatile`) retired/unavailable as of Dec 2026 — invisible to mocked Vitest tests | Fixed in **`PR #12`** (`2b2963e`): updated defaults + added `GEMINI_MODEL_ID` / `GROQ_MODEL_ID` env overrides (`VERIFIED`) |
+| **`BUG-04-06`** *(Medium)* | Gemini returned `HTTP 400: User location is not supported for the API use.` despite valid `gemini-3.5-flash-lite` model (`1,785` input tokens logged on AI Studio) | Render Singapore egress IPs geo-blocked by Google AI Studio Free Tier | Recreated Render Staging Web Service in **`Oregon (US West)`**; Google AI Studio confirmed live execution (`21,429` input / `1,148` output tokens) (`VERIFIED`) |
+| **`BUG-04-07`** *(High)* | Gemini hit `NoObjectGeneratedError` after 5 tool steps (`6,227` tokens) then timed out (`20s`) on full retry; Groq (`openai/gpt-oss-120b`) succeeded on initial steps (`200 OK`) then hit `HTTP 429` at `9.9K` tokens | Sequential 5-step tool loop + default thinking/reasoning exceeded Groq Free Tier's `8K TPM` ceiling, exceeded `NFR-01` (`<= 3,000` tokens), and ran out of steps before final JSON | Fixed in **`PR #13`** (`f556da9`): `prepareStep` final-answer guarantee + low-latency `providerOptions` + evidence-reusing retry + `openai/gpt-oss-20b` (`VERIFIED`) |
+| **Live Cloud Chaos Validation** *(Expected `FR-04` Resilience)* | During US peak load (`17:21`–`17:24 UTC`), Gemini Free Tier exhibited transient `HTTP 503` (*high demand*) / `20s` timeout; `NTH236/alphabot` also hit Groq `HTTP 400` (*tool-call parsing failed*) | Real-world Free Tier upstream instability (external to app code) | **End-to-end 3-tier resilience proven live:** (1) `NTH236/SpingBoot` failed over to **Tier-2 Groq** in **`2,856ms`** (`toolCallsCount: 2`, `schemaValid: true`, **`ungroundedFilteredCount: 7`** anti-hallucination proof, `quotaRemaining: 9/10`, emerald `Groq` badge); (2) `NTH236/alphabot` degraded safely to **Tier-3 `RULE_FALLBACK`** (`schemaValid: true`, `0` crashes, `quotaRemaining: 9/10` preserved) |
+
+* **Automated Suite Status after `PR #13` (`f556da9`):**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (**`268/268`** tests across 17 files; Overall **`95.18%`** Lines; `analyzer.ts`: **`93.06%`**, `api/health/route.ts`: **`100%`**)
+  * `gitleaks git .`: `PASS` (`63` commits scanned, `0` leaks)
+  * **Key Capstone Takeaway:** Accelerating Staging CD to milestone `v0.5.0` caught **3 high-impact real-world integration defects (`BUG-04-05`–`07`)** that 265 mocked tests could not detect, while providing live production-like proof of `FR-03` anti-hallucination filtering (`7` ungrounded claims stripped) and `FR-04` 3-tier graceful degradation.
 
