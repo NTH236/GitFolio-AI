@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr04-resilience-fallback` |
 | **Pull Request** | `PENDING` (Target: `develop`; Milestone tag `v0.5.0` due upon merge) |
-| **Commit SHAs** | `45409fb` (`feat(fallback): add rolling 24h daily AI rate limiter service`), `19ea25f` (`feat(fallback): implement 3-tier resilience engine with SHA cache, Groq and rule fallback`), `c35cacc` (`feat(agent): add authenticated POST /api/agent/analyze endpoint`), `a8a4580` (`feat(ui): wire live dashboard analysis progress, re-analyze and real sidebar quota`), `9600840` (`test(fallback): add chaos, rate-limit and /api/agent/analyze security tests`) |
+| **Commit SHAs** | `45409fb` (`feat(fallback): add rolling 24h daily AI rate limiter service`), `19ea25f` (`feat(fallback): implement 3-tier resilience engine with SHA cache, Groq and rule fallback`), `c35cacc` (`feat(agent): add authenticated POST /api/agent/analyze endpoint`), `a8a4580` (`feat(ui): wire live dashboard analysis progress, re-analyze and real sidebar quota`), `9600840` (`test(fallback): add chaos, rate-limit and /api/agent/analyze security tests`), `5b80a6a` (`fix(fallback): resolve QA defects BUG-04-01 through BUG-04-04`) |
 
 ---
 
@@ -154,4 +154,22 @@ Deliverables (Execute on a new GitFlow branch `feature/fr04-resilience-fallback`
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-08)
+* **Trigger:** OpenCode Independent QA Run #1 (`FAIL (Blocked)` — `34/38` QA tests passed; 4 defects logged: `BUG-04-01` Low, `BUG-04-02` Medium, `BUG-04-03` Low, `BUG-04-04` Medium in `agent/test_reports/TEST-TASK-04_resilience-fallback.md` and `agent/test_reports/BUG_TRACKER.csv`).
+* **Fix Commit SHA:** `5b80a6a` (`fix(fallback): resolve QA defects BUG-04-01 through BUG-04-04`)
+* **Defects Resolved:**
+  1. **`BUG-04-01` (Low — `TC-04-17`):** Wrapped `quotaChecker` during Tier-1 SHA cache hits in `src/agent/fallback.ts` with `try/catch` so a quota-lookup failure degrades gracefully (logs a warning and returns a safe default quota snapshot) without blocking the cached response.
+  2. **`BUG-04-02` (Medium — `TC-04-18`):** Prevented repeated `forceRefresh: true` analyses on the same `(repositoryId, commitSha)` from bypassing the 10/24h quota due to in-place `repo_analyses` upserts. Added an auto-reconciling rolling 24h overwrite ledger (`recordFreshAiAnalysisOverwrite`) in `src/services/rate-limit.service.ts` called prior to overwriting an existing in-window `GEMINI`/`GROQ` row in `src/agent/fallback.ts` (zero `prisma/schema.prisma` changes).
+  3. **`BUG-04-03` (Low — `TC-04-26`):** Tightened Java Maven setup inference in `inferSetupMetadata` (`src/agent/fallback.ts`) to emit `"mvn spring-boot:run"` only when `"spring boot"` is grounded in `techStack`, defaulting non-Spring Maven projects to `"mvn test"`.
+  4. **`BUG-04-04` (Medium — `TC-04-38`):** Added `SAFE_NUMERIC_TELEMETRY_KEYS` (`promptTokens`, `completionTokens`, `totalTokens`) in `src/lib/logger.ts` so numeric `FR-08` token usage counts are preserved in structured logs while all secret/string token fields remain `"[REDACTED]"`.
+* **Regression Tests Added:** `tests/logger.test.ts`, `tests/rate-limit.test.ts`, and `tests/agent/fallback.test.ts` (all 4 defect scenarios covered).
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm vitest run tests/qa/task04.qa.test.ts`: `PASS` (`38/38` passed)
+  * `pnpm test:coverage`: `PASS` (`254/254` passed across 17 test files); Overall `95.93%` Lines (`rate-limit.service.ts`: **`100%`**, `api/agent/analyze/route.ts`: **`97.43%`**, `fallback.ts`: **`94.80%`**, `logger.ts`: **`100%`**)
+  * `pnpm build`: `PASS` (`8.9s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
+* **Next Action:** Trigger OpenCode Independent QA Retest Update #1.
+
