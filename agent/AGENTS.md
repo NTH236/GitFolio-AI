@@ -141,7 +141,7 @@ At the end of **EVERY** assigned task (before opening the Pull Request):
      opencode run --agent qa --auto "Retest TASK-XX fixes and append Retest Update #N to TEST-TASK-XX."
      ```
      If QA still returns `FAIL` after **2 fix loops**, STOP immediately and escalate to the human maintainer.
-   * Once QA returns `PASS`, commit `tests/qa/taskXX.qa.test.ts` and `agent/test_reports/TEST-TASK-XX_<slug>.md` cleanly on the same `feature/*` branch, push, and open the Pull Request into `develop`.
+   * Once QA returns `PASS`, update the task status row in `agent/TASK_BACKLOG.md` (and note any milestone SemVer tag due upon merge per `doc/en/GIT_WORK_FLOW.md` §6.1: `v0.1.0`, `v0.5.0`, `v0.9.0`, `v1.0.0`), commit `tests/qa/taskXX.qa.test.ts`, `agent/test_reports/TEST-TASK-XX_<slug>.md`, `agent/test_reports/BUG_TRACKER.csv`, `agent/test_reports/BUG_TRACKER.xlsx`, and `agent/TASK_BACKLOG.md` cleanly on the same `feature/*` branch, push, and open the Pull Request into `develop`.
 7. Commit the task report and CSV update cleanly (e.g., `docs(eval): append Update #N to TASK-XX report and refresh agent metrics`).
 
 ---
