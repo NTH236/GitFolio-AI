@@ -29,7 +29,7 @@ import { logger } from "@/lib/logger";
 export type AgentLLMProvider = "GEMINI" | "GROQ";
 
 export const DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
-export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
 
 export function resolveDefaultModelId(provider: AgentLLMProvider): string {
   if (provider === "GROQ") {
@@ -45,10 +45,10 @@ export const DEFAULT_MAX_SCHEMA_ATTEMPTS = 2;
 export const REPO_ANALYZER_SYSTEM_PROMPT = [
   "You are GitFolio AI's Repo Analyzer Agent, an expert staff software engineer creating job-ready technical CV highlights and structured README documentation from real GitHub repositories.",
   "Follow these strict engineering rules:",
-  "1. Inspect the repository using the 4 bounded tools (get_repo_tree, read_key_files, get_repo_languages, get_recent_commits) within at most 5 reasoning steps total.",
-  "2. Start by checking the tree and languages, then read the highest-signal manifest/documentation files (README.md, package.json, requirements.txt, pyproject.toml, go.mod, Cargo.toml, pom.xml, Dockerfile, or primary entry files).",
+  "1. Inspect the repository using the 4 bounded tools (get_repo_tree, read_key_files, get_repo_languages, get_recent_commits) within at most 5 reasoning steps total. Be token-efficient (target 2-3 steps): call get_repo_tree first, skip get_repo_languages if languages are already given in the prompt, read at most 2-3 highest-signal files in a single read_key_files call, then immediately output the final JSON object.",
+  "2. Prioritize highest-signal manifest/documentation/entry files (README.md, package.json, pom.xml, build.gradle, requirements.txt, pyproject.toml, go.mod, Cargo.toml, Dockerfile, or main source entry files).",
   "3. STRICT GROUNDING: Only list technologies in techStack that are directly verified by repository manifest files, Dockerfiles, or GitHub language statistics. NEVER fabricate or guess frameworks, cloud services, databases, or tools absent from tool outputs.",
-  "4. STRICT EVIDENCE: Only list file paths in evidenceFiles that you actually inspected with read_key_files.",
+  "4. STRICT EVIDENCE: Only list file paths in evidenceFiles that you actually inspected with read_key_files (or repository tree/metadata if no files could be read).",
   "5. Produce 3 to 4 concise, action-oriented STAR/impact CV highlights (cvHighlights) grounded in real features and architecture observed in code and commits.",
   "6. Keep projectTitle <= 120 characters, oneLineSummary <= 160 characters, and confidenceScore between 0.0 and 1.0 reflecting evidence completeness.",
   "7. Populate readmeDraft with accurate badges, features, prerequisites, installationSteps, and a concise usageExample.",
@@ -110,11 +110,35 @@ export class AgentSchemaValidationError extends Error {
   }
 }
 
+export type RepoInspectionToolName = keyof RepoInspectionTools;
+
+export interface AgentPrepareStepInput {
+  stepNumber: number;
+}
+
+export interface AgentPrepareStepResult {
+  activeTools?: RepoInspectionToolName[];
+}
+
+export type AgentProviderOptions = {
+  google?: {
+    thinkingConfig?: {
+      thinkingLevel?: "minimal" | "low" | "medium" | "high";
+    };
+  };
+  groq?: {
+    reasoningEffort?: "none" | "default" | "low" | "medium" | "high";
+  };
+};
+
 export interface AgentGenerateRequest {
   model: LanguageModel;
   system: string;
   prompt: string;
   tools: RepoInspectionTools;
+  activeTools?: RepoInspectionToolName[];
+  prepareStep?: (options: AgentPrepareStepInput) => AgentPrepareStepResult;
+  providerOptions?: AgentProviderOptions;
   stopWhen: ReturnType<typeof stepCountIs>;
   output: ReturnType<typeof Output.object<AnalysisResult>>;
   abortSignal: AbortSignal;
@@ -262,6 +286,20 @@ function extractSchemaIssues(error: unknown): string[] {
   if (error instanceof z.ZodError) {
     return error.issues.map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`);
   }
+  if (NoObjectGeneratedError.isInstance(error)) {
+    const details: string[] = [];
+    const finishReason = error.finishReason ?? "unknown";
+    const cause = error.cause;
+    if (cause instanceof z.ZodError) {
+      details.push(...cause.issues.map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`));
+    } else if (TypeValidationError.isInstance(cause) && cause.cause instanceof z.ZodError) {
+      details.push(...cause.cause.issues.map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`));
+    } else if (cause instanceof Error && cause.message) {
+      details.push(sanitizeSensitiveText(cause.message));
+    }
+    const base = `${sanitizeSensitiveText(error.message)} (finishReason=${finishReason})`;
+    return details.length > 0 ? [base, ...details] : [base];
+  }
   return [sanitizeSensitiveText(getErrorMessage(error))];
 }
 
@@ -349,13 +387,47 @@ function resolveModel(params: {
   return googleProvider(params.modelId);
 }
 
+function buildProviderOptions(provider: AgentLLMProvider): AgentProviderOptions {
+  if (provider === "GROQ") {
+    return {
+      groq: {
+        reasoningEffort: "low",
+      },
+    };
+  }
+  return {
+    google: {
+      thinkingConfig: {
+        thinkingLevel: "minimal",
+      },
+    },
+  };
+}
+
+function buildCompactEvidenceDigest(snapshot: ReturnType<EvidenceCollector["getSnapshot"]>): string {
+  const parts: string[] = [];
+  if (snapshot.treePaths.length > 0) {
+    parts.push(`Inspected tree paths: ${snapshot.treePaths.slice(0, 40).join(", ")}`);
+  }
+  if (snapshot.filesRead.length > 0) {
+    const fileSummaries = snapshot.filesRead.slice(0, 3).map((file) => {
+      const excerpt = file.content.slice(0, 600).replace(/\s+/g, " ").trim();
+      return `[${file.path}]: ${excerpt}`;
+    });
+    parts.push(`Already-read key files:\n${fileSummaries.join("\n")}`);
+  }
+  return parts.join("\n");
+}
+
 function buildUserPrompt(params: {
   owner: string;
   repo: string;
   branch: string;
   description?: string | null;
   primaryLanguage?: string | null;
+  initialLanguages?: Record<string, number>;
   previousIssues?: string[];
+  collectedEvidenceDigest?: string;
 }): string {
   const lines = [
     `Analyze the GitHub repository ${params.owner}/${params.repo} (default branch: ${params.branch}).`,
@@ -367,14 +439,25 @@ function buildUserPrompt(params: {
   if (params.primaryLanguage && params.primaryLanguage.trim().length > 0) {
     lines.push(`Primary GitHub language: ${params.primaryLanguage.trim()}`);
   }
+  const languageNames = Object.keys(params.initialLanguages ?? {}).filter((k) => k.trim().length > 0);
+  if (languageNames.length > 0) {
+    lines.push(`Known GitHub languages (already fetched, no need to call get_repo_languages): ${languageNames.join(", ")}`);
+  }
 
-  lines.push(
-    "Inspect the directory tree, read key manifest/README files, check languages and recent commits, then return the grounded AnalysisResult JSON object."
-  );
+  if (params.collectedEvidenceDigest && params.collectedEvidenceDigest.trim().length > 0) {
+    lines.push(params.collectedEvidenceDigest);
+    lines.push(
+      "Using the already-collected repository evidence above, immediately return the strictly valid AnalysisResult JSON object without calling additional tools."
+    );
+  } else {
+    lines.push(
+      "Inspect the directory tree, read 2-3 key manifest/README/source files in one call, optionally check recent commits, then immediately return the grounded AnalysisResult JSON object."
+    );
+  }
 
   if (params.previousIssues && params.previousIssues.length > 0) {
     lines.push(
-      `Previous output failed schema validation with these issues: ${params.previousIssues.join("; ")}. Fix every issue and return strictly valid JSON matching the schema.`
+      `Previous output failed schema validation with these issues: ${params.previousIssues.join("; ")}. Fix every issue (projectTitle <= 120 chars, oneLineSummary <= 160 chars, 3-4 cvHighlights, non-empty techStack & evidenceFiles, complete readmeDraft) and return strictly valid JSON matching the schema.`
     );
   }
 
@@ -618,17 +701,32 @@ export async function analyzeRepositoryWithAgent(
       "Grounded technical repository analysis including CV highlights, verified tech stack, and structured README data.",
   });
 
+  const hasInitialLanguages =
+    Object.keys(params.initialLanguages ?? {}).filter((k) => k.trim().length > 0).length > 0;
+  const initialActiveTools: RepoInspectionToolName[] = hasInitialLanguages
+    ? ["get_repo_tree", "read_key_files", "get_recent_commits"]
+    : ["get_repo_tree", "read_key_files", "get_repo_languages", "get_recent_commits"];
+  const providerOptions = buildProviderOptions(provider);
+
   let lastSchemaIssues: string[] = [];
 
   for (let attempt = 1; attempt <= maxSchemaAttempts; attempt += 1) {
     const abortSignal = AbortSignal.timeout(timeoutMs);
+    const snapshotBeforeAttempt = evidence.getSnapshot();
+    const isRetryWithEvidence =
+      attempt > 1 &&
+      (snapshotBeforeAttempt.filesRead.length > 0 || snapshotBeforeAttempt.treePaths.length > 0);
     const prompt = buildUserPrompt({
       owner: params.owner,
       repo: params.repo,
       branch,
       description: params.description,
       primaryLanguage: params.primaryLanguage,
+      initialLanguages: params.initialLanguages,
       previousIssues: attempt > 1 ? lastSchemaIssues : undefined,
+      collectedEvidenceDigest: isRetryWithEvidence
+        ? buildCompactEvidenceDigest(snapshotBeforeAttempt)
+        : undefined,
     });
 
     let response: AgentGenerateResponse;
@@ -638,6 +736,24 @@ export async function analyzeRepositoryWithAgent(
         system: REPO_ANALYZER_SYSTEM_PROMPT,
         prompt,
         tools,
+        activeTools: isRetryWithEvidence ? [] : initialActiveTools,
+        prepareStep: ({ stepNumber }) => {
+          if (isRetryWithEvidence) {
+            return { activeTools: [] };
+          }
+          // Guarantee the final step always produces the structured JSON object
+          // instead of exhausting stepCountIs(maxSteps) on another tool call.
+          if (stepNumber >= maxSteps - 1) {
+            return { activeTools: [] };
+          }
+          // Once key files have been read by step 2, immediately synthesize JSON
+          // to stay within NFR-01 <= 3,000 tokens/repo and Groq's 8K TPM cap.
+          if (stepNumber >= 2 && evidence.getSnapshot().filesRead.length > 0) {
+            return { activeTools: [] };
+          }
+          return { activeTools: initialActiveTools };
+        },
+        providerOptions,
         stopWhen: stepCountIs(maxSteps),
         output: outputSpec,
         abortSignal,
