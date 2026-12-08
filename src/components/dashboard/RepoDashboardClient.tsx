@@ -186,8 +186,8 @@ export function RepoDashboardClient({
       return;
     }
 
-    const nextShowForks = !showForks;
-    setShowForks(nextShowForks);
+    const previousShowForks = showForks;
+    const nextShowForks = !previousShowForks;
     setIsLoadingForks(true);
     setErrorMessage(null);
 
@@ -197,11 +197,13 @@ export function RepoDashboardClient({
       });
 
       if (!response.ok) {
+        setShowForks(previousShowForks);
         setErrorMessage("Failed to refresh repository list.");
         return;
       }
 
       const data = (await response.json()) as ListSuccessPayload;
+      setShowForks(nextShowForks);
       setRepositories(data.repositories);
       if (data.lastSyncedAt) {
         setLastSyncedAt(data.lastSyncedAt);
@@ -212,6 +214,7 @@ export function RepoDashboardClient({
         setSelectedIds((prev) => prev.filter((id) => visibleNonForkIds.has(id)));
       }
     } catch {
+      setShowForks(previousShowForks);
       setErrorMessage("Network error while updating fork filter.");
     } finally {
       setIsLoadingForks(false);
@@ -361,6 +364,7 @@ export function RepoDashboardClient({
             type="button"
             role="switch"
             aria-checked={showForks}
+            aria-busy={isLoadingForks}
             disabled={isLoadingForks}
             onClick={handleToggleForks}
             className="inline-flex items-center gap-sm cursor-pointer select-none disabled:opacity-60"
