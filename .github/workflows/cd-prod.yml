@@ -1,0 +1,126 @@
+name: CD Production (Render Docker)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-production:
+    name: Migrate Neon Production DB & Deploy Render Production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate required Production secrets
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          RENDER_PROD_DEPLOY_HOOK_URL: ${{ secrets.RENDER_PROD_DEPLOY_HOOK_URL }}
+          PROD_HEALTHCHECK_URL: ${{ secrets.PROD_HEALTHCHECK_URL }}
+        run: |
+          missing=0
+          if [ -z "$PROD_DATABASE_URL" ]; then
+            echo "::error::Missing production environment secret: PROD_DATABASE_URL"
+            missing=1
+          fi
+          if [ -z "$RENDER_PROD_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Missing production environment secret: RENDER_PROD_DEPLOY_HOOK_URL"
+            missing=1
+          fi
+          if [ -z "$PROD_HEALTHCHECK_URL" ]; then
+            echo "::error::Missing production environment secret: PROD_HEALTHCHECK_URL"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure these secrets under GitHub Settings -> Environments -> production."
+            exit 1
+          fi
+
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run idempotent Prisma migrations on Neon Production DB
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: pnpm prisma migrate deploy
+
+      - name: Trigger Render Production Docker deployment
+        env:
+          RENDER_PROD_DEPLOY_HOOK_URL: ${{ secrets.RENDER_PROD_DEPLOY_HOOK_URL }}
+        run: |
+          echo "Triggering Render Production deploy for commit ${GITHUB_SHA:0:7}..."
+          curl --fail --silent --show-error --max-time 30 \
+            --request POST "$RENDER_PROD_DEPLOY_HOOK_URL" \
+            --output /dev/null
+          echo "Render production deploy hook accepted."
+
+      - name: Wait for Render build & verify /api/health smoke test
+        env:
+          PROD_HEALTHCHECK_URL: ${{ secrets.PROD_HEALTHCHECK_URL }}
+        run: |
+          expected_sha="${GITHUB_SHA}"
+          max_attempts=40
+          sleep_seconds=15
+
+          echo "Waiting 20s for Render to queue Production Docker build for ${expected_sha:0:7}..."
+          sleep 20
+
+          for attempt in $(seq 1 "$max_attempts"); do
+            response_file=$(mktemp)
+            http_code=$(curl --silent --show-error --max-time 20 \
+              --output "$response_file" \
+              --write-out "%{http_code}" \
+              "$PROD_HEALTHCHECK_URL" || echo "000")
+
+            if [ "$http_code" = "200" ]; then
+              status=$(jq -r '.status // ""' "$response_file" 2>/dev/null || echo "")
+              db_status=$(jq -r '.db // ""' "$response_file" 2>/dev/null || echo "")
+              deployed_commit=$(jq -r '.commit // ""' "$response_file" 2>/dev/null || echo "")
+              latency_ms=$(jq -r '.latencyMs // "?"' "$response_file" 2>/dev/null || echo "?")
+
+              if [ "$status" = "ok" ] && [ "$db_status" = "up" ]; then
+                if [ -n "$deployed_commit" ] && [ "$deployed_commit" != "$expected_sha" ]; then
+                  echo "[Attempt ${attempt}/${max_attempts}] Previous build (${deployed_commit:0:7}) still serving while ${expected_sha:0:7} builds..."
+                else
+                  if echo "$latency_ms" | grep -Eq '^[0-9]+$' && [ "$latency_ms" -gt 300 ]; then
+                    echo "::warning::Production /api/health latencyMs=${latency_ms}ms exceeded 300ms target (NFR-03; may reflect cold start)."
+                  fi
+                  echo "[Attempt ${attempt}/${max_attempts}] Production smoke test PASSED: status=ok, db=up, latencyMs=${latency_ms}, commit=${deployed_commit:-n/a}"
+                  rm -f "$response_file"
+                  exit 0
+                fi
+              else
+                echo "[Attempt ${attempt}/${max_attempts}] HTTP 200 but payload not healthy yet (status=${status}, db=${db_status})."
+              fi
+            else
+              echo "[Attempt ${attempt}/${max_attempts}] Health endpoint returned HTTP ${http_code}; waiting ${sleep_seconds}s..."
+            fi
+
+            rm -f "$response_file"
+            sleep "$sleep_seconds"
+          done
+
+          echo "::error::Production smoke test timed out waiting for commit ${expected_sha:0:7} to become healthy."
+          exit 1
+
