@@ -6,7 +6,28 @@ import type {
 } from "@prisma/client";
 import { z } from "zod";
 import { analysisResultSchema, type AnalysisResult } from "@/agent/schemas";
+import {
+  buildPublicPortfolioViewModel,
+  sanitizePublicAvatarUrl,
+  sanitizePublicEmail,
+  sanitizePublicHttpUrl,
+  type PortfolioProfileMeta,
+  type ProjectRepoMeta,
+  type PublicPortfolioProject,
+  type PublicPortfolioViewModel,
+} from "@/components/portfolio/portfolio-view";
 import { prisma } from "@/lib/prisma";
+
+export {
+  buildPublicPortfolioViewModel,
+  sanitizePublicAvatarUrl,
+  sanitizePublicEmail,
+  sanitizePublicHttpUrl,
+  type PortfolioProfileMeta,
+  type ProjectRepoMeta,
+  type PublicPortfolioProject,
+  type PublicPortfolioViewModel,
+};
 
 export const MAX_AUTO_CV_PROJECTS = 6;
 
@@ -173,6 +194,8 @@ export const portfolioUpdateInputSchema = z
     status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
     cvDataJson: cvDataSchema.optional(),
     resetFromAi: z.boolean().optional(),
+    bio: z.string().trim().max(500).optional(),
+    showCvDownload: z.boolean().optional(),
   })
   .strict()
   .refine(
@@ -180,7 +203,9 @@ export const portfolioUpdateInputSchema = z
       input.theme !== undefined ||
       input.status !== undefined ||
       input.cvDataJson !== undefined ||
-      input.resetFromAi === true,
+      input.resetFromAi === true ||
+      input.bio !== undefined ||
+      input.showCvDownload !== undefined,
     {
       message: "At least one portfolio update field must be provided.",
     }
@@ -210,6 +235,18 @@ export interface PortfolioHydrationResult {
   cvData: CvData;
   analyzedRepoCount: number;
   isAutoHydrated: boolean;
+  profile: PortfolioProfileMeta;
+  projectRepoMeta: Record<string, ProjectRepoMeta>;
+}
+
+export interface PublicPortfolioData {
+  slug: string;
+  theme: PortfolioTheme;
+  publishedAt: string | null;
+  updatedAt: string;
+  showCvDownload: boolean;
+  cvData: CvData;
+  viewModel: PublicPortfolioViewModel;
 }
 
 export interface AggregationUserProfile {
@@ -444,6 +481,47 @@ function extractLinkedinUrl(socialLinksJson: unknown): string {
   return isValidOptionalHttpUrl(trimmed) ? trimmed : "";
 }
 
+export function extractShowCvDownload(socialLinksJson: unknown): boolean {
+  if (!socialLinksJson || typeof socialLinksJson !== "object" || Array.isArray(socialLinksJson)) {
+    return true;
+  }
+  const obj = socialLinksJson as Record<string, unknown>;
+  if (typeof obj.showCvDownload === "boolean") {
+    return obj.showCvDownload;
+  }
+  return true;
+}
+
+function mergeSocialLinksJson(
+  existing: unknown,
+  patch: { showCvDownload?: boolean }
+): Prisma.InputJsonValue {
+  const base: Record<string, unknown> =
+    existing && typeof existing === "object" && !Array.isArray(existing)
+      ? { ...(existing as Record<string, unknown>) }
+      : {};
+  if (patch.showCvDownload !== undefined) {
+    base.showCvDownload = patch.showCvDownload;
+  }
+  return base as Prisma.InputJsonValue;
+}
+
+function buildProfileMeta(user: {
+  username: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  socialLinksJson?: unknown;
+}): PortfolioProfileMeta {
+  return {
+    username: user.username,
+    displayName: user.displayName,
+    avatarUrl: typeof user.avatarUrl === "string" && user.avatarUrl.trim() ? user.avatarUrl.trim() : null,
+    bio: typeof user.bio === "string" ? user.bio : "",
+    showCvDownload: extractShowCvDownload(user.socialLinksJson),
+  };
+}
+
 export function normalizeCvData(cvData: CvData): CvData {
   // Deduplicate projects by repositoryId, stable-sort by order, reindex 0..n-1
   const seenProjectIds = new Set<string>();
@@ -660,6 +738,7 @@ async function ensureUserPortfolioRecord(user: { id: string; username: string })
 async function loadUserRepositoriesAndAnalyses(userId: string): Promise<{
   analyzedRepos: AnalyzedRepositoryCandidate[];
   ownedRepoIds: Set<string>;
+  projectRepoMeta: Record<string, ProjectRepoMeta>;
 }> {
   const repos = await prisma.repository.findMany({
     where: { userId },
@@ -679,32 +758,51 @@ async function loadUserRepositoriesAndAnalyses(userId: string): Promise<{
 
   const ownedRepoIds = new Set<string>();
   const analyzedRepos: AnalyzedRepositoryCandidate[] = [];
+  const projectRepoMeta: Record<string, ProjectRepoMeta> = {};
+
   for (const repo of repos) {
     ownedRepoIds.add(repo.id);
+    const stars =
+      typeof repo.stars === "number" && Number.isFinite(repo.stars) && repo.stars >= 0
+        ? Math.floor(repo.stars)
+        : 0;
+    const primaryLanguage =
+      typeof repo.primaryLanguage === "string" && repo.primaryLanguage.trim().length > 0
+        ? repo.primaryLanguage.trim()
+        : null;
+    const description = typeof repo.description === "string" ? repo.description.trim() : "";
+
+    let oneLineSummary = "";
     const latest = repo.analyses[0];
-    if (!latest) {
-      continue;
+    if (latest) {
+      const parsed = analysisResultSchema.safeParse(latest.resultJson);
+      if (parsed.success) {
+        oneLineSummary = parsed.data.oneLineSummary.trim();
+        analyzedRepos.push({
+          id: repo.id,
+          name: repo.name,
+          fullName: repo.fullName,
+          htmlUrl: repo.htmlUrl,
+          primaryLanguage: repo.primaryLanguage,
+          relevanceScore: repo.relevanceScore,
+          pushedAt: repo.pushedAt,
+          analysis: {
+            providerUsed: latest.providerUsed,
+            result: parsed.data,
+          },
+        });
+      }
     }
-    const parsed = analysisResultSchema.safeParse(latest.resultJson);
-    if (!parsed.success) {
-      continue;
-    }
-    analyzedRepos.push({
-      id: repo.id,
-      name: repo.name,
-      fullName: repo.fullName,
-      htmlUrl: repo.htmlUrl,
-      primaryLanguage: repo.primaryLanguage,
-      relevanceScore: repo.relevanceScore,
-      pushedAt: repo.pushedAt,
-      analysis: {
-        providerUsed: latest.providerUsed,
-        result: parsed.data,
-      },
-    });
+
+    projectRepoMeta[repo.id] = {
+      stars,
+      primaryLanguage,
+      description,
+      oneLineSummary,
+    };
   }
 
-  return { analyzedRepos, ownedRepoIds };
+  return { analyzedRepos, ownedRepoIds, projectRepoMeta };
 }
 
 function serializePortfolio(
@@ -741,7 +839,9 @@ export async function getOrHydrateUserPortfolio(
       username: true,
       displayName: true,
       email: true,
+      avatarUrl: true,
       headline: true,
+      bio: true,
       socialLinksJson: true,
     },
   });
@@ -750,11 +850,12 @@ export async function getOrHydrateUserPortfolio(
     throw new PortfolioUserNotFoundError(userId);
   }
 
-  const [portfolioRecord, { analyzedRepos }] = await Promise.all([
+  const [portfolioRecord, { analyzedRepos, projectRepoMeta }] = await Promise.all([
     ensureUserPortfolioRecord({ id: user.id, username: user.username }),
     loadUserRepositoriesAndAnalyses(user.id),
   ]);
 
+  const profile = buildProfileMeta(user);
   const parsedSavedCv = cvDataSchema.safeParse(portfolioRecord.cvDataJson);
   if (parsedSavedCv.success) {
     const normalized = normalizeCvData(parsedSavedCv.data);
@@ -763,6 +864,8 @@ export async function getOrHydrateUserPortfolio(
       cvData: normalized,
       analyzedRepoCount: analyzedRepos.length,
       isAutoHydrated: false,
+      profile,
+      projectRepoMeta,
     };
   }
 
@@ -772,6 +875,8 @@ export async function getOrHydrateUserPortfolio(
     cvData: hydrated,
     analyzedRepoCount: analyzedRepos.length,
     isAutoHydrated: true,
+    profile,
+    projectRepoMeta,
   };
 }
 
@@ -780,6 +885,15 @@ export async function updateUserPortfolio(
   input: PortfolioUpdateInput,
   now: Date = new Date()
 ): Promise<Omit<PortfolioHydrationResult, "isAutoHydrated">> {
+  if (input.bio !== undefined) {
+    if (typeof input.bio !== "string" || input.bio.trim().length > 500) {
+      throw new PortfolioValidationError("Bio must be 500 characters or fewer.");
+    }
+  }
+  if (input.showCvDownload !== undefined && typeof input.showCvDownload !== "boolean") {
+    throw new PortfolioValidationError("showCvDownload must be a boolean.");
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -787,7 +901,9 @@ export async function updateUserPortfolio(
       username: true,
       displayName: true,
       email: true,
+      avatarUrl: true,
       headline: true,
+      bio: true,
       socialLinksJson: true,
     },
   });
@@ -796,7 +912,7 @@ export async function updateUserPortfolio(
     throw new PortfolioUserNotFoundError(userId);
   }
 
-  const [existingPortfolio, { analyzedRepos, ownedRepoIds }] = await Promise.all([
+  const [existingPortfolio, { analyzedRepos, ownedRepoIds, projectRepoMeta }] = await Promise.all([
     ensureUserPortfolioRecord({ id: user.id, username: user.username }),
     loadUserRepositoriesAndAnalyses(user.id),
   ]);
@@ -856,6 +972,30 @@ export async function updateUserPortfolio(
     nextPublishedAt = null;
   }
 
+  const shouldUpdateUserProfile =
+    input.bio !== undefined || input.showCvDownload !== undefined;
+
+  let effectiveBio = typeof user.bio === "string" ? user.bio : "";
+  let effectiveSocialLinks: unknown = user.socialLinksJson;
+
+  if (shouldUpdateUserProfile) {
+    const userUpdateData: Prisma.UserUpdateInput = {};
+    if (input.bio !== undefined) {
+      effectiveBio = input.bio.trim();
+      userUpdateData.bio = effectiveBio;
+    }
+    if (input.showCvDownload !== undefined) {
+      effectiveSocialLinks = mergeSocialLinksJson(user.socialLinksJson, {
+        showCvDownload: input.showCvDownload,
+      });
+      userUpdateData.socialLinksJson = effectiveSocialLinks as Prisma.InputJsonValue;
+    }
+    await prisma.user.update({
+      where: { id: user.id },
+      data: userUpdateData,
+    });
+  }
+
   const updateData: Prisma.PortfolioUpdateInput = {
     theme: nextTheme,
     status: nextStatus,
@@ -871,9 +1011,109 @@ export async function updateUserPortfolio(
     data: updateData,
   });
 
+  const profile = buildProfileMeta({
+    username: user.username,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    bio: effectiveBio,
+    socialLinksJson: effectiveSocialLinks,
+  });
+
   return {
     portfolio: serializePortfolio(updated, nextCvData),
     cvData: nextCvData,
     analyzedRepoCount: analyzedRepos.length,
+    profile,
+    projectRepoMeta,
+  };
+}
+
+const INVALID_USERNAME_CHARS_RE = /[\u0000-\u001F\u007F/\\]/;
+
+/**
+ * Loads a strictly PUBLISHED public developer portfolio by slug or GitHub username.
+ * Returns null if the user/portfolio does not exist or is still in DRAFT status.
+ * Strips all private/internal fields (userId, githubId, hidden projects, unsafe URLs).
+ */
+export async function getPublicPortfolioByUsername(
+  rawUsername: string
+): Promise<PublicPortfolioData | null> {
+  const trimmed = rawUsername.trim();
+  if (!trimmed || trimmed.length > 100 || INVALID_USERNAME_CHARS_RE.test(trimmed)) {
+    return null;
+  }
+
+  const record = await prisma.portfolio.findFirst({
+    where: {
+      status: "PUBLISHED",
+      OR: [
+        { slug: { equals: trimmed, mode: "insensitive" } },
+        { user: { username: { equals: trimmed, mode: "insensitive" } } },
+      ],
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          email: true,
+          avatarUrl: true,
+          headline: true,
+          bio: true,
+          socialLinksJson: true,
+        },
+      },
+    },
+  });
+
+  if (!record || record.status !== "PUBLISHED" || !record.user) {
+    return null;
+  }
+
+  const { analyzedRepos, projectRepoMeta } = await loadUserRepositoriesAndAnalyses(record.user.id);
+  const parsedSavedCv = cvDataSchema.safeParse(record.cvDataJson);
+  const fullCvData = parsedSavedCv.success
+    ? normalizeCvData(parsedSavedCv.data)
+    : aggregateCvFromRepositories(record.user, analyzedRepos);
+
+  // Strip hidden (visible === false) projects & sanitize links before exposing publicly
+  const publicProjects = fullCvData.projects
+    .filter((project) => project.visible)
+    .sort((a, b) => a.order - b.order)
+    .map((project, index) => ({
+      ...project,
+      repoUrl: sanitizePublicHttpUrl(project.repoUrl) ?? "",
+      order: index,
+    }));
+
+  const publicCvData: CvData = {
+    ...fullCvData,
+    header: {
+      ...fullCvData.header,
+      email: sanitizePublicEmail(fullCvData.header.email) ?? "",
+      githubUrl: sanitizePublicHttpUrl(fullCvData.header.githubUrl) ?? "",
+      linkedinUrl: sanitizePublicHttpUrl(fullCvData.header.linkedinUrl) ?? "",
+    },
+    projects: publicProjects,
+  };
+
+  const profile = buildProfileMeta(record.user);
+  const viewModel = buildPublicPortfolioViewModel({
+    slug: record.slug,
+    theme: record.theme,
+    profile,
+    cvData: publicCvData,
+    projectRepoMeta,
+  });
+
+  return {
+    slug: record.slug,
+    theme: record.theme,
+    publishedAt: record.publishedAt ? record.publishedAt.toISOString() : null,
+    updatedAt: record.updatedAt.toISOString(),
+    showCvDownload: profile.showCvDownload,
+    cvData: publicCvData,
+    viewModel,
   };
 }
