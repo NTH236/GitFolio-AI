@@ -22,6 +22,7 @@ export default defineConfig({
       reporter: ["text", "json-summary", "lcov"],
       include: [
         "src/app/api/**/*.ts",
+        "src/app/u/**/route.ts",
         "src/lib/**/*.ts",
         "src/services/**/*.ts",
         "src/agent/**/*.ts",
