@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr05-cv-builder-pdf` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `d86223d` (`feat(portfolio): add CV aggregation, skill deduplication and portfolio persistence service`), `f00448c` (`feat(cv): add 1-page ATS PDF renderer and authenticated /api/portfolio & /api/portfolio/cv-pdf routes`), `92de04a` (`feat(ui): build split-pane Technical CV Builder page and live A4 preview`), `1701a2c` (`test(cv): add portfolio service, API security and real pdftotext ATS PDF tests`) |
+| **Commit SHAs** | `d86223d` (`feat(portfolio): add CV aggregation, skill deduplication and portfolio persistence service`), `f00448c` (`feat(cv): add 1-page ATS PDF renderer and authenticated /api/portfolio & /api/portfolio/cv-pdf routes`), `92de04a` (`feat(ui): build split-pane Technical CV Builder page and live A4 preview`), `1701a2c` (`test(cv): add portfolio service, API security and real pdftotext ATS PDF tests`), `5041a4e` (`fix(cv): resolve QA defects BUG-05-01 through BUG-05-06`) |
 
 ---
 
@@ -169,4 +169,23 @@ Deliverables (Execute on a new GitFlow branch `feature/fr05-cv-builder-pdf` bran
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-09)
+* **Trigger:** OpenCode Independent QA Run #1 (`FAIL (Blocked)` — `37/47` QA tests passed; 6 defects logged: `BUG-05-01` Medium, `BUG-05-02` Medium, `BUG-05-03` Low, `BUG-05-04` Low, `BUG-05-05` Low, `BUG-05-06` Low in `agent/test_reports/TEST-TASK-05_cv-builder-pdf.md` and `agent/test_reports/BUG_TRACKER.csv`).
+* **Fix Commit SHA:** `5041a4e` (`fix(cv): resolve QA defects BUG-05-01 through BUG-05-06`)
+* **Defects Resolved:**
+  1. **`BUG-05-01` (Medium — `TC-05-40`):** Bundled local offline SIL-OFL Liberation TrueType fonts (`public/fonts/LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`, `LiberationMono-Regular.ttf` — copied automatically into Docker `runner` via `COPY /app/public ./public`, zero CDN/network fetches) and registered them in `src/components/cv/AtsResumePdf.tsx` with mid-word hyphenation disabled and built-in Helvetica/Courier fallback. Verified Vietnamese diacritics (`NGUYỄN`, `Đại học Công nghệ Thông tin`, `Kỹ thuật`) extract 100% accurately via `pdftotext` (`~34 KB`, `< 100 ms`).
+  2. **`BUG-05-02` (Medium — `TC-05-46`):** Added matching React `maxLength` guards across all inputs/textareas in `src/components/cv/CvBuilderClient.tsx` (`fullName: 120`, `headline/email/institution: 180`, `githubUrl/linkedinUrl: 300`, `title/major/organization/role: 160`, `periodOrGpa/period: 120`, `skill/tag: 60`, highlights `<textarea maxLength={320}>`), clamped per-bullet lengths (`<= 320`) in `parseHighlightsTextarea` and inline Re-analyze handlers, and surfaced Zod `issues` from API `400` responses in the error banner.
+  3. **`BUG-05-03` (Low — `TC-05-06`, `TC-05-07`, `TC-05-18`, `TC-05-44`):** Added `.superRefine` uniqueness validation for `projects[].repositoryId`, `education[].id`, and `experience[].id` in `cvDataSchema`; added defensive ID deduplication in `normalizeCvData`; enforced repository ownership verification in `updateUserPortfolio` rejecting unowned `repositoryId`s with `PortfolioValidationError` (`400`).
+  4. **`BUG-05-04` (Low — `TC-05-05`):** Enforced global cross-category case-insensitive skill deduplication in `normalizeCvData` (`src/services/portfolio.service.ts`) and in `handleAddSkill` (`CvBuilderClient.tsx`).
+  5. **`BUG-05-05` (Low — `TC-05-08`):** Added strict optional email (`isValidOptionalEmail`) and optional HTTP(S)/bare-domain URL (`isValidOptionalHttpUrl`) validation on `header.email`, `header.githubUrl`, `header.linkedinUrl`, and `projects[].repoUrl` in `cvDataSchema` (rejecting `not-an-email`, `javascript:`, `ftp:`, etc., while permitting empty draft strings).
+  6. **`BUG-05-06` (Low — `TC-05-41`, `TC-05-42`):** Added 3-tier 1-page adaptive density & ATS line budgeting (`buildOnePageFitPlan`) in `src/components/cv/AtsResumePdf.tsx` so realistic 6-project CVs and dense maximal payloads fit cleanly on 1 A4 page (`<= 500 KB`), and updated `CvPreviewSheet.tsx` to display `"100% · 1 Page ATS Auto-Fit"` for dense layouts.
+* **Regression Tests Added:** Expanded `tests/portfolio.service.test.ts` and `tests/cv-pdf.test.ts` covering all 6 defects.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm vitest run --coverage --exclude tests/qa/task05.qa.test.ts`: `PASS` (`283/283` passed across 20 files); Overall `95.24%` Lines (`portfolio.service.ts`: **`95.15%`**, `api/portfolio/route.ts`: **`100%`**, `api/portfolio/cv-pdf/route.ts`: **`94.28%`**)
+  * `pnpm build`: `PASS` (`10.6s`, `/dashboard/cv`: `9.61 kB`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
+* **Next Action:** Trigger OpenCode Independent QA Retest Update #1.
+
