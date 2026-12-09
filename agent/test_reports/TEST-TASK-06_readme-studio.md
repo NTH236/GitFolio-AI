@@ -3,7 +3,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Test Report ID** | `TEST-TASK-06` |
-| **Target Task / PR** | `TASK-06` (`feature/fr06-readme-studio` → `develop`, PR pending; commits `44fcc44`, `3538f33`, `d5f6bd7`, `99ac999`, `7ac4982`, fix `a4e4854`, docs `15ff163`) |
+| **Target Task / PR** | `TASK-06` (`feature/fr06-readme-studio` → `PR #16`, target `develop`; commits `44fcc44`, `3538f33`, `d5f6bd7`, `99ac999`, `7ac4982`, fix `a4e4854`, docs `15ff163`) |
 | **Tester Agent** | `Independent QA Agent (opencode CLI, qa)` |
 | **Created Date** | `2026-12-09` |
 | **Related Requirements** | `FR-06`, `NFR-01`, `NFR-04`, `NFR-06`, `agent/ui_references/INDEX.md` Screen 04 |

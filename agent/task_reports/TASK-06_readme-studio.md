@@ -8,7 +8,7 @@
 | **Task Category** | `UI` / `CRUD/DB` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr06-readme-studio` |
-| **Pull Request** | `PENDING` (Target: `develop`) |
+| **Pull Request** | `PR #16` (Target: `develop`; First-Pass CI `PASS` in `2m13s`, run `48284951467`) |
 | **Commit SHAs** | `44fcc44` (`feat(readme): add GFM template renderer, Shields.io escaping, completeness analyzer and draft service`), `3538f33` (`feat(readme): add authenticated GET and PUT /api/readme/[repoId] endpoints`), `d5f6bd7` (`feat(ui): build split-pane README Studio pages and XSS-safe live GFM preview`), `99ac999` (`test(readme): add 5-stack GFM rendering, persistence, IDOR and XSS preview tests`), `a4e4854` (`fix(readme): resolve QA defects BUG-06-01 and BUG-06-02`) |
 
 ---
@@ -133,14 +133,14 @@ Deliverables (Execute on a new GitFlow branch `feature/fr06-readme-studio` branc
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0 errors, 0 warnings` (`next lint`) |
-| `pnpm typecheck` | `PASS` | `PENDING` | `0 errors` (`TypeScript 5.9.3 strict`; 1 initial union-narrowing error fixed immediately) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `355/355 tests passed` (23 files); Overall: `95.52% Lines`; `readme-template.ts`: **`95.96%`**, `readme.service.ts`: **`93.10%`**, `api/readme/[repoId]/route.ts`: **`100%`** |
-| `pnpm build` | `PASS` | `PENDING` | Next.js `15.5.29` production build compiled in `21.9s` (`/dashboard/readme`: `1.57 kB`, `/dashboard/readme/[repoId]`: `77.6 kB`) |
-| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PENDING` | `0 leaks found` across 79 commits and all staged files |
-| `docker build` | `N/A` (no Dockerfile/dep changes) | `PENDING` | Verified on PR CI |
+| `pnpm lint` | `PASS` | `PASS` | `0 errors, 0 warnings` (`next lint`) |
+| `pnpm typecheck` | `PASS` | `PASS` | `0 errors` (`TypeScript 5.9.3 strict`; 1 initial union-narrowing error fixed immediately) |
+| `pnpm test:coverage` | `PASS` | `PASS` | `386/386 tests passed` (24 files); Overall: `95.93% Lines`; `readme-template.ts`: **`98.67%`**, `readme.service.ts`: **`98.36%`**, `api/readme/[repoId]/route.ts`: **`100%`** |
+| `pnpm build` | `PASS` | `PASS` | Next.js `15.5.29` production build compiled cleanly (`/dashboard/readme`: `1.57 kB`, `/dashboard/readme/[repoId]`: `77.6 kB`) |
+| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PASS` | `0 leaks found` across 87 commits and all staged files |
+| `docker build` | `PASS` | `PASS` | Verified on PR #16 CI (`Lint, Typecheck, Tests, Security & Docker Build` in `2m13s`, run `48284951467`) |
 
-* **First-Pass CI Status:** `PENDING` *(Pending OpenCode Independent QA gate and PR creation)*
+* **First-Pass CI Status:** `PASS` *(PR #16 passed all CI gates on first run in `2m13s`)*
 
 ---
 
