@@ -311,5 +311,26 @@ describe("AtsResumePdf: @react-pdf/renderer generation, size/speed NFR & pdftote
     );
     expect(densePreview).toContain("100% · 1 Page ATS Auto-Fit");
   });
+
+  it("configures Next.js standalone tracing to bundle pdfkit standard-fonts for Docker PDF export (BUG-08-04)", async () => {
+    const nextConfigModule = await import("../next.config");
+    const config = nextConfigModule.default;
+
+    expect(config.output).toBe("standalone");
+    expect(config.serverExternalPackages).toContain("@react-pdf/renderer");
+    expect(config.serverExternalPackages).toContain("pdfkit");
+
+    const includes = config.outputFileTracingIncludes ?? {};
+    expect(includes["/api/portfolio/cv-pdf"]).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("pdfkit/js/standard-fonts"),
+      ])
+    );
+    expect(includes["/u/[username]/cv.pdf"]).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("pdfkit/js/standard-fonts"),
+      ])
+    );
+  });
 });
 

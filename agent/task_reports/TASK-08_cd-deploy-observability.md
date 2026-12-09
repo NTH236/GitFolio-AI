@@ -197,3 +197,16 @@ Write a concise, practical runbook covering:
   * `67cca61` (`fix(observability): resolve QA defects BUG-08-01, BUG-08-02 and BUG-08-03`): updated `src/lib/sentry.ts`, `.github/workflows/cd-prod.yml`, `tests/sentry.test.ts`, and `tests/cd-workflows.test.ts`.
 * **Re-Verification Results (Pre-Retest):**
   * `pnpm lint`: `PASS` (`0` errors, `0` warnings) | `pnpm typecheck`: `PASS` (`0` errors) | `pnpm vitest run --coverage --exclude tests/qa/task08.qa.test.ts`: `PASS (455/455, sentry.ts 91.92%, instrumentation.ts 100%, logger.ts 100%)` | `pnpm build`: `PASS` (`8.2s`) | `gitleaks protect --staged --redact`: `PASS` (`0` leaks)
+
+### Update #2 (2026-12-09) — Live Production Rollout Evidence & Docker Standalone `pdfkit` Hotfix (`BUG-08-04`)
+* **Branch / PR:** `PR #19` (`develop` → `main`, merged `54c1d2e`) + Hotfix `fix/docker-pdfkit-standard-fonts` → Target `develop`
+* **Live Production Rollout Verified (`https://gitfolio-ai-prod.onrender.com`):**
+  * **CD Production (`cd-prod.yml`):** First-run **`PASS`** in `1m8s` (Neon Oregon Production DB migration → Render Oregon Production Docker deploy → `/api/health` commit-verified smoke test).
+  * **Live `/api/health`:** `HTTP 200 OK` — `{"status":"ok","db":"up","latencyMs":3,"commit":"54c1d2eee1bd9b548c49ff005f78da06582b38cf"}` (**3 ms** DB latency vs. `<= 300 ms` `NFR-03` target, 100x headroom via Neon Oregon + Render Oregon co-location).
+  * **Live Sentry Ingestion (`scripts/verify-sentry.ts`):** Confirmed real event delivery (`event_id=f0471df0206d42fb8de789cd33aa79e3`, Sentry Issue `GITFOLIO-AI-1`, `environment=production`, `verification=task-08`, `source=cli`, zero DSN printed).
+  * **Live UptimeRobot Monitor:** Configured 5-minute keyword monitor (`"db":"up"`, `Start incident when keyword does not exist`) on `https://gitfolio-ai-prod.onrender.com/api/health`.
+* **Live Production Incident Caught & Fixed (`BUG-08-04`, Severity: `High`):**
+  * **Symptom:** Render Production logs emitted `Error: Cannot load the standard font "Helvetica" from pdfkit's package directory (Cannot find module './standard-fonts/Helvetica.cjs')` inside Docker `runner` (`output: "standalone"`).
+  * **Root Cause:** Next.js `@vercel/nft` standalone file tracer omitted `node_modules/.pnpm/pdfkit@0.21.0/node_modules/pdfkit/js/standard-fonts/` because `pdfkit@0.21.0` loads standard font `.cjs` files via dynamic `require()`. Masked by Vitest running against full `node_modules/`.
+  * **Fix Applied:** Added `"pdfkit"` to `serverExternalPackages` and configured `outputFileTracingIncludes` in `next.config.ts` for `/api/portfolio/cv-pdf` and `/u/[username]/cv.pdf` to include `pdfkit/js/standard-fonts/**/*`; added regression test in `tests/cv-pdf.test.ts`.
+  * **Verification:** `pnpm build` copied all `standard-fonts/*.cjs` + `chunks/` into `.next/standalone/node_modules/.pnpm/pdfkit@0.21.0/node_modules/pdfkit/js/standard-fonts/`; direct Node ESM smoke test loading `.next/standalone/.../pdfkit.node.mjs` with `doc.font("Helvetica")` printed `STANDALONE_PDFKIT_OK`.
