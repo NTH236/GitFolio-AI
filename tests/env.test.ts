@@ -6,15 +6,17 @@ describe("Environment Zod schema", () => {
     resetEnvCache();
   });
 
-  it("allows optional runtime secrets to be omitted or empty during build", () => {
+  it("allows optional runtime secrets to be omitted or empty during build and accepts SENTRY_ENVIRONMENT", () => {
     const parsed = parseEnv({
       NODE_ENV: "production",
       SENTRY_DSN: "",
+      SENTRY_ENVIRONMENT: "staging",
       NEXT_PUBLIC_APP_URL: "https://gitfolio.example.com",
     });
 
     expect(parsed.NODE_ENV).toBe("production");
     expect(parsed.SENTRY_DSN).toBeUndefined();
+    expect(parsed.SENTRY_ENVIRONMENT).toBe("staging");
     expect(parsed.NEXT_PUBLIC_APP_URL).toBe("https://gitfolio.example.com");
   });
 

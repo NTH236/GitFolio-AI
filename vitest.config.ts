@@ -23,6 +23,7 @@ export default defineConfig({
       include: [
         "src/app/api/**/*.ts",
         "src/app/u/**/route.ts",
+        "src/instrumentation.ts",
         "src/lib/**/*.ts",
         "src/services/**/*.ts",
         "src/agent/**/*.ts",
