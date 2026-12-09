@@ -4,6 +4,9 @@ out
 coverage
 .git
 .github
+.opencode
+opencode.json
+scripts
 agent
 doc
 .env

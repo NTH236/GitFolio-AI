@@ -9,11 +9,18 @@ export interface HealthResponse {
   db: "up" | "down";
   latencyMs: number;
   timestamp: string;
+  commit?: string;
+}
+
+function getDeployedCommitSha(): string | undefined {
+  const commit = process.env.RENDER_GIT_COMMIT?.trim();
+  return commit && commit.length > 0 ? commit : undefined;
 }
 
 export async function GET(): Promise<NextResponse<HealthResponse>> {
   const startedAt = performance.now();
   const timestamp = new Date().toISOString();
+  const commit = getDeployedCommitSha();
 
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -25,6 +32,7 @@ export async function GET(): Promise<NextResponse<HealthResponse>> {
         db: "up",
         latencyMs,
         timestamp,
+        ...(commit ? { commit } : {}),
       },
       {
         status: 200,
@@ -47,6 +55,7 @@ export async function GET(): Promise<NextResponse<HealthResponse>> {
         db: "down",
         latencyMs,
         timestamp,
+        ...(commit ? { commit } : {}),
       },
       {
         status: 503,

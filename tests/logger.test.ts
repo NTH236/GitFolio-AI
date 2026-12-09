@@ -75,6 +75,22 @@ describe("Structured JSON logger", () => {
     expect(parsedError.context).toEqual({ code: 503 });
   });
 
+  it("preserves numeric FR-08 token count telemetry while still redacting secret token strings", () => {
+    const entry = formatLogEntry("info", "Analysis telemetry", {
+      promptTokens: 1100,
+      completionTokens: 320,
+      totalTokens: 1420,
+      accessToken: "should-be-redacted",
+    });
+
+    expect(entry.context).toEqual({
+      promptTokens: 1100,
+      completionTokens: 320,
+      totalTokens: 1420,
+      accessToken: "[REDACTED]",
+    });
+  });
+
   it("truncates deeply nested context objects safely", () => {
     const deep = { a: { b: { c: { d: { e: { f: "too-deep" } } } } } };
     const entry = formatLogEntry("info", "Deep payload", { deep, list: ["ok"] });

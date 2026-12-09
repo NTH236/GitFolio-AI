@@ -28,7 +28,7 @@
 
 | Tên | Giải thích sơ bộ | Nguồn | Mục đích áp dụng trong dự án |
 | :--- | :--- | :--- | :--- |
-| **Tailwind CSS (`^4.x` / `^3.4+`)** | Framework CSS theo hướng utility-first được biên dịch tối ưu khi build. | https://tailwindcss.com | Tạo kiểu nhanh, đồng bộ và tương thích di động cho Dashboard, Editor, 2 giao diện Portfolio (`minimal-light`, `developer-dark`) và bố cục in. |
+| **Tailwind CSS (`^3.4.x`)** | Framework CSS theo hướng utility-first được biên dịch tối ưu khi build. | https://tailwindcss.com | Tạo kiểu nhanh, đồng bộ và tương thích di động cho Dashboard, Editor, 2 giao diện Portfolio (`minimal-light`, `developer-dark`) và bố cục in. |
 | **shadcn/ui (nền Radix UI)** | Bộ UI component chuẩn truy cập xây bằng Tailwind, chép thẳng mã nguồn vào dự án. | https://ui.shadcn.com | Cung cấp sẵn Form, Dialog, Tabs, Card, Badge, Toast đẹp và dễ tùy biến mà không phụ thuộc thư viện CSS nặng. |
 | **Lucide React** | Thư viện biểu tượng SVG siêu nhẹ, hỗ trợ tree-shaking cho React. | https://lucide.dev | Hiển thị biểu tượng trực quan trên thanh điều hướng, thẻ dự án, trang Portfolio và thanh công cụ chỉnh sửa. |
 | **react-markdown + remark-gfm** | Thư viện hiển thị Markdown cho React kèm tiện ích mở rộng GitHub Flavored Markdown. | https://github.com/remarkjs/react-markdown | Hiển thị bản xem trước GFM trực tiếp (bảng, khối mã, danh sách, huy hiệu) ở cột phải trong tính năng tạo `README.md` (`FR-06`). |
@@ -44,7 +44,7 @@
 | **Prisma ORM (`^6.x`)** | Công cụ ORM cho TypeScript tự động sinh kiểu dữ liệu và quản lý SQL migration. | https://www.prisma.io | Tạo lớp truy vấn CSDL an toàn kiểu dữ liệu và chạy `prisma migrate deploy` tự động trong quy trình CD. |
 | **Auth.js (NextAuth v5)** | Thư viện xác thực chuẩn cho Next.js App Router hỗ trợ OAuth 2.0. | https://authjs.dev | Xử lý đăng nhập GitHub OAuth (`FR-01`), quản lý cookie phiên HTTP-only an toàn và middleware bảo vệ API. |
 | **Octokit (`@octokit/rest`)** | Bộ SDK chính thức của GitHub cho REST API có phân trang và kiểm soát rate-limit. | https://github.com/octokit/octokit.js | Lấy danh sách repo, cây thư mục lọc sạch, tệp cấu hình (`package.json`, `README.md`), ngôn ngữ và lịch sử commit (`FR-02`, `FR-03`). |
-| **Zod (`^3.x`)** | Thư viện định nghĩa và kiểm định lược đồ dữ liệu thời điểm chạy cho TypeScript. | https://zod.dev | Kiểm định toàn bộ đầu vào API/biến môi trường và **ép chuẩn đầu ra JSON** của AI Agent (`FR-03`, `NFR-04`). |
+| **Zod (`^4.x`)** | Thư viện định nghĩa và kiểm định lược đồ dữ liệu thời điểm chạy cho TypeScript. | https://zod.dev | Kiểm định toàn bộ đầu vào API/biến môi trường và **ép chuẩn đầu ra JSON** của AI Agent (`FR-03`, `NFR-04`). |
 
 ---
 
@@ -52,7 +52,7 @@
 
 | Tên | Giải thích sơ bộ | Nguồn | Mục đích áp dụng trong dự án |
 | :--- | :--- | :--- | :--- |
-| **Vercel AI SDK (`ai`)** | Bộ SDK TypeScript thống nhất hỗ trợ gọi đa nhà cung cấp LLM, Tool Calling nhiều bước và xuất đối tượng có cấu trúc. | https://sdk.vercel.ai | Điều phối Repo Analyzer AI Agent (`FR-03`) với giới hạn bước (`maxSteps`), ép kiểu Zod, đo token và chuyển đổi nhà cung cấp dự phòng chỉ bằng 1 dòng cấu hình. |
+| **Vercel AI SDK (`ai ^7.x`)** | Bộ SDK TypeScript thống nhất hỗ trợ gọi đa nhà cung cấp LLM, Tool Calling nhiều bước và xuất đối tượng có cấu trúc. | https://sdk.vercel.ai | Điều phối Repo Analyzer AI Agent (`FR-03`) với giới hạn bước gọi tool, ép kiểu Zod, đo token và chuyển đổi nhà cung cấp dự phòng chỉ bằng 1 dòng cấu hình. |
 | **`@ai-sdk/google` (Gemini API)** | Gói kết nối chính thức tới mô hình Google Gemini Cloud (như Gemini Flash). | https://ai.google.dev | Nhà cung cấp Cloud LLM chính: độ chính xác gọi tool/JSON cao (80–90%), hạn mức miễn phí tốt, không tải lên GPU laptop. |
 | **`@ai-sdk/groq` (Groq API)** | Gói kết nối tới hạ tầng suy luận tốc độ cao Groq LPU (như Llama 3.3 70B). | https://console.groq.com | Nhà cung cấp LLM dự phòng Tầng 2 tự động kích hoạt khi API chính lỗi `429` hoặc quá thời gian (`FR-04`). |
 

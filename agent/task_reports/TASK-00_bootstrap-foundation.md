@@ -159,3 +159,31 @@ Deliverables (Execute Step-by-Step):
 ## 5. Integration & Deployment Status
 * **Merged to `develop`:** `YES` (`develop` branched from `main` at `v0.0.1-bootstrap` and pushed to `origin`)
 * **Staging Preview / `/api/health` Verified:** `NO` *(Local unit tests verified 200/503 contracts; live Staging/Production deploy scheduled in later sprint stage)*
+
+---
+
+## 6. Post-Review Updates & Incident Log (Append-Only)
+
+### Update #1 (2026-12-06) — Architecture Review Polish, Coverage Gate Enforcement, Living Report Rule & Future Risk Watchlist
+* **Branch / PR:** `chore/task00-review-fixes` → Target `develop`
+* **Trigger / Verbatim Follow-up Prompt:**
+  ```text
+  xử lí các điểm nhỏ và cập nhất lại các vấn đề có thể xảy ra trong tương lai để tránh trường hợp bị quên trong giai đoạn làm việc, rồi vẫn lưu vào báo cáo thuộc task00 nhưng ở dạng cập nhật và cũng nằm trên một file task00(các task khác cũng tương vậy nếu có những vẫn đề hoặc lỗi phát sinh trong lúc code xảy ra thì cứ cập nhật lại hết trong file báo cáo của chính task đó ở dạng update, thêm việc này vào agent để hướng dẫn nó làm)
+  ```
+* **Issues & Future Risks Addressed:**
+  1. **Enforced Vitest Line Coverage Gate (`NFR-06`):** Added `thresholds: { lines: 75 }` to `vitest.config.ts` so CI fails automatically whenever core line coverage drops below 75%.
+  2. **Container Healthcheck (`FR-08`):** Added Node-native `healthcheck` probing `http://127.0.0.1:3000/api/health` to the `app` service in `docker-compose.yml`.
+  3. **GitHub Branch Protection Verification (`Protect main & develop`):** Verified active GitHub Ruleset requires PR + exact status check `Lint, Typecheck, Tests, Security & Docker Build` matching `.github/workflows/ci.yml` (`quality-gate` job `name:`) — locked this rule into the Agent watchlist so no future PR accidentally breaks CI gating.
+  4. **Working Tree Hygiene & Tech Stack Doc Sync:** Cleared stray trailing blank line on `develop`; synced `doc/en/TECH_STACK.md` and `doc/vi/TECH_STACK.md` to reflect installed `Zod (^4.x)`, `Vercel AI SDK (ai ^7.x)`, and `Tailwind CSS (^3.4.x)`.
+  5. **Agent Framework Upgrade (Living Report Update Rule + 7-Item Risk Watchlist):** Updated `agent/AGENTS.md`, `agent/TASK_REPORT_TEMPLATE.md`, and `doc/en/PROJECT_WORK_FLOW.md` to require append-only `### Update #N` logging inside the same `TASK-XX` report file and added a 7-item pre-task risk watchlist (`ai@7.1.1`/`zod@4.6.7`, `next-auth@5` Next 15 async APIs, 75% Vitest gate, Docker `runner` lacking `prisma` CLI, `prisma validate` `DATABASE_URL` requirement, active Ruleset check name, and major-version pinning).
+* **Changes Applied & Commit SHAs:**
+  * `f92ddb5` (`chore(devops): enforce 75% Vitest line threshold and add app container healthcheck`) — `vitest.config.ts`, `docker-compose.yml`.
+  * `5b1f9f0` (`docs(agent): add living task report update rule, future risk watchlist and sync tech versions`) — `agent/AGENTS.md`, `agent/TASK_REPORT_TEMPLATE.md`, `doc/en/PROJECT_WORK_FLOW.md`, `doc/en/TECH_STACK.md`, `doc/vi/TECH_STACK.md`.
+  * Report commit (`docs(eval): append Update #1 to TASK-00 report and refresh agent metrics`) — `agent/task_reports/TASK-00_bootstrap-foundation.md`, `agent/AGENT_METRICS.csv`.
+* **Re-Verification Results (Local):**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm test:coverage`: `PASS` (`9/9 tests`, `100% Lines >= 75% threshold`, `92.5% Branch`)
+  * `gitleaks detect --source . --no-git`: `PASS` (`0 leaks`, `560.07 KB` in `677ms`)
+  * `docker compose config --quiet`: `PASS`
+  * **Total Prompt Iterations (Cumulative):** `2` (1 initial bootstrap + 1 post-review hardening update)

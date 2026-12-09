@@ -27,7 +27,7 @@ Before writing any code, a Coding Agent MUST consult project documents in this s
 
 ---
 
-## 3. Mandatory 6-Step Agent Execution Loop (Per Task)
+## 3. Mandatory 7-Step Dual-Agent Execution Loop (Per Task)
 
 Every feature or bug fix follows the exact loop below:
 
@@ -41,26 +41,39 @@ Every feature or bug fix follows the exact loop below:
 [Step 3: Scoped Implementation] ──► Strict TypeScript + Zod + Approved Tech Stack only
         │
         ▼
-[Step 4: Automated Local Verification] ──► pnpm lint && pnpm typecheck && pnpm test (Exit 0 required)
+[Step 4: Automated Local Verification] ──► pnpm lint && pnpm typecheck && pnpm test:coverage (Exit 0 required)
         │
         ▼
-[Step 5: Task Report, Verbatim Prompt Log, Commits & PR] ──► Write agent/task_reports/TASK-XX.md + update agent/AGENT_METRICS.csv
+[Step 5: Task Report & Verbatim Prompt Log] ──► agent/task_reports/TASK-XX.md + agent/AGENT_METRICS.csv
         │
         ▼
-[Step 6: CI Gate + Human Review + Merge & Deploy] ──► GitHub Actions GREEN ──► Squash-Merge to develop
+[Step 6: Automated Independent QA Gate (OpenCode CLI)]
+        │  Coding Agent triggers: `opencode run --agent qa --auto "Run Independent QA for TASK-XX on current branch."`
+        │  OpenCode (`qa` agent, DeepSeek) independently writes `tests/qa/taskXX.qa.test.ts`, runs checks,
+        │  and writes `agent/test_reports/TEST-TASK-XX_<slug>.md`.
+        │  (If FAIL & loops <= 2: Coding Agent fixes + appends Update #N → QA retests + appends Retest Update #N)
+        │  (If FAIL > 2 loops: STOP & escalate to Human Maintainer)
+        ▼
+[Step 7: Push PR → CI Gate → Human Review → Merge & Deploy]
+        GitHub Actions runs ALL tests (including `tests/qa/`) → Human Reviews → Squash-Merge to develop
 ```
 
 ### Detailed Step Rules
-* **Step 1 — Context Grounding:** Read `agent/AGENTS.md` first, then identify the exact `FR-XX`, affected UML diagrams, UI mockups in `agent/ui_references/`, and target files. Do not guess database column names or API contracts; verify them against `DIAGRAM.md` and `prisma/schema.prisma`.
+* **Step 1 — Context Grounding:** Read `agent/AGENTS.md` first, then identify the exact `FR-XX`, affected UML diagrams, UI mockups in `agent/ui_references/`, and target files. Do not guess database column names or API contracts; verify them against `DIAGRAM.md` and `prisma/schema.prisma`. Never read `.env`.
 * **Step 2 — Branching & Planning:** Checkout a clean branch from `origin/develop` per `GIT_WORK_FLOW.md`. Outline exact files to create/edit and test cases to add.
 * **Step 3 — Scoped Implementation:** Keep business logic decoupled inside `src/services/` and `src/agent/` (never embed raw LLM prompts or SQL logic inside React components or thin API route handlers).
-* **Step 4 — Local Self-Verification:** Run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. If any check fails, fix and re-run before committing.
-* **Step 5 — Task Report, Prompt Log & Pull Request:**
+* **Step 4 — Local Self-Verification:** Run `pnpm lint`, `pnpm typecheck`, and `pnpm test:coverage`. If any check fails, fix and re-run before committing.
+* **Step 5 — Task Report & Verbatim Prompt Log:**
   1. Generate `agent/task_reports/TASK-XX_<short-slug>.md` using `agent/TASK_REPORT_TEMPLATE.md`.
   2. Copy **all user prompts verbatim** (initial standardized prompt + every follow-up fix prompt) into the `Prompt Log` section without rewriting or fabricating them.
   3. Append 1 summary row to `agent/AGENT_METRICS.csv`.
-  4. Write atomic English Conventional Commits, push branch, and open PR into `develop`.
-* **Step 6 — CI Gate, Human Review & Promotion:** Human reviewer inspects diff for logic/security edge cases, confirms GitHub Actions CI is green, updates final CI status in the task report if needed, merges to `develop` (auto-deploys Staging), and promotes `develop` → `main` at milestone boundaries.
+  4. **Living Update Rule:** If post-review defects, Independent QA bugs, CI failures, or follow-up fixes occur for an existing `TASK-XX`, NEVER create a duplicate report file—append a dated `### Update #N` entry inside Section 6 of the same `agent/task_reports/TASK-XX_<short-slug>.md` file and update its `agent/AGENT_METRICS.csv` row.
+* **Step 6 — Automated Independent QA Gate (`OpenCode CLI` — Multi-Agent Separation of Concerns):**
+  1. Coding Agent triggers `opencode run --agent qa --auto "Run Independent QA for TASK-XX on current branch."` using **zero hints** (must never feed a test plan).
+  2. The `qa` agent (configured in `opencode.json` + `.opencode/agents/qa.md` + `agent/QA_AGENT.md`, hard-denied from `.env*`, `src/`, `prisma/`, and `git push`) independently writes executable tests in `tests/qa/taskXX.qa.test.ts`, runs Vitest/lint/typecheck/gitleaks, and logs results in `agent/test_reports/TEST-TASK-XX_<short-slug>.md`.
+  3. If defects (`BUG-XX-01`, …) are found, the Coding Agent fixes them on the same branch, appends `### Update #N` to `TASK-XX_<short-slug>.md`, and re-triggers OpenCode QA (`Retest Update #N` inside Section 4 of the **same** `TEST-TASK-XX_<short-slug>.md`). Maximum **2 automated fix loops** before escalating to the human maintainer.
+  4. Once QA verdict is `PASS`, commit `tests/qa/` and `agent/test_reports/TEST-TASK-XX_<short-slug>.md`, push the branch, and open a PR into `develop`.
+* **Step 7 — CI Gate, Human Review & Promotion:** GitHub Actions runs the full quality gate (including OpenCode's `tests/qa/` suite); human reviewer inspects the PR and both reports, confirms CI is green and QA verdict is `PASS`, merges to `develop` (auto-deploys Staging), and promotes `develop` → `main` at milestone boundaries.
 
 ---
 

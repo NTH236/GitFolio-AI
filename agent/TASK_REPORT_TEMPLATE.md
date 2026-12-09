@@ -62,3 +62,23 @@
 ## 5. Integration & Deployment Status
 * **Merged to `develop`:** `NO` \| `YES`
 * **Staging Preview / `/api/health` Verified:** `NO` \| `YES`
+
+---
+
+## 6. Post-Review Updates & Incident Log (Append-Only)
+*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+<!--
+### Update #1 (YYYY-MM-DD) — <Short Update Title>
+* **Branch / PR:** `<branch-name>` → Target `develop`
+* **Trigger / Verbatim Follow-up Prompt:**
+  ```text
+  <Paste exact verbatim follow-up prompt or CI failure summary>
+  ```
+* **Issues / Risks Addressed:**
+  * `<Issue 1 & root cause>`
+* **Changes Applied & Commit SHAs:**
+  * `path/to/file` — `<change summary>`
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` | `pnpm typecheck`: `PASS` | `pnpm test:coverage`: `PASS (XX.X%)` | `gitleaks`: `PASS`
+-->
