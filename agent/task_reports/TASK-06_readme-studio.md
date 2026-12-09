@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr06-readme-studio` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `44fcc44` (`feat(readme): add GFM template renderer, Shields.io escaping, completeness analyzer and draft service`), `3538f33` (`feat(readme): add authenticated GET and PUT /api/readme/[repoId] endpoints`), `d5f6bd7` (`feat(ui): build split-pane README Studio pages and XSS-safe live GFM preview`), `99ac999` (`test(readme): add 5-stack GFM rendering, persistence, IDOR and XSS preview tests`) |
+| **Commit SHAs** | `44fcc44` (`feat(readme): add GFM template renderer, Shields.io escaping, completeness analyzer and draft service`), `3538f33` (`feat(readme): add authenticated GET and PUT /api/readme/[repoId] endpoints`), `d5f6bd7` (`feat(ui): build split-pane README Studio pages and XSS-safe live GFM preview`), `99ac999` (`test(readme): add 5-stack GFM rendering, persistence, IDOR and XSS preview tests`), `a4e4854` (`fix(readme): resolve QA defects BUG-06-01 and BUG-06-02`) |
 
 ---
 
@@ -159,4 +159,19 @@ Deliverables (Execute on a new GitFlow branch `feature/fr06-readme-studio` branc
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Leave empty if no post-review changes occurred. Whenever review feedback, CI failures, or runtime bugs arise for this task, append `### Update #N (YYYY-MM-DD)` below — never create a duplicate report file.)*
+
+### Update #1 (2026-12-09)
+* **Trigger:** OpenCode Independent QA Run #1 (`PASS` with 2 `Low` defects logged: `BUG-06-01` and `BUG-06-02` in `agent/test_reports/TEST-TASK-06_readme-studio.md` and `agent/test_reports/BUG_TRACKER.csv`) — resolving all defects to reach `0 OPEN` prior to PR creation.
+* **Fix Commit SHA:** `a4e4854` (`fix(readme): resolve QA defects BUG-06-01 and BUG-06-02`)
+* **Defects Resolved:**
+  1. **`BUG-06-01` (Low — `TC-06-04`):** Updated `escapeMarkdownTableCell` in `src/services/readme-template.ts` to escape backslashes (`\` -> `\\`) before pipes (`|` -> `\|`) so literal `\|` becomes `\\\|` and renders intact inside a single GFM table cell. Updated `countTableRowCells` with `isEscapedByBackslashes` parity counting so even backslash runs before `|` (`\\|`) are recognized as real column delimiters in `evaluateReadmeCompleteness`.
+  2. **`BUG-06-02` (Low — `TC-06-14`):** Added `readmeUpdateInputSchema.safeParse(input)` validation directly inside `updateReadmeDraft` (`src/services/readme.service.ts`), throwing typed `ReadmeValidationError` (`400`) before any DB access when direct service callers pass oversize (`> 100,000` chars) or invalid payloads.
+* **Regression Tests Added:** Expanded `tests/readme.service.test.ts` and `tests/readme.route.test.ts` verifying intact `>a\|b</td>` GFM table rendering, broken `a\\|b` table detection, and direct service `ReadmeValidationError` enforcement.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm vitest run --coverage --exclude tests/qa/task06.qa.test.ts`: `PASS` (`355/355` passed across 23 files); Overall `95.53%` Lines (`readme-template.ts`: **`96.03%`**, `readme.service.ts`: **`93.44%`**, `api/readme/[repoId]/route.ts`: **`100%`**)
+  * `pnpm build`: `PASS` (`12.5s`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
+* **Next Action:** Trigger OpenCode Independent QA Retest Update #1.
+
