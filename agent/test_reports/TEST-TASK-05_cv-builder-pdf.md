@@ -3,7 +3,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Test Report ID** | `TEST-TASK-05` |
-| **Target Task / PR** | `TASK-05` (`feature/fr05-cv-builder-pdf` → `PR PENDING`, target `develop`; commits `d86223d`, `f00448c`, `92de04a`, `1701a2c`, `842421f`, fix `5041a4e`, docs `2293213`; diff `develop...HEAD`: 17 files, +4736/−3) |
+| **Target Task / PR** | `TASK-05` (`feature/fr05-cv-builder-pdf` → `PR #15 PENDING MERGE`, target `develop`; commits `d86223d`, `f00448c`, `92de04a`, `1701a2c`, `842421f`, fix `5041a4e`, docs `2293213`, QA `8ac1f27`, fix#2 `ae46bbc`, docs#2 `195d2b3`; diff `develop...HEAD`: 21 files, +6495/−7) |
 | **Tester Agent** | `Independent QA Agent (OpenCode CLI qa, Muse Ember 1.1 Free)` |
 | **Created Date** | `2026-12-09` |
 | **Related Requirements** | `FR-05`, `NFR-01`, `NFR-04`, `NFR-06` (usability notes `NFR-05`) |
@@ -124,4 +124,25 @@ Executable evidence: `tests/qa/task05.qa.test.ts` (47 tests, `TC-05-01`…`TC-05
 * **Regression Check:** `PASS` — `pnpm vitest run tests/qa/task05.qa.test.ts` **54/54**; `pnpm test:coverage` **337/337 passed, exit 0**, overall **95.44% lines** (`portfolio.service.ts` **96.91%**, `api/portfolio/cv-pdf/route.ts` **94.28%**, ≥75% gate); `pnpm lint` **exit 0**; `pnpm typecheck` **exit 0**; `gitleaks git . --redact` **exit 0, no leaks (74 commits)**. `BUG_TRACKER.csv`: `BUG-05-01`..`BUG-05-06` → `VERIFIED` (`fixed_commit` `5041a4eeaa672d5b92d71f5e5bc3142a1c60dfbf`, `verified_date` `2026-12-09`), `BUG-05-07` → `OPEN/Low`; XLSX regenerated via `pnpm qa:bugs:xlsx`.
 * **Manual / UI / E2E Checks:** `MANUAL CHECK REQUIRED` (unchanged from Run #1, no browser in this environment): 1440px/375px builder responsiveness + sidebar, Move/Toggle/skill/re-analyze interactions, autosave debounce + PDF download in Chrome/Firefox, live OAuth→analyze→CV hydration vs real PostgreSQL, visual PDF pagination inspection, and — before any non-Docker (e.g. Vercel serverless) production deploy — confirming `process.cwd()/public/fonts` resolves there (Docker runner path verified in `TC-05-54`).
 * **Updated QA Verdict:** `PASS (Ready to Merge)` — 0 Critical/High/Medium defects open (6/6 original defects VERIFIED; sole new finding `BUG-05-07` is `Low`/self-only) and all automated checks pass.
+
+### Retest Update #2 (2026-12-09) — Verification of Fix for `BUG-05-07`
+* **Linked Coding Agent Update:** `agent/task_reports/TASK-05_cv-builder-pdf.md` → `Update #2` (Fix commit `ae46bbc` `fix(portfolio): enforce unconditional repository ownership in updateUserPortfolio`, docs commit `195d2b3`)
+* **Trigger / Verbatim Retest Prompt:**
+  ```text
+  Retest TASK-05 fixes and append Retest Update #2 to TEST-TASK-05.
+  ```
+* **Fix inspected independently:** `updateUserPortfolio` (`src/services/portfolio.service.ts:816-833`) now builds an unconditional `allowedRepoIds` — owned synced ids when `ownedRepoIds.size > 0`, otherwise only ids present in the previously saved valid CV (`parsedExistingCv.success`), else empty set — and throws `PortfolioValidationError` before any `prisma.portfolio.update` call. Route mapping unchanged (`PortfolioValidationError` → `400` + `no-store`, `src/app/api/portfolio/route.ts:84-88`).
+* **Retested Cases:**
+  | Test ID | Defect ID | Retest Result | Verification Evidence |
+  | :--- | :--- | :---: | :--- |
+  | `TC-05-51` (updated) | `BUG-05-07` | `PASS` | Original repro flipped: zero synced rows + saved projects + ghost `repo_ghost_when_no_repos` now rejects `PortfolioValidationError`; `portfolioUpdateMock` never called |
+  | `TC-05-55` (new) | `BUG-05-07` | `PASS` | Mixed payload (kept saved id + ghost second id) at zero synced rows rejected wholesale, nothing persisted |
+  | `TC-05-56` (new), `TC-05-17` | `BUG-05-07` / — | `PASS` | Continuity guard: editing title/header, deleting one project, and reorder/toggle (`TC-05-17`) among previously saved ids still succeed and persist at zero synced rows — fix does not over-block legitimate edits after repo-row deletion (sync `deleteMany`, `github.service.ts:725`) |
+  | `TC-05-57` (new) | `BUG-05-07` | `PASS` | Fail-closed characterization: valid saved CV with zero projects → adding any project rejected; invalid saved `{}` → empty-project first-save edit succeeds and persists (legitimate UI flow: `CvBuilderClient` has no add-project path; handlers only map/sort existing projects, `CvBuilderClient.tsx:358-467`) |
+  | `TC-05-58` (new), `TC-05-19`/`TC-05-20` | — | `PASS` | `resetFromAi` at zero synced rows re-aggregates to empty projects without ownership rejection, preserves education/experience; reset precedence unchanged |
+  | `TC-05-22` (fixture corrected) | — | `PASS` | First run exposed fixture artifact: scenario 2 added never-saved `repo_qa_2` at zero synced rows, which only passed via the removed bypass. Corrected to the reachable flow (same saved project made visible + `PUBLISHED` in one PUT) per `TC-05-56`/`TC-05-57` evidence and the no-add-project client trace; publish-guard assertion preserved |
+  | `TC-05-01`..`TC-05-54` (excl. above) | `BUG-05-01`..`BUG-05-06` (regression) | `PASS` | All Run #1 / Retest #1 cases re-run green; QA suite now **58/58** (`TC-05-55`..`TC-05-58` added, `TC-05-51` flipped, `TC-05-22` fixture corrected) |
+* **Regression Check:** `PASS` — `pnpm vitest run tests/qa/task05.qa.test.ts` **58/58**; `pnpm test:coverage` **342/342 passed, exit 0** (21 files; 284 non-QA + 58 QA), overall **95.44% lines** (`portfolio.service.ts` **96.91%**, `api/portfolio/cv-pdf/route.ts` **94.28%**, ≥75% gate); `pnpm lint` **exit 0**; `pnpm typecheck` **exit 0**; `gitleaks git . --redact` **exit 0, no leaks (77 commits)**. `BUG_TRACKER.csv`: `BUG-05-07` → `VERIFIED` (`fixed_commit` `ae46bbcb57b01502431a06444b03988d81e063b5`, `verified_date` `2026-12-09`); `BUG-05-01`..`BUG-05-06` remain `VERIFIED`; XLSX regenerated via `pnpm qa:bugs:xlsx` (**7/7 VERIFIED, 0 OPEN**).
+* **Manual / UI / E2E Checks:** `MANUAL CHECK REQUIRED` (unchanged from Retest Update #1 — no browser in this environment): 1440px/375px builder responsiveness, autosave/PDF download in Chrome/Firefox, live OAuth→analyze→CV hydration vs real PostgreSQL, visual PDF pagination, and confirming `process.cwd()/public/fonts` resolves on any non-Docker (e.g. Vercel serverless) production deploy (Docker runner path verified in `TC-05-54`).
+* **Updated QA Verdict:** `PASS (Ready to Merge)` — `BUG-05-07` VERIFIED via independent probes `TC-05-51`/`TC-05-55`..`TC-05-58` with no continuity regression (`TC-05-17`/`TC-05-56`); all 7 TASK-05 defects `VERIFIED`, 0 open, all automated gates pass.
 

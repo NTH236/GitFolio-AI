@@ -709,7 +709,15 @@ describe("QA TASK-05 portfolio service persistence", () => {
     ).rejects.toBeInstanceOf(PortfolioValidationError);
     expect(portfolioUpdateMock).not.toHaveBeenCalled();
 
-    const visible = makeCvData();
+    // Retest #2 fixture correction: the visible payload must be the SAME
+    // previously saved project made visible. The original fixture added a
+    // second never-saved project (repo_qa_2) with zero synced rows, which
+    // only passed via the BUG-05-07 conditional bypass; the CvBuilderClient
+    // has no add-project path (handlers only map/sort existing projects),
+    // so that payload is now correctly rejected (see TC-05-55/TC-05-57).
+    const visible = makeCvData({
+      projects: [{ ...makeCvData().projects[0]!, visible: true }],
+    });
     userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
     portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: noVisible }));
     repositoryFindManyMock.mockResolvedValueOnce([]);
@@ -1363,14 +1371,12 @@ describe("QA TASK-05 retest probes (Retest #1)", () => {
     expect(href).not.toMatch(/[\r\n]/);
   });
 
-  it("TC-05-51 ownership edge characterization: zero synced rows + existing projects skips the ownership gate (BUG-05-07 Low)", async () => {
-    // BUG-05-03's original repro (TC-05-18: user owns synced repos, ghost id
-    // rejected) is VERIFIED. This probe characterizes the conditional gate in
-    // updateUserPortfolio (`enforceOwnership = ownedRepoIds.size > 0 ||
-    // !parsedExistingCv.success || existingCv.projects.length === 0`): with
-    // zero repository rows AND pre-existing saved projects, a crafted ghost
-    // repositoryId persists. Self-portfolio only (UI exposes no repositoryId
-    // input; no cross-user effect) => tracked as Low BUG-05-07, non-blocking.
+  it("TC-05-51 zero synced rows + existing projects: ghost repositoryId rejected unconditionally (BUG-05-07)", async () => {
+    // Retest #2: BUG-05-07 fix (ae46bbc) replaced the conditional
+    // `enforceOwnership` bypass with an unconditional allowedRepoIds check.
+    // Original Retest #1 repro: zero repository rows AND pre-existing saved
+    // projects used to persist a crafted ghost repositoryId. Now the ghost
+    // must throw PortfolioValidationError and nothing may be persisted.
     const saved = makeCvData();
     const ghost = makeCvData({
       projects: [{ ...saved.projects[0]!, repositoryId: "repo_ghost_when_no_repos" }],
@@ -1379,8 +1385,88 @@ describe("QA TASK-05 retest probes (Retest #1)", () => {
     portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: saved }));
     repositoryFindManyMock.mockResolvedValueOnce([]);
     echoPortfolioUpdate();
-    const result = await updateUserPortfolio("user_qa", { cvDataJson: ghost }, FIXED_NOW);
-    expect(result.cvData.projects[0]?.repositoryId).toBe("repo_ghost_when_no_repos");
+    await expect(updateUserPortfolio("user_qa", { cvDataJson: ghost }, FIXED_NOW)).rejects.toBeInstanceOf(
+      PortfolioValidationError,
+    );
+    expect(portfolioUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("TC-05-55 zero synced rows: mixed payload (kept saved id + ghost id) is rejected wholesale, nothing persisted", async () => {
+    const saved = makeCvData();
+    const mixed = makeCvData({
+      projects: [
+        { ...saved.projects[0]! },
+        { ...saved.projects[1]!, repositoryId: "repo_ghost_mixed_second" },
+      ],
+    });
+    userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
+    portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: saved }));
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    echoPortfolioUpdate();
+    await expect(updateUserPortfolio("user_qa", { cvDataJson: mixed }, FIXED_NOW)).rejects.toBeInstanceOf(
+      PortfolioValidationError,
+    );
+    expect(portfolioUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("TC-05-56 zero synced rows: editing/deleting among previously saved projects still succeeds (continuity guard)", async () => {
+    const saved = makeCvData();
+    const edited = makeCvData({
+      header: { ...saved.header, fullName: "QA Tester Edited" },
+      projects: [{ ...saved.projects[0]!, title: "QA Project One Edited", order: 4 }],
+    });
+    userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
+    portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: saved }));
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    echoPortfolioUpdate();
+    const result = await updateUserPortfolio("user_qa", { cvDataJson: edited }, FIXED_NOW);
+    expect(result.cvData.header.fullName).toBe("QA Tester Edited");
+    expect(result.cvData.projects.map((p) => p.repositoryId)).toEqual(["repo_qa_1"]);
+    expect(result.cvData.projects[0]?.title).toBe("QA Project One Edited");
+    expect(result.cvData.projects.map((p) => p.order)).toEqual([0]);
+    expect(portfolioUpdateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("TC-05-57 zero synced rows: fail-closed when saved CV has no projects or is invalid; empty-project edits still save", async () => {
+    // (a) Valid saved CV with zero projects: adding any project is rejected,
+    // because the allowed set (previously saved ids) is empty.
+    const savedEmpty = makeCvData({ projects: [] });
+    const withProject = makeCvData();
+    userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
+    portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: savedEmpty }));
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    echoPortfolioUpdate();
+    await expect(
+      updateUserPortfolio("user_qa", { cvDataJson: withProject }, FIXED_NOW),
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
+    expect(portfolioUpdateMock).not.toHaveBeenCalled();
+
+    // (b) Invalid saved CV ({}): empty-project edit succeeds and persists;
+    // this is the legitimate first-save/no-analysis UI flow (no add-project
+    // control exists in CvBuilderClient; projects only come from owned
+    // analyzed repos).
+    portfolioUpdateMock.mockClear();
+    const headerOnly = makeCvData({ projects: [], header: { ...savedEmpty.header, fullName: "First Save Name" } });
+    userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
+    portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: {} }));
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    echoPortfolioUpdate();
+    const result = await updateUserPortfolio("user_qa", { cvDataJson: headerOnly }, FIXED_NOW);
+    expect(result.cvData.projects).toEqual([]);
+    expect(result.cvData.header.fullName).toBe("First Save Name");
+    expect(portfolioUpdateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("TC-05-58 zero synced rows: resetFromAi re-aggregates to empty projects without ownership rejection, preserves education/experience", async () => {
+    const saved = makeCvData();
+    userFindUniqueMock.mockResolvedValueOnce(USER_ROW);
+    portfolioFindUniqueMock.mockResolvedValueOnce(portfolioRow({ cvDataJson: saved }));
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    echoPortfolioUpdate();
+    const result = await updateUserPortfolio("user_qa", { resetFromAi: true }, FIXED_NOW);
+    expect(result.cvData.projects).toEqual([]);
+    expect(result.cvData.education).toEqual(saved.education);
+    expect(result.cvData.experience).toEqual(saved.experience);
     expect(portfolioUpdateMock).toHaveBeenCalledTimes(1);
   });
 

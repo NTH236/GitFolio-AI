@@ -8,7 +8,7 @@
 | **Task Category** | `UI` / `CRUD/DB` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr05-cv-builder-pdf` |
-| **Pull Request** | `PENDING` (Target: `develop`) |
+| **Pull Request** | `PR #15` (Target: `develop`) |
 | **Commit SHAs** | `d86223d` (`feat(portfolio): add CV aggregation, skill deduplication and portfolio persistence service`), `f00448c` (`feat(cv): add 1-page ATS PDF renderer and authenticated /api/portfolio & /api/portfolio/cv-pdf routes`), `92de04a` (`feat(ui): build split-pane Technical CV Builder page and live A4 preview`), `1701a2c` (`test(cv): add portfolio service, API security and real pdftotext ATS PDF tests`), `5041a4e` (`fix(cv): resolve QA defects BUG-05-01 through BUG-05-06`), `ae46bbc` (`fix(portfolio): enforce unconditional repository ownership in updateUserPortfolio`) |
 
 ---
@@ -193,15 +193,15 @@ Deliverables:
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0 errors, 0 warnings` (`next lint`) |
-| `pnpm typecheck` | `PASS` | `PENDING` | `0 errors` (`TypeScript 5.9.3 strict`) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `281/281 tests passed` (20 files); Overall: `95.27% Lines`; `portfolio.service.ts`: **`95.48%`**, `api/portfolio/route.ts`: **`100%`**, `api/portfolio/cv-pdf/route.ts`: **`94.28%`** |
-| `pnpm build` | `PASS` | `PENDING` | Next.js `15.5.29` production build compiled in `15.5s` (`/dashboard/cv`: `9.24 kB`) |
-| `pdftotext` CLI (`Poppler 26.11.0`) | `PASS` | `N/A` | 3/3 sample PDFs 100% text-selectable, 1 page each: Full-Stack Student (`4.95 KB`, `421 ms`, `811` chars), Backend Engineer (`3.69 KB`, `65 ms`, `299` chars, hidden repo excluded), Minimal Profile (`3.28 KB`, `50 ms`, `214` chars) — all well within `<= 500 KB` & `<= 3,000 ms` |
-| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PENDING` | `0 leaks found` across 67 commits and all staged files |
-| `docker build` | `N/A` (no Dockerfile/dep changes) | `PENDING` | Verified on PR CI |
+| `pnpm lint` | `PASS` | `PASS` | `0 errors, 0 warnings` (`next lint`) |
+| `pnpm typecheck` | `PASS` | `PASS` | `0 errors` (`TypeScript 5.9.3 strict`) |
+| `pnpm test:coverage` | `PASS` | `PASS` | `342/342 tests passed` (21 files: `284` unit + `58` QA); Overall: `95.44% Lines`; `portfolio.service.ts`: **`96.91%`**, `api/portfolio/route.ts`: **`100%`**, `api/portfolio/cv-pdf/route.ts`: **`94.28%`** |
+| `pnpm build` | `PASS` | `PASS` | Next.js `15.5.29` production build compiled in `6.2s` (`/dashboard/cv`: `9.61 kB`) |
+| `pdftotext` CLI (`Poppler 26.11.0`) | `PASS` | `N/A` | 3/3 sample PDFs + Vietnamese & 6-project profiles 100% text-selectable, 1 page each (`3.28–34.8 KB`, `50–421 ms`) — all well within `<= 500 KB` & `<= 3,000 ms` |
+| `gitleaks` (`git .` & `protect --staged`) | `PASS` | `PASS` | `0 leaks found` across 77 commits and all staged files |
+| `docker build` | `N/A` (no Dockerfile/dep changes) | `PASS` | Verified on PR #15 CI (`run 48269006852`, `2m13s`) |
 
-* **First-Pass CI Status:** `PENDING` *(Pending OpenCode Independent QA gate and PR creation)*
+* **First-Pass CI Status:** `PASS` *(PR #15 `Lint, Typecheck, Tests, Security & Docker Build` passed in `2m13s`, run `48269006852`)*
 
 ---
 
@@ -252,4 +252,5 @@ Deliverables:
   * `pnpm build`: `PASS` (`6.2s`, `/dashboard/cv`: `9.61 kB`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
 * **Next Action:** Trigger OpenCode Independent QA Retest Update #2 (Zero-Hint Rule).
+* **OpenCode QA Retest Update #2 Outcome:** `PASS (Ready to Merge)` — `BUG-05-07` `VERIFIED` (`7/7` TASK-05 defects `VERIFIED`, `0 OPEN` in `BUG_TRACKER.csv`/`BUG_TRACKER.xlsx`); full suite **`342/342`** (`284` unit + `58` QA, **`95.44%`** lines).
 
