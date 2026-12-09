@@ -60,12 +60,28 @@ interface PortfolioPutResponse {
   cvData: CvData;
   analyzedRepoCount: number;
   error?: string;
+  issues?: Array<{ path: string; message: string }>;
+}
+
+const MAX_HIGHLIGHT_LENGTH = 320;
+
+function formatApiError(
+  body: { error?: string; issues?: Array<{ path: string; message: string }> },
+  fallback: string
+): string {
+  const firstIssue = body.issues?.[0];
+  if (firstIssue?.message) {
+    return firstIssue.path
+      ? `${body.error ?? fallback} (${firstIssue.path}: ${firstIssue.message})`
+      : `${body.error ?? fallback} (${firstIssue.message})`;
+  }
+  return body.error ?? fallback;
 }
 
 function parseHighlightsTextarea(raw: string): string[] {
   return raw
     .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim())
+    .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim().slice(0, MAX_HIGHLIGHT_LENGTH))
     .filter((line) => line.length > 0)
     .slice(0, 8);
 }
@@ -159,7 +175,7 @@ export function CvBuilderClient({
       const body = (await response.json()) as PortfolioPutResponse;
       if (!response.ok) {
         setSaveState("error");
-        setErrorBanner(body.error ?? "Unable to save CV changes right now.");
+        setErrorBanner(formatApiError(body, "Unable to save CV changes right now."));
         return false;
       }
 
@@ -268,10 +284,11 @@ export function CvBuilderClient({
       if (!response.ok) {
         let message = "Failed to export ATS PDF.";
         try {
-          const errBody = (await response.json()) as { error?: string };
-          if (errBody.error) {
-            message = errBody.error;
-          }
+          const errBody = (await response.json()) as {
+            error?: string;
+            issues?: Array<{ path: string; message: string }>;
+          };
+          message = formatApiError(errBody, message);
         } catch {
           // Fallback to default message
         }
@@ -297,13 +314,21 @@ export function CvBuilderClient({
   };
 
   const handleAddSkill = () => {
-    const trimmed = newSkillValue.trim();
+    const trimmed = newSkillValue.trim().slice(0, 60);
     if (!trimmed) {
       return;
     }
     applyCvUpdate((prev) => {
+      const allSkills = [
+        ...prev.skills.languages,
+        ...prev.skills.frameworks,
+        ...prev.skills.devopsAndDb,
+      ];
       const current = prev.skills[newSkillCategory];
-      if (current.some((s) => s.toLowerCase() === trimmed.toLowerCase()) || current.length >= 30) {
+      if (
+        allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase()) ||
+        current.length >= 30
+      ) {
         return prev;
       }
       return {
@@ -369,7 +394,7 @@ export function CvBuilderClient({
   };
 
   const handleAddProjectTag = (repositoryId: string) => {
-    const tag = (projectTagInputs[repositoryId] ?? "").trim();
+    const tag = (projectTagInputs[repositoryId] ?? "").trim().slice(0, 60);
     if (!tag) {
       return;
     }
@@ -422,7 +447,16 @@ export function CvBuilderClient({
         );
       }
 
-      const freshHighlights = body.analysis.cvHighlights.slice(0, 8);
+      const freshHighlights = body.analysis.cvHighlights
+        .map((line) => line.trim().slice(0, MAX_HIGHLIGHT_LENGTH))
+        .filter((line) => line.length > 0)
+        .slice(0, 8);
+      const safeTitle = body.analysis.projectTitle.trim().slice(0, 160);
+      const safeStack = body.analysis.techStack
+        .map((tag) => tag.trim().slice(0, 60))
+        .filter((tag) => tag.length > 0)
+        .slice(0, 25);
+
       setHighlightDrafts((prev) => ({
         ...prev,
         [repositoryId]: formatHighlightsTextarea(freshHighlights),
@@ -434,8 +468,8 @@ export function CvBuilderClient({
           project.repositoryId === repositoryId
             ? {
                 ...project,
-                title: body.analysis.projectTitle,
-                techStack: body.analysis.techStack,
+                title: safeTitle || project.title,
+                techStack: safeStack,
                 highlights: freshHighlights,
                 providerUsed: body.providerUsed,
                 confidenceScore: body.analysis.confidenceScore,
@@ -673,11 +707,12 @@ export function CvBuilderClient({
                 <span className="font-label text-label-sm text-light-on-surface">Full Name</span>
                 <input
                   type="text"
+                  maxLength={120}
                   value={cvData.header.fullName}
                   onChange={(e) =>
                     applyCvUpdate((prev) => ({
                       ...prev,
-                      header: { ...prev.header, fullName: e.target.value },
+                      header: { ...prev.header, fullName: e.target.value.slice(0, 120) },
                     }))
                   }
                   placeholder="e.g. Nguyen Thanh Hai"
@@ -689,11 +724,12 @@ export function CvBuilderClient({
                 <span className="font-label text-label-sm text-light-on-surface">Headline</span>
                 <input
                   type="text"
+                  maxLength={180}
                   value={cvData.header.headline}
                   onChange={(e) =>
                     applyCvUpdate((prev) => ({
                       ...prev,
-                      header: { ...prev.header, headline: e.target.value },
+                      header: { ...prev.header, headline: e.target.value.slice(0, 180) },
                     }))
                   }
                   placeholder="e.g. Final-Year Software Engineering Student"
@@ -705,11 +741,12 @@ export function CvBuilderClient({
                 <span className="font-label text-label-sm text-light-on-surface">Email</span>
                 <input
                   type="email"
+                  maxLength={180}
                   value={cvData.header.email}
                   onChange={(e) =>
                     applyCvUpdate((prev) => ({
                       ...prev,
-                      header: { ...prev.header, email: e.target.value },
+                      header: { ...prev.header, email: e.target.value.slice(0, 180) },
                     }))
                   }
                   placeholder="you@university.edu"
@@ -721,11 +758,12 @@ export function CvBuilderClient({
                 <span className="font-label text-label-sm text-light-on-surface">GitHub URL</span>
                 <input
                   type="url"
+                  maxLength={300}
                   value={cvData.header.githubUrl}
                   onChange={(e) =>
                     applyCvUpdate((prev) => ({
                       ...prev,
-                      header: { ...prev.header, githubUrl: e.target.value },
+                      header: { ...prev.header, githubUrl: e.target.value.slice(0, 300) },
                     }))
                   }
                   placeholder="https://github.com/username"
@@ -739,11 +777,12 @@ export function CvBuilderClient({
                 </span>
                 <input
                   type="url"
+                  maxLength={300}
                   value={cvData.header.linkedinUrl}
                   onChange={(e) =>
                     applyCvUpdate((prev) => ({
                       ...prev,
-                      header: { ...prev.header, linkedinUrl: e.target.value },
+                      header: { ...prev.header, linkedinUrl: e.target.value.slice(0, 300) },
                     }))
                   }
                   placeholder="https://linkedin.com/in/your-profile"
@@ -811,8 +850,9 @@ export function CvBuilderClient({
                 </select>
                 <input
                   type="text"
+                  maxLength={60}
                   value={newSkillValue}
-                  onChange={(e) => setNewSkillValue(e.target.value)}
+                  onChange={(e) => setNewSkillValue(e.target.value.slice(0, 60))}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -864,11 +904,12 @@ export function CvBuilderClient({
                       <div className="flex items-center justify-between gap-sm">
                         <input
                           type="text"
+                          maxLength={160}
                           aria-label={`Project title for ${project.fullName}`}
                           value={project.title}
                           onChange={(e) =>
                             handleUpdateProject(project.repositoryId, {
-                              title: e.target.value,
+                              title: e.target.value.slice(0, 160),
                             })
                           }
                           className="flex-1 min-w-0 rounded-xs border border-light-outline px-sm py-xs font-title text-title-md text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -934,11 +975,12 @@ export function CvBuilderClient({
                         ))}
                         <input
                           type="text"
+                          maxLength={60}
                           value={projectTagInputs[project.repositoryId] ?? ""}
                           onChange={(e) =>
                             setProjectTagInputs((prev) => ({
                               ...prev,
-                              [project.repositoryId]: e.target.value,
+                              [project.repositoryId]: e.target.value.slice(0, 60),
                             }))
                           }
                           onKeyDown={(e) => {
@@ -956,6 +998,7 @@ export function CvBuilderClient({
                       {/* Highlights Textarea */}
                       <textarea
                         rows={3}
+                        maxLength={MAX_HIGHLIGHT_LENGTH}
                         aria-label={`CV highlights for ${project.title}`}
                         value={draftText}
                         onChange={(e) => {
@@ -1041,9 +1084,10 @@ export function CvBuilderClient({
                     </span>
                     <input
                       type="text"
+                      maxLength={180}
                       value={edu.institution}
                       onChange={(e) =>
-                        handleUpdateEducation(edu.id, { institution: e.target.value })
+                        handleUpdateEducation(edu.id, { institution: e.target.value.slice(0, 180) })
                       }
                       placeholder="e.g. University of Science"
                       className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -1053,8 +1097,11 @@ export function CvBuilderClient({
                     <span className="font-label text-label-sm text-light-on-surface">Major</span>
                     <input
                       type="text"
+                      maxLength={160}
                       value={edu.major}
-                      onChange={(e) => handleUpdateEducation(edu.id, { major: e.target.value })}
+                      onChange={(e) =>
+                        handleUpdateEducation(edu.id, { major: e.target.value.slice(0, 160) })
+                      }
                       placeholder="e.g. B.Sc. Computer Science"
                       className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
                     />
@@ -1065,9 +1112,10 @@ export function CvBuilderClient({
                     </span>
                     <input
                       type="text"
+                      maxLength={120}
                       value={edu.periodOrGpa}
                       onChange={(e) =>
-                        handleUpdateEducation(edu.id, { periodOrGpa: e.target.value })
+                        handleUpdateEducation(edu.id, { periodOrGpa: e.target.value.slice(0, 120) })
                       }
                       placeholder="e.g. 3.7 / 4.0 · 2027"
                       className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -1125,9 +1173,12 @@ export function CvBuilderClient({
                       </span>
                       <input
                         type="text"
+                        maxLength={160}
                         value={exp.organization}
                         onChange={(e) =>
-                          handleUpdateExperience(exp.id, { organization: e.target.value })
+                          handleUpdateExperience(exp.id, {
+                            organization: e.target.value.slice(0, 160),
+                          })
                         }
                         placeholder="e.g. Acme Labs"
                         className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -1137,8 +1188,11 @@ export function CvBuilderClient({
                       <span className="font-label text-label-sm text-light-on-surface">Role</span>
                       <input
                         type="text"
+                        maxLength={160}
                         value={exp.role}
-                        onChange={(e) => handleUpdateExperience(exp.id, { role: e.target.value })}
+                        onChange={(e) =>
+                          handleUpdateExperience(exp.id, { role: e.target.value.slice(0, 160) })
+                        }
                         placeholder="e.g. Backend Engineering Intern"
                         className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
                       />
@@ -1149,9 +1203,10 @@ export function CvBuilderClient({
                       </span>
                       <input
                         type="text"
+                        maxLength={120}
                         value={exp.period}
                         onChange={(e) =>
-                          handleUpdateExperience(exp.id, { period: e.target.value })
+                          handleUpdateExperience(exp.id, { period: e.target.value.slice(0, 120) })
                         }
                         placeholder="e.g. Jun 2026 – Sep 2026"
                         className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
@@ -1163,6 +1218,7 @@ export function CvBuilderClient({
                       </span>
                       <textarea
                         rows={3}
+                        maxLength={MAX_HIGHLIGHT_LENGTH}
                         value={draftText}
                         onChange={(e) => {
                           const nextRaw = e.target.value;

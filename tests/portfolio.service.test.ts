@@ -30,6 +30,7 @@ import {
   cvDataSchema,
   deduplicateAndCategorizeSkills,
   getOrHydrateUserPortfolio,
+  normalizeCvData,
   portfolioUpdateInputSchema,
   updateUserPortfolio,
   type AnalyzedRepositoryCandidate,
@@ -202,6 +203,58 @@ describe("portfolio.service: pure skill deduplication & CV aggregation", () => {
     expect(portfolioUpdateInputSchema.safeParse({}).success).toBe(false);
     expect(portfolioUpdateInputSchema.safeParse({ extraField: true }).success).toBe(false);
     expect(portfolioUpdateInputSchema.safeParse({ resetFromAi: true }).success).toBe(true);
+  });
+
+  it("enforces identity uniqueness, global cross-category skill deduplication, and safe email/HTTP(S) URL validation (BUG-05-03..05)", () => {
+    // BUG-05-03: duplicate project repositoryId / education id / experience id rejected
+    const dupProject = makeSampleCvData();
+    dupProject.projects.push({ ...dupProject.projects[0]!, order: 5 });
+    expect(cvDataSchema.safeParse(dupProject).success).toBe(false);
+
+    const dupEdu = makeSampleCvData();
+    dupEdu.education.push({ ...dupEdu.education[0]! });
+    expect(cvDataSchema.safeParse(dupEdu).success).toBe(false);
+
+    const dupExp = makeSampleCvData();
+    dupExp.experience.push({ ...dupExp.experience[0]! });
+    expect(cvDataSchema.safeParse(dupExp).success).toBe(false);
+
+    // BUG-05-04: cross-category skill deduplication
+    const crossCat = normalizeCvData(
+      makeSampleCvData({
+        skills: {
+          languages: ["Docker", "TypeScript"],
+          frameworks: ["docker", "Next.js"],
+          devopsAndDb: ["DOCKER", "PostgreSQL"],
+        },
+      })
+    );
+    const flatSkills = [
+      ...crossCat.skills.languages,
+      ...crossCat.skills.frameworks,
+      ...crossCat.skills.devopsAndDb,
+    ].map((s) => s.toLowerCase());
+    expect(new Set(flatSkills).size).toBe(flatSkills.length);
+
+    // BUG-05-05: malformed email & non-HTTP(S) URLs rejected, empty strings allowed
+    const badEmail = makeSampleCvData();
+    badEmail.header.email = "not-an-email";
+    expect(cvDataSchema.safeParse(badEmail).success).toBe(false);
+
+    const badGithub = makeSampleCvData();
+    badGithub.header.githubUrl = "javascript:alert(1)";
+    expect(cvDataSchema.safeParse(badGithub).success).toBe(false);
+
+    const badRepoUrl = makeSampleCvData();
+    badRepoUrl.projects[0]!.repoUrl = "ftp://example.com/repo";
+    expect(cvDataSchema.safeParse(badRepoUrl).success).toBe(false);
+
+    const emptyContacts = makeSampleCvData();
+    emptyContacts.header.email = "";
+    emptyContacts.header.githubUrl = "";
+    emptyContacts.header.linkedinUrl = "";
+    emptyContacts.projects[0]!.repoUrl = "";
+    expect(cvDataSchema.safeParse(emptyContacts).success).toBe(true);
   });
 });
 
@@ -515,6 +568,45 @@ describe("portfolio.service: DB hydration, edit preservation, resetFromAi & publ
     expect(resetResult.cvData.education).toEqual(savedCv.education);
     expect(resetResult.cvData.experience).toEqual(savedCv.experience);
     expect(resetResult.cvData.header.linkedinUrl).toBe("https://linkedin.com/in/nth236");
+
+    // 5. Reject unowned repositoryId when user owns repositories (BUG-05-03)
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "user_1",
+      username: "nth236",
+      displayName: "Nguyen Thanh Hai",
+      email: "hai@example.edu",
+      headline: "CS Senior",
+      socialLinksJson: {},
+    });
+    portfolioFindUniqueMock.mockResolvedValueOnce({
+      id: "port_1",
+      userId: "user_1",
+      slug: "nth236",
+      theme: "MINIMAL_LIGHT",
+      status: "DRAFT",
+      cvDataJson: savedCv,
+      publishedAt: null,
+      updatedAt: FIXED_NOW,
+    });
+    repositoryFindManyMock.mockResolvedValueOnce([
+      {
+        id: "repo_1",
+        name: "gitfolio-ai",
+        fullName: "nth236/gitfolio-ai",
+        htmlUrl: "https://github.com/nth236/gitfolio-ai",
+        primaryLanguage: "TypeScript",
+        relevanceScore: 90,
+        pushedAt: FIXED_NOW,
+        analyses: [],
+      },
+    ]);
+
+    const ghostCv = makeSampleCvData({
+      projects: [{ ...savedCv.projects[0]!, repositoryId: "repo_unowned_999" }],
+    });
+    await expect(
+      updateUserPortfolio("user_1", { cvDataJson: ghostCv }, FIXED_NOW)
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
   });
 });
 

@@ -38,6 +38,11 @@ export function CvPreviewSheet({ cvData }: CvPreviewSheetProps) {
       item.highlights.some((line) => line.trim().length > 0)
   );
 
+  const totalHighlightCount =
+    visibleProjects.reduce((acc, project) => acc + project.highlights.length, 0) +
+    visibleExperience.reduce((acc, exp) => acc + exp.highlights.length, 0);
+  const isDenseLayout = visibleProjects.length > 3 || totalHighlightCount > 14;
+
   return (
     <section
       aria-label="ATS Resume Preview"
@@ -47,8 +52,15 @@ export function CvPreviewSheet({ cvData }: CvPreviewSheetProps) {
         <span className="font-label text-label-sm text-light-on-surface-muted">
           Live A4 Preview
         </span>
-        <span className="px-sm py-xs rounded-full bg-light-surface border border-light-outline font-code text-code-sm text-light-on-surface-muted tabular-nums">
-          100% · 1 Page ATS Ready
+        <span
+          title={
+            isDenseLayout
+              ? "Dense content automatically compacts typography to preserve a single ATS A4 page."
+              : "Fits comfortably on 1 ATS A4 page."
+          }
+          className="px-sm py-xs rounded-full bg-light-surface border border-light-outline font-code text-code-sm text-light-on-surface-muted tabular-nums"
+        >
+          {isDenseLayout ? "100% · 1 Page ATS Auto-Fit" : "100% · 1 Page ATS Ready"}
         </span>
       </div>
 

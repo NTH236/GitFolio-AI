@@ -257,6 +257,59 @@ describe("AtsResumePdf: @react-pdf/renderer generation, size/speed NFR & pdftote
     expect(builderHtml).not.toContain("@minhnguyen");
     expect(builderHtml).not.toContain("material-symbols-outlined");
     expect(builderHtml).not.toContain("<aside");
+    // BUG-05-02: input/textarea maxLength guards match server Zod maxima
+    expect(builderHtml).toMatch(/<input[^>]*maxLength="120"/i);
+    expect(builderHtml).toMatch(/<textarea[^>]*maxLength="320"/i);
+  });
+
+  it("preserves Vietnamese diacritics and fits realistic 6-project CVs onto 1 A4 page (BUG-05-01 & BUG-05-06)", async () => {
+    const vnProfile: CvData = {
+      ...SAMPLE_PROFILES[0]!.data,
+      header: {
+        ...SAMPLE_PROFILES[0]!.data.header,
+        fullName: "Nguyễn Văn Đức",
+        headline: "Sinh viên Kỹ thuật Phần mềm",
+      },
+      education: [
+        {
+          id: "edu-vn",
+          institution: "Đại học Công nghệ Thông tin",
+          major: "Kỹ thuật phần mềm",
+          periodOrGpa: "3.85 / 4.00 | 2027",
+        },
+      ],
+      projects: Array.from({ length: 6 }, (_, i) => ({
+        repositoryId: `repo_vn_${i}`,
+        fullName: `NTH236/project-${i}`,
+        title: `Project ${i} - Microservice Platform`,
+        repoUrl: `https://github.com/NTH236/project-${i}`,
+        techStack: ["TypeScript", "Next.js", "PostgreSQL", "Docker"],
+        highlights: [
+          "Built bounded AI analyzer agent reducing hallucinated dependencies.",
+          "Implemented multi-tier caching and fallback pipeline with telemetry.",
+          "Shipped responsive split-pane editor with real-time live preview.",
+          "Added comprehensive automated unit and integration test suites.",
+        ],
+        visible: true,
+        order: i,
+      })),
+    };
+
+    const buffer = await renderAtsResumePdfBuffer(vnProfile);
+    expect(buffer.byteLength).toBeLessThanOrEqual(500 * 1024);
+
+    if (isPdftotextAvailable()) {
+      const extracted = extractTextWithPdftotext(buffer);
+      expect(extracted).toContain("NGUYỄN");
+      expect(extracted).toContain("Đại học Công nghệ Thông tin");
+      expect(extracted).toContain("Kỹ thuật");
+      expect((extracted.match(/\f/g) ?? []).length).toBe(1);
+    }
+
+    const densePreview = renderToStaticMarkup(
+      React.createElement(CvPreviewSheet, { cvData: vnProfile })
+    );
+    expect(densePreview).toContain("100% · 1 Page ATS Auto-Fit");
   });
 });
 

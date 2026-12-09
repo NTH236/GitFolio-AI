@@ -10,13 +10,62 @@ import { prisma } from "@/lib/prisma";
 
 export const MAX_AUTO_CV_PROJECTS = 6;
 
+const emailFormatSchema = z.string().email();
+
+export function isValidOptionalEmail(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return true;
+  }
+  return emailFormatSchema.safeParse(trimmed).success;
+}
+
+export function isValidOptionalHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return true;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    if (!/^https?:\/\//i.test(trimmed)) {
+      return false;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      return (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname.includes(".")
+      );
+    } catch {
+      return false;
+    }
+  }
+  // Allow clean bare domain/path like "github.com/username" or "linkedin.com/in/user"
+  return /^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(trimmed);
+}
+
 export const cvHeaderSchema = z
   .object({
     fullName: z.string().trim().max(120),
     headline: z.string().trim().max(180),
-    email: z.string().trim().max(180),
-    githubUrl: z.string().trim().max(300),
-    linkedinUrl: z.string().trim().max(300),
+    email: z
+      .string()
+      .trim()
+      .max(180)
+      .refine(isValidOptionalEmail, { message: "Email must be empty or a valid email address." }),
+    githubUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .refine(isValidOptionalHttpUrl, {
+        message: "GitHub URL must be empty or a valid HTTP(S) URL.",
+      }),
+    linkedinUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .refine(isValidOptionalHttpUrl, {
+        message: "LinkedIn URL must be empty or a valid HTTP(S) URL.",
+      }),
   })
   .strict();
 
@@ -33,7 +82,13 @@ export const cvProjectItemSchema = z
     repositoryId: z.string().trim().min(1).max(120),
     fullName: z.string().trim().min(1).max(200),
     title: z.string().trim().min(1).max(160),
-    repoUrl: z.string().trim().max(300),
+    repoUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .refine(isValidOptionalHttpUrl, {
+        message: "Repository URL must be empty or a valid HTTP(S) URL.",
+      }),
     techStack: z.array(z.string().trim().min(1).max(60)).max(25),
     highlights: z.array(z.string().trim().min(1).max(320)).max(8),
     providerUsed: z.enum(["GEMINI", "GROQ", "RULE_FALLBACK"]).optional(),
@@ -70,7 +125,47 @@ export const cvDataSchema = z
     education: z.array(cvEducationItemSchema).max(10),
     experience: z.array(cvExperienceItemSchema).max(10),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const projectIds = new Set<string>();
+    for (let i = 0; i < data.projects.length; i += 1) {
+      const id = data.projects[i]!.repositoryId;
+      if (projectIds.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["projects", i, "repositoryId"],
+          message: `Duplicate project repositoryId "${id}".`,
+        });
+      }
+      projectIds.add(id);
+    }
+
+    const eduIds = new Set<string>();
+    for (let i = 0; i < data.education.length; i += 1) {
+      const id = data.education[i]!.id;
+      if (eduIds.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["education", i, "id"],
+          message: `Duplicate education id "${id}".`,
+        });
+      }
+      eduIds.add(id);
+    }
+
+    const expIds = new Set<string>();
+    for (let i = 0; i < data.experience.length; i += 1) {
+      const id = data.experience[i]!.id;
+      if (expIds.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["experience", i, "id"],
+          message: `Duplicate experience id "${id}".`,
+        });
+      }
+      expIds.add(id);
+    }
+  });
 
 export const portfolioUpdateInputSchema = z
   .object({
@@ -274,8 +369,10 @@ for (const entry of CANONICAL_SKILLS) {
   }
 }
 
-function dedupeStringsCaseInsensitive(items: readonly string[]): string[] {
-  const seen = new Set<string>();
+function dedupeStringsCaseInsensitive(
+  items: readonly string[],
+  sharedSeen: Set<string> = new Set<string>()
+): string[] {
   const result: string[] = [];
   for (const raw of items) {
     const trimmed = raw.trim();
@@ -283,10 +380,10 @@ function dedupeStringsCaseInsensitive(items: readonly string[]): string[] {
       continue;
     }
     const key = trimmed.toLowerCase();
-    if (seen.has(key)) {
+    if (sharedSeen.has(key)) {
       continue;
     }
-    seen.add(key);
+    sharedSeen.add(key);
     result.push(trimmed);
   }
   return result;
@@ -340,54 +437,104 @@ function extractLinkedinUrl(socialLinksJson: unknown): string {
   }
   const obj = socialLinksJson as Record<string, unknown>;
   const candidate = obj.linkedinUrl ?? obj.linkedin;
-  return typeof candidate === "string" ? candidate.trim().slice(0, 300) : "";
+  if (typeof candidate !== "string") {
+    return "";
+  }
+  const trimmed = candidate.trim().slice(0, 300);
+  return isValidOptionalHttpUrl(trimmed) ? trimmed : "";
 }
 
 export function normalizeCvData(cvData: CvData): CvData {
-  const sortedProjects = [...cvData.projects]
-    .sort((a, b) => a.order - b.order)
-    .map((project, index) => ({
+  // Deduplicate projects by repositoryId, stable-sort by order, reindex 0..n-1
+  const seenProjectIds = new Set<string>();
+  const uniqueProjects: CvProjectItem[] = [];
+  for (const project of [...cvData.projects].sort((a, b) => a.order - b.order)) {
+    const repoId = project.repositoryId.trim();
+    if (!repoId || seenProjectIds.has(repoId)) {
+      continue;
+    }
+    seenProjectIds.add(repoId);
+    uniqueProjects.push({
       ...project,
-      title: project.title.trim(),
-      repoUrl: project.repoUrl.trim(),
-      techStack: dedupeStringsCaseInsensitive(project.techStack).slice(0, 25),
+      repositoryId: repoId,
+      title: project.title.trim().slice(0, 160),
+      repoUrl: project.repoUrl.trim().slice(0, 300),
+      techStack: dedupeStringsCaseInsensitive(project.techStack)
+        .map((tag) => tag.slice(0, 60))
+        .slice(0, 25),
       highlights: project.highlights
-        .map((line) => line.trim())
+        .map((line) => line.trim().slice(0, 320))
         .filter((line) => line.length > 0)
         .slice(0, 8),
-      order: index,
-    }));
+      order: uniqueProjects.length,
+    });
+  }
+
+  // Deduplicate skills globally across all three categories (case-insensitive)
+  const globalSeenSkills = new Set<string>();
+  const languages = dedupeStringsCaseInsensitive(cvData.skills.languages, globalSeenSkills)
+    .map((s) => s.slice(0, 60))
+    .slice(0, 30);
+  const frameworks = dedupeStringsCaseInsensitive(cvData.skills.frameworks, globalSeenSkills)
+    .map((s) => s.slice(0, 60))
+    .slice(0, 30);
+  const devopsAndDb = dedupeStringsCaseInsensitive(cvData.skills.devopsAndDb, globalSeenSkills)
+    .map((s) => s.slice(0, 60))
+    .slice(0, 30);
+
+  // Deduplicate education & experience entries by id
+  const seenEduIds = new Set<string>();
+  const uniqueEducation: CvEducationItem[] = [];
+  for (const item of cvData.education) {
+    const id = item.id.trim();
+    if (!id || seenEduIds.has(id)) {
+      continue;
+    }
+    seenEduIds.add(id);
+    uniqueEducation.push({
+      id,
+      institution: item.institution.trim().slice(0, 180),
+      major: item.major.trim().slice(0, 160),
+      periodOrGpa: item.periodOrGpa.trim().slice(0, 120),
+    });
+  }
+
+  const seenExpIds = new Set<string>();
+  const uniqueExperience: CvExperienceItem[] = [];
+  for (const item of cvData.experience) {
+    const id = item.id.trim();
+    if (!id || seenExpIds.has(id)) {
+      continue;
+    }
+    seenExpIds.add(id);
+    uniqueExperience.push({
+      id,
+      organization: item.organization.trim().slice(0, 160),
+      role: item.role.trim().slice(0, 160),
+      period: item.period.trim().slice(0, 120),
+      highlights: item.highlights
+        .map((line) => line.trim().slice(0, 320))
+        .filter((line) => line.length > 0)
+        .slice(0, 8),
+    });
+  }
 
   return {
     header: {
-      fullName: cvData.header.fullName.trim(),
-      headline: cvData.header.headline.trim(),
-      email: cvData.header.email.trim(),
-      githubUrl: cvData.header.githubUrl.trim(),
-      linkedinUrl: cvData.header.linkedinUrl.trim(),
+      fullName: cvData.header.fullName.trim().slice(0, 120),
+      headline: cvData.header.headline.trim().slice(0, 180),
+      email: cvData.header.email.trim().slice(0, 180),
+      githubUrl: cvData.header.githubUrl.trim().slice(0, 300),
+      linkedinUrl: cvData.header.linkedinUrl.trim().slice(0, 300),
     },
     skills: {
-      languages: dedupeStringsCaseInsensitive(cvData.skills.languages).slice(0, 30),
-      frameworks: dedupeStringsCaseInsensitive(cvData.skills.frameworks).slice(0, 30),
-      devopsAndDb: dedupeStringsCaseInsensitive(cvData.skills.devopsAndDb).slice(0, 30),
+      languages,
+      frameworks,
+      devopsAndDb,
     },
-    projects: sortedProjects,
-    education: cvData.education.map((item) => ({
-      id: item.id.trim(),
-      institution: item.institution.trim(),
-      major: item.major.trim(),
-      periodOrGpa: item.periodOrGpa.trim(),
-    })),
-    experience: cvData.experience.map((item) => ({
-      id: item.id.trim(),
-      organization: item.organization.trim(),
-      role: item.role.trim(),
-      period: item.period.trim(),
-      highlights: item.highlights
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .slice(0, 8),
-    })),
+    projects: uniqueProjects,
+    education: uniqueEducation,
+    experience: uniqueExperience,
   };
 }
 
@@ -441,14 +588,15 @@ export function aggregateCvFromRepositories(
   const skills = deduplicateAndCategorizeSkills(skillInputs);
   const resolvedLinkedin =
     preservedSections?.linkedinUrl?.trim() || extractLinkedinUrl(user.socialLinksJson);
+  const safeEmail = user.email && isValidOptionalEmail(user.email) ? user.email.trim() : "";
 
   return normalizeCvData({
     header: {
       fullName: user.displayName.trim() || user.username.trim(),
       headline: user.headline?.trim() ?? "",
-      email: user.email?.trim() ?? "",
+      email: safeEmail,
       githubUrl: `https://github.com/${user.username.trim()}`,
-      linkedinUrl: resolvedLinkedin,
+      linkedinUrl: isValidOptionalHttpUrl(resolvedLinkedin) ? resolvedLinkedin : "",
     },
     skills,
     projects,
@@ -509,7 +657,10 @@ async function ensureUserPortfolioRecord(user: { id: string; username: string })
   }
 }
 
-async function loadAnalyzedRepositories(userId: string): Promise<AnalyzedRepositoryCandidate[]> {
+async function loadUserRepositoriesAndAnalyses(userId: string): Promise<{
+  analyzedRepos: AnalyzedRepositoryCandidate[];
+  ownedRepoIds: Set<string>;
+}> {
   const repos = await prisma.repository.findMany({
     where: { userId },
     orderBy: [{ relevanceScore: "desc" }, { pushedAt: "desc" }],
@@ -526,8 +677,10 @@ async function loadAnalyzedRepositories(userId: string): Promise<AnalyzedReposit
     },
   });
 
-  const candidates: AnalyzedRepositoryCandidate[] = [];
+  const ownedRepoIds = new Set<string>();
+  const analyzedRepos: AnalyzedRepositoryCandidate[] = [];
   for (const repo of repos) {
+    ownedRepoIds.add(repo.id);
     const latest = repo.analyses[0];
     if (!latest) {
       continue;
@@ -536,7 +689,7 @@ async function loadAnalyzedRepositories(userId: string): Promise<AnalyzedReposit
     if (!parsed.success) {
       continue;
     }
-    candidates.push({
+    analyzedRepos.push({
       id: repo.id,
       name: repo.name,
       fullName: repo.fullName,
@@ -551,7 +704,7 @@ async function loadAnalyzedRepositories(userId: string): Promise<AnalyzedReposit
     });
   }
 
-  return candidates;
+  return { analyzedRepos, ownedRepoIds };
 }
 
 function serializePortfolio(
@@ -597,9 +750,9 @@ export async function getOrHydrateUserPortfolio(
     throw new PortfolioUserNotFoundError(userId);
   }
 
-  const [portfolioRecord, analyzedRepos] = await Promise.all([
+  const [portfolioRecord, { analyzedRepos }] = await Promise.all([
     ensureUserPortfolioRecord({ id: user.id, username: user.username }),
-    loadAnalyzedRepositories(user.id),
+    loadUserRepositoriesAndAnalyses(user.id),
   ]);
 
   const parsedSavedCv = cvDataSchema.safeParse(portfolioRecord.cvDataJson);
@@ -643,9 +796,9 @@ export async function updateUserPortfolio(
     throw new PortfolioUserNotFoundError(userId);
   }
 
-  const [existingPortfolio, analyzedRepos] = await Promise.all([
+  const [existingPortfolio, { analyzedRepos, ownedRepoIds }] = await Promise.all([
     ensureUserPortfolioRecord({ id: user.id, username: user.username }),
-    loadAnalyzedRepositories(user.id),
+    loadUserRepositoriesAndAnalyses(user.id),
   ]);
 
   const parsedExistingCv = cvDataSchema.safeParse(existingPortfolio.cvDataJson);
@@ -661,6 +814,19 @@ export async function updateUserPortfolio(
       linkedinUrl: existingCv.header.linkedinUrl,
     });
   } else if (input.cvDataJson) {
+    // Enforce repository ownership when the user has synced repositories (or when no prior saved projects exist)
+    const enforceOwnership =
+      ownedRepoIds.size > 0 || !parsedExistingCv.success || existingCv.projects.length === 0;
+    if (enforceOwnership) {
+      const unowned = input.cvDataJson.projects.find(
+        (project) => !ownedRepoIds.has(project.repositoryId)
+      );
+      if (unowned) {
+        throw new PortfolioValidationError(
+          "One or more project repository references are not owned by this account."
+        );
+      }
+    }
     nextCvData = normalizeCvData(input.cvDataJson);
   } else {
     nextCvData = existingCv;
@@ -708,4 +874,3 @@ export async function updateUserPortfolio(
     analyzedRepoCount: analyzedRepos.length,
   };
 }
-
