@@ -3,7 +3,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Test Report ID** | `TEST-TASK-08` |
-| **Target Task / PR** | `TASK-08` (`ci/cd-deploy-observability` → `PR #PENDING`, target `develop`; commits `8016fca`, `330bcbf`, `82dcbd5`, `f47d0f9`, `85d9bb2`, fix `67cca61`, docs `8443be5` on base `a7d497b`/`develop`) |
+| **Target Task / PR** | `TASK-08` (`ci/cd-deploy-observability` → `PR #18`, target `develop`; commits `8016fca`, `330bcbf`, `82dcbd5`, `f47d0f9`, `85d9bb2`, fix `67cca61`, docs `8443be5` on base `a7d497b`/`develop`) |
 | **Tester Agent** | `Independent QA Agent (opencode CLI, qa)` |
 | **Created Date** | `2026-12-09` |
 | **Related Requirements** | `FR-08`, `NFR-03`, `NFR-04`, `NFR-06`, `NFR-07`; DIAGRAM Deployment topology; `AGENTS.md` §6 watchlist (branch-protection job name, coverage ≥75%) |

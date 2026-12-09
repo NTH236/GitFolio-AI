@@ -19,7 +19,7 @@ Both Staging and Production run the identical multi-stage `Dockerfile` (`node:24
 | :--- | :--- | :--- |
 | **Git Branch Trigger** | `push` → `develop` (`.github/workflows/cd-staging.yml`) | `push` → `main` (`.github/workflows/cd-prod.yml`) |
 | **GitHub Actions Environment** | `staging` | `production` *(recommended: enable Required Reviewers)* |
-| **Compute Runtime** | Render Docker Web Service (`Oregon / US West`, `main` auto-deploy OFF; triggered by deploy hook) | Separate Render Docker Web Service (`Oregon / US West`, auto-deploy OFF; triggered by deploy hook) |
+| **Compute Runtime** | Render Docker Web Service (`Oregon / US West`, `develop` auto-deploy OFF; triggered by deploy hook) | Separate Render Docker Web Service (`Oregon / US West`, `main` auto-deploy OFF; triggered by deploy hook) |
 | **Database** | Neon PostgreSQL 16 (Staging branch/database, TLS 1.3) | Separate Neon PostgreSQL 16 (Production project/branch, TLS 1.3) |
 | **GitHub OAuth App** | Dedicated Staging OAuth App (`https://<staging-host>/api/auth/callback/github`) | Dedicated Production OAuth App (`https://<prod-host>/api/auth/callback/github`) |
 | **Sentry Error Tracking** | Same Sentry project, `SENTRY_ENVIRONMENT="staging"` | Same Sentry project, `SENTRY_ENVIRONMENT="production"` |

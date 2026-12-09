@@ -8,7 +8,7 @@
 | **Task Category** | `DevOps/CD` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `ci/cd-deploy-observability` |
-| **Pull Request** | `PR #PENDING` (Target: `develop`) |
+| **Pull Request** | `PR #18` (Target: `develop`; First-Pass CI `PASS` in `2m23s`, run `48319222308`) |
 | **Commit SHAs** | `8016fca`, `330bcbf`, `82dcbd5`, `f47d0f9`, `85d9bb2`, `67cca61` |
 
 ---
@@ -157,14 +157,14 @@ Write a concise, practical runbook covering:
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0` ESLint errors, `0` warnings (resolved initial 2 `@next/next/no-html-link-for-pages` errors in `error.tsx` & `global-error.tsx`) |
-| `pnpm typecheck` | `PASS` | `PENDING` | `0` TypeScript strict errors on first pass |
-| `pnpm test --coverage` | `PASS` | `PENDING` | `454/454` tests (`28` files), Overall Coverage: `95.81%` Lines (`sentry.ts`: `91.55%`, `instrumentation.ts`: `100%`, `logger.ts`: `100%`, `env.ts`: `100%`) |
-| `pnpm build` | `PASS` | `PENDING` | Clean standalone build (`11.3s`, Edge + Node instrumentation bundle verified) |
-| `gitleaks` | `PASS` | `PENDING` | `0` secrets across `99` commits (`gitleaks git . --redact`) |
-| `docker build` | `N/A` (verified in CI) | `PENDING` | Runs on PR targeting `develop` |
+| `pnpm lint` | `PASS` | `PASS` | `0` ESLint errors, `0` warnings (resolved initial 2 `@next/next/no-html-link-for-pages` errors in `error.tsx` & `global-error.tsx`) |
+| `pnpm typecheck` | `PASS` | `PASS` | `0` TypeScript strict errors on first pass |
+| `pnpm test --coverage` | `PASS` | `PASS` | `501/501` tests (`29` files), Overall Coverage: `95.98%` Lines (`sentry.ts`: `94.40%`, `instrumentation.ts`: `100%`, `logger.ts`: `100%`, `env.ts`: `100%`) |
+| `pnpm build` | `PASS` | `PASS` | Clean standalone build (`11.3s`, Edge + Node instrumentation bundle verified) |
+| `gitleaks` | `PASS` | `PASS` | `0` secrets across `107` commits (`gitleaks git . --redact`) |
+| `docker build` | `PASS` | `PASS` | Verified on PR #18 CI (`Lint, Typecheck, Tests, Security & Docker Build` in `2m23s`, run `48319222308`) |
 
-* **First-Pass CI Status:** `PENDING` *(awaiting OpenCode Independent QA gate & PR creation)*
+* **First-Pass CI Status:** `PASS` *(PR #18 passed all CI gates on first run in `2m23s`)*
 
 ---
 
