@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr07-public-portfolio` |
 | **Pull Request** | `PENDING` (Target: `develop`; Milestone tag `v0.9.0` due upon merge) |
-| **Commit SHAs** | `PENDING` (recorded upon commit) |
+| **Commit SHAs** | `b464020`, `ebd0640`, `0599d3d`, `1004582`, `bc8ec7c`, `14da0df` |
 
 ---
 
@@ -181,4 +181,16 @@ Deliverables (Execute on a new GitFlow branch `feature/fr07-public-portfolio` br
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Pending Independent OpenCode QA run and PR review.)*
+
+### Update #1 (2026-12-09) — Resolve Independent QA Low Defects (`BUG-07-01`, `BUG-07-02`, `BUG-07-03`)
+* **Branch / PR:** `feature/fr07-public-portfolio` → Target `develop`
+* **Trigger:** Independent OpenCode QA Run #1 (`agent/test_reports/TEST-TASK-07_public-portfolio.md`) logged 3 Low defects (`BUG-07-01`, `BUG-07-02`, `BUG-07-03`); resolved proactively per `TASK-07` zero-open-defect gate before opening PR.
+* **Issues / Risks Addressed:**
+  * `BUG-07-01` (`src/services/portfolio.service.ts`): `getPublicPortfolioByUsername` threw an unclassified `TypeError` when called at runtime with a non-string input (`null`/`undefined`/number) instead of returning `null`. Added `if (typeof rawUsername !== "string") return null;` before trimming.
+  * `BUG-07-02` (`src/services/portfolio.service.ts`): `updateUserPortfolio` validated only `bio`/`showCvDownload` when invoked directly outside the HTTP route, allowing invalid `theme`/`status` enums or crashing with raw `TypeError` on malformed `cvDataJson`. Added full `portfolioUpdateInputSchema.safeParse(input)` validation at function entry before any DB read/write, throwing typed `PortfolioValidationError` (`400`).
+  * `BUG-07-03` (`src/components/portfolio/PortfolioEditorClient.tsx`): `persistPortfolio` discarded the per-field `issues[]` array from HTTP `400` responses, showing only a generic error banner on invalid fields (such as LinkedIn URL). Added exported `formatPortfolioSaveError(payload)` helper surfacing exact `path: message` issues in the editor error banner.
+* **Changes Applied & Commit SHAs:**
+  * `14da0df` (`fix(portfolio): resolve QA defects BUG-07-01, BUG-07-02 and BUG-07-03`): updated `src/services/portfolio.service.ts`, `src/components/portfolio/PortfolioEditorClient.tsx`, and added regression tests in `tests/portfolio-visibility.test.ts`.
+* **Re-Verification Results (Pre-Retest):**
+  * `pnpm lint`: `PASS` (`0` errors, `0` warnings) | `pnpm typecheck`: `PASS` (`0` errors) | `pnpm vitest run --coverage --exclude tests/qa/task07.qa.test.ts`: `PASS (400/400, portfolio.service.ts 97.52%, api/portfolio 100%, u/[username]/cv.pdf 100%)` | `pnpm build`: `PASS` (`11.4s`) | `gitleaks protect --staged --redact`: `PASS` (`0` leaks)
+
