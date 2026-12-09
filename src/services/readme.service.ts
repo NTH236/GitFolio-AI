@@ -2,6 +2,7 @@ import { analysisResultSchema, type AnalysisResult } from "@/agent/schemas";
 import { prisma } from "@/lib/prisma";
 import {
   evaluateReadmeCompleteness,
+  readmeUpdateInputSchema,
   renderPolishedReadmeMarkdown,
   type ReadmeCompleteness,
   type ReadmeDraftResult,
@@ -275,6 +276,13 @@ export async function updateReadmeDraft(
   repositoryId: string,
   input: ReadmeUpdateInput
 ): Promise<{ draft: SerializedReadmeDraft; completeness: ReadmeCompleteness }> {
+  const parsedInput = readmeUpdateInputSchema.safeParse(input);
+  if (!parsedInput.success) {
+    throw new ReadmeValidationError(
+      parsedInput.error.issues[0]?.message ?? "Invalid README update payload."
+    );
+  }
+
   const { repo, parsedAnalysis, sourceAnalysis } = await loadOwnedRepoWithLatestAnalysis(
     userId,
     repositoryId
@@ -283,14 +291,14 @@ export async function updateReadmeDraft(
   let nextMarkdown: string;
   let updateSourceAnalysisId: string | null | undefined;
 
-  if ("regenerate" in input) {
+  if ("regenerate" in parsedInput.data) {
     nextMarkdown = renderPolishedReadmeMarkdown({
       repository: repo,
       analysis: parsedAnalysis,
     });
     updateSourceAnalysisId = sourceAnalysis?.id ?? null;
   } else {
-    nextMarkdown = input.markdownContent;
+    nextMarkdown = parsedInput.data.markdownContent;
     updateSourceAnalysisId = undefined;
   }
 

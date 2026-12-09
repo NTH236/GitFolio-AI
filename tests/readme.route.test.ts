@@ -310,6 +310,18 @@ describe("ReadmePreview & ReadmeStudioClient: XSS safety & SSR Stitch contract",
     expect(html).not.toContain("javascript:alert");
     expect(html).not.toContain("data:image/svg");
     expect(html).not.toContain("<script>");
+
+    // BUG-06-01: backslash+pipe escaped cell renders intact inside a single <td> without truncation
+    const backslashPipeMd = [
+      "| Layer | Technology |",
+      "| :--- | :--- |",
+      "| Core | a\\\\\\|b |",
+    ].join("\n");
+    const tableHtml = renderToStaticMarkup(
+      React.createElement(ReadmePreview, { markdown: backslashPipeMd })
+    );
+    expect(tableHtml).toContain(">a\\|b</td>");
+    expect(tableHtml).not.toContain(">a\\</td>");
   });
 
   it("renders ReadmeStudioClient cleanly with 50/50 split, completeness pills, maxLength guard, and zero duplicate sidebar", () => {

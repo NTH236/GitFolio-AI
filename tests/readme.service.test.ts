@@ -26,6 +26,7 @@ import type { AnalysisResult } from "@/agent/schemas";
 import {
   MAX_README_MARKDOWN_LENGTH,
   ReadmeRepositoryNotFoundError,
+  ReadmeValidationError,
   buildShieldsBadgeUrl,
   escapeMarkdownTableCell,
   evaluateReadmeCompleteness,
@@ -98,7 +99,24 @@ describe("readme.service: Shields.io escaping, table/fence safety & 5-profile GF
 
   it("escapes GFM table pipes/newlines and selects safe code fences when code contains backticks", () => {
     expect(escapeMarkdownTableCell("React | Next.js\nTailwind")).toBe("React \\| Next.js Tailwind");
+    expect(escapeMarkdownTableCell("a\\|b")).toBe("a\\\\\\|b");
     expect(escapeMarkdownTableCell("   ")).toBe("—");
+
+    // BUG-06-01: even backslashes before pipe (`\\|`) is a real delimiter and must flag invalid GFM table
+    const brokenBackslashPipeTable = [
+      "| Layer | Tech |",
+      "| :--- | :--- |",
+      "| Core | a\\\\|b |",
+    ].join("\n");
+    expect(evaluateReadmeCompleteness(brokenBackslashPipeTable).hasValidGfmTables).toBe(false);
+
+    // Properly escaped `\\\|` stays in one cell and evaluates valid
+    const validBackslashPipeTable = [
+      "| Layer | Tech |",
+      "| :--- | :--- |",
+      `| Core | ${escapeMarkdownTableCell("a\\|b")} |`,
+    ].join("\n");
+    expect(evaluateReadmeCompleteness(validBackslashPipeTable).hasValidGfmTables).toBe(true);
 
     const nestedFence = wrapCodeFence('echo "```hello```"\nnpm test', "bash");
     expect(nestedFence.startsWith("````bash\n")).toBe(true);
@@ -496,6 +514,17 @@ describe("readme.service: DB persistence, edit preservation, P2002 race & IDOR i
     expect(regenerated.draft.sourceAnalysisId).toBe("an_2");
     expect(regenerated.completeness.completedCount).toBe(5);
     expect(regenerated.draft.markdownContent).toContain("## Tech Stack");
+
+    // BUG-06-02: direct service call with >100,000 chars throws ReadmeValidationError before DB access
+    repoFindFirstMock.mockClear();
+    draftUpsertMock.mockClear();
+    await expect(
+      updateReadmeDraft("user_1", "repo_1", {
+        markdownContent: "x".repeat(MAX_README_MARKDOWN_LENGTH + 1),
+      })
+    ).rejects.toBeInstanceOf(ReadmeValidationError);
+    expect(repoFindFirstMock).not.toHaveBeenCalled();
+    expect(draftUpsertMock).not.toHaveBeenCalled();
   });
 });
 

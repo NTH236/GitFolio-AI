@@ -318,7 +318,8 @@ export function escapeMarkdownTableCell(value: string): string {
   if (!cleaned) {
     return "—";
   }
-  return cleaned.replace(/\|/g, "\\|");
+  // Escape backslashes first, then pipes, so literal `\|` becomes `\\\|` and stays in one GFM cell.
+  return cleaned.replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
 /**
@@ -655,17 +656,25 @@ export function renderPolishedReadmeMarkdown(params: RenderPolishedReadmeParams)
   ].join("\n");
 }
 
+function isEscapedByBackslashes(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === "\\"; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
 function countTableRowCells(line: string): number {
   let trimmed = line.trim();
   if (trimmed.startsWith("|")) {
     trimmed = trimmed.slice(1);
   }
-  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) {
+  if (trimmed.endsWith("|") && !isEscapedByBackslashes(trimmed, trimmed.length - 1)) {
     trimmed = trimmed.slice(0, -1);
   }
   let count = 1;
   for (let i = 0; i < trimmed.length; i += 1) {
-    if (trimmed[i] === "|" && trimmed[i - 1] !== "\\") {
+    if (trimmed[i] === "|" && !isEscapedByBackslashes(trimmed, i)) {
       count += 1;
     }
   }
