@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `ci/cd-deploy-observability` |
 | **Pull Request** | `PR #PENDING` (Target: `develop`) |
-| **Commit SHAs** | `PENDING` (recorded upon commit) |
+| **Commit SHAs** | `8016fca`, `330bcbf`, `82dcbd5`, `f47d0f9`, `85d9bb2`, `67cca61` |
 
 ---
 
@@ -185,4 +185,15 @@ Write a concise, practical runbook covering:
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Pending Independent OpenCode QA run and PR review.)*
+
+### Update #1 (2026-12-09) — Resolve Independent QA Low Defects (`BUG-08-01`, `BUG-08-02`, `BUG-08-03`)
+* **Branch / PR:** `ci/cd-deploy-observability` → Target `develop`
+* **Trigger:** Independent OpenCode QA Run #1 (`agent/test_reports/TEST-TASK-08_cd-deploy-observability.md`) logged 3 Low defects (`BUG-08-01`, `BUG-08-02`, `BUG-08-03`); resolved proactively per `TASK-08` zero-open-defect gate before opening PR.
+* **Issues / Risks Addressed:**
+  * `BUG-08-01` (`src/lib/sentry.ts`): `redactInlineSecrets` omitted foreign provider credential formats (`sk-`/`sk-proj-`/`sk-live-`/`sk-test-`, `AKIA...`, `xox[baprs]-...`) used in the project's canonical analyzer sanitizer (`BUG-03-06`). Added all three patterns to `redactInlineSecrets`.
+  * `BUG-08-02` (`src/lib/sentry.ts`): `redactInlineSecrets` did not scrub bare or quoted multi-word `key=value` inline secrets (e.g., `password='correct horse battery staple'`, `api_key=...`, `token=...` in messages/stack-frame filenames). Added the canonical `KEY_VALUE_SECRET_PATTERN` preserving single/double quote delimiters while redacting secret values.
+  * `BUG-08-03` (`.github/workflows/cd-prod.yml`): Worst-case health poll budget (`20s + 40 × (20s + 15s) = 1,420s`) exceeded the `15`-minute (`900s`) job timeout before pre-steps. Raised `timeout-minutes` to `30` (`1,800s`) so the smoke-test loop always finishes and exits deterministically while preserving `40` attempts × `15s` interval and `--max-time 20` (leaving `.github/workflows/cd-staging.yml` untouched per TASK-08 constraints).
+* **Changes Applied & Commit SHAs:**
+  * `67cca61` (`fix(observability): resolve QA defects BUG-08-01, BUG-08-02 and BUG-08-03`): updated `src/lib/sentry.ts`, `.github/workflows/cd-prod.yml`, `tests/sentry.test.ts`, and `tests/cd-workflows.test.ts`.
+* **Re-Verification Results (Pre-Retest):**
+  * `pnpm lint`: `PASS` (`0` errors, `0` warnings) | `pnpm typecheck`: `PASS` (`0` errors) | `pnpm vitest run --coverage --exclude tests/qa/task08.qa.test.ts`: `PASS (455/455, sentry.ts 91.92%, instrumentation.ts 100%, logger.ts 100%)` | `pnpm build`: `PASS` (`8.2s`) | `gitleaks protect --staged --redact`: `PASS` (`0` leaks)
