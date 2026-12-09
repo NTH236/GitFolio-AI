@@ -23,8 +23,8 @@
 | `TASK-04` | `feature/fr04-resilience-fallback` | `2026-12-08` | **`v0.5.0`** (Tagged `1c1b1c4`) | **DONE (PR #10 Merged, CI PASS `2m10s`, QA PASS 4/4 VERIFIED, 265/265)** |
 | `CD-STAGING` | `ci/cd-staging-render` + `fix/llm-*` | `2026-12-08` – `2026-12-09` | — | **DONE (PR #11–#13 Merged, Render Oregon + Neon Staging LIVE, 3 live bugs VERIFIED, 268/268)** |
 | `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-09` | — | **DONE (PR #15 Merged, CI PASS `2m13s`, QA PASS 7/7 VERIFIED, 342/342)** |
-| `TASK-06` | `feature/fr06-readme-studio` | `2026-12-09` | — | **DONE (PR #16 CI PASS `2m13s`, QA PASS 2/2 VERIFIED, 0 OPEN, 386/386)** |
-| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** *(Due upon merge)* | **IN REVIEW (QA PASS 3/3 VERIFIED, 0 OPEN, 441/441 — PR Open)** |
+| `TASK-06` | `feature/fr06-readme-studio` | `2026-12-09` | — | **DONE (PR #16 Merged, CI PASS `2m13s`, QA PASS 2/2 VERIFIED, 0 OPEN, 386/386)** |
+| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** *(Tag upon PR #17 merge)* | **DONE (PR #17 CI PASS `2m16s`, QA PASS 3/3 VERIFIED, 0 OPEN, 441/441)** |
 | `TASK-08` | `ci/cd-deploy-observability` | `2026-12-15` – `2026-12-16` | `v1.0.0-rc1` | **NEXT** *(Staging CD done early; Production CD + Sentry + UptimeRobot remaining)* |
 | `TASK-09` | `docs/eval-benchmark-release` | `2026-12-16` – `2026-12-19` | **`v1.0.0`** | Pending |
 
@@ -113,7 +113,7 @@
 
 ---
 
-### `TASK-07` — Portfolio Editor & Public SSR Portfolio `/u/[username]` (`FR-07`) *(Milestone `v0.9.0`)*
+### `TASK-07` — Portfolio Editor & Public SSR Portfolio `/u/[username]` (`FR-07`) *(COMPLETED — PR #17 Ready to Merge, Milestone `v0.9.0`)*
 * **Scope:**
   * Build `/dashboard/portfolio` matching Stitch `05_portfolio_editor/code.html` (theme switcher `Minimal Light` / `Developer Dark`, `DRAFT` ↔ `PUBLISHED` toggle, copy public URL, desktop/mobile viewport preview).
   * Build `MinimalLightTheme.tsx` (`06a_public_portfolio_light/code.html`) and `DeveloperDarkTheme.tsx` (`06b_public_portfolio_dark/code.html`).

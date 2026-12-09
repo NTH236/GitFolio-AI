@@ -8,7 +8,7 @@
 | **Task Category** | `UI/CRUD` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr07-public-portfolio` |
-| **Pull Request** | `PENDING` (Target: `develop`; Milestone tag `v0.9.0` due upon merge) |
+| **Pull Request** | `PR #17` (Target: `develop`; First-Pass CI `PASS` in `2m16s`, run `48294922449`; Milestone tag `v0.9.0` upon merge) |
 | **Commit SHAs** | `b464020`, `ebd0640`, `0599d3d`, `1004582`, `bc8ec7c`, `14da0df` |
 
 ---
@@ -156,14 +156,14 @@ Deliverables (Execute on a new GitFlow branch `feature/fr07-public-portfolio` br
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0` ESLint errors, `0` warnings |
-| `pnpm typecheck` | `PASS` | `PENDING` | `0` TypeScript strict errors on first pass |
-| `pnpm test --coverage` | `PASS` | `PENDING` | `398/398` tests (`25` files), Overall Coverage: `95.97%` Lines (`portfolio.service.ts`: `96.78%`, `api/portfolio/route.ts`: `100%`, `u/[username]/cv.pdf/route.ts`: `100%`) |
-| `pnpm build` | `PASS` | `PENDING` | Clean standalone build (`14.7s`; `/dashboard/portfolio` `9.59 kB`, `/u/[username]` `1.81 kB`, `/u/[username]/cv.pdf` `143 B`) |
-| `gitleaks` | `PASS` | `PENDING` | `0` secrets across `89` commits (`gitleaks git . --redact`) |
-| `docker build` | `N/A` (verified in CI) | `PENDING` | Runs on PR targeting `develop` |
+| `pnpm lint` | `PASS` | `PASS` | `0` ESLint errors, `0` warnings |
+| `pnpm typecheck` | `PASS` | `PASS` | `0` TypeScript strict errors on first pass |
+| `pnpm test --coverage` | `PASS` | `PASS` | `441/441` tests (`26` files), Overall Coverage: `96.06%` Lines (`portfolio.service.ts`: `97.52%`, `api/portfolio/route.ts`: `100%`, `u/[username]/cv.pdf/route.ts`: `100%`) |
+| `pnpm build` | `PASS` | `PASS` | Clean standalone build (`/dashboard/portfolio` `9.59 kB`, `/u/[username]` `1.81 kB`, `/u/[username]/cv.pdf` `143 B`) |
+| `gitleaks` | `PASS` | `PASS` | `0` secrets across `97` commits (`gitleaks git . --redact`) |
+| `docker build` | `PASS` | `PASS` | Verified on PR #17 CI (`Lint, Typecheck, Tests, Security & Docker Build` in `2m16s`, run `48294922449`) |
 
-* **First-Pass CI Status:** `PENDING` *(PR not yet opened; awaiting OpenCode Independent QA gate)*
+* **First-Pass CI Status:** `PASS` *(PR #17 passed all CI gates on first run in `2m16s`)*
 
 ---
 

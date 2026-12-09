@@ -3,7 +3,7 @@
 | Metadata Field | Value |
 | :--- | :--- |
 | **Test Report ID** | `TEST-TASK-07` |
-| **Target Task / PR** | `TASK-07` (`feature/fr07-public-portfolio` → `PR #__` pending, target `develop`; commits `b464020`, `ebd0640`, `0599d3d`, `1004582`, `bc8ec7c`, fix `14da0df`, docs `a6cb45b`) |
+| **Target Task / PR** | `TASK-07` (`feature/fr07-public-portfolio` → `PR #17`, target `develop`; milestone `v0.9.0` upon merge; commits `b464020`, `ebd0640`, `0599d3d`, `1004582`, `bc8ec7c`, fix `14da0df`, docs `a6cb45b`) |
 | **Tester Agent** | `Independent QA Agent (opencode CLI, qa)` |
 | **Created Date** | `2026-12-09` |
 | **Related Requirements** | `FR-07`, `NFR-01`, `NFR-04`, `NFR-06`, `agent/ui_references/INDEX.md` Screens 05/06A/06B |
