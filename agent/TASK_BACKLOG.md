@@ -24,7 +24,7 @@
 | `CD-STAGING` | `ci/cd-staging-render` + `fix/llm-*` | `2026-12-08` – `2026-12-09` | — | **DONE (PR #11–#13 Merged, Render Oregon + Neon Staging LIVE, 3 live bugs VERIFIED, 268/268)** |
 | `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-09` | — | **DONE (PR #15 Merged, CI PASS `2m13s`, QA PASS 7/7 VERIFIED, 342/342)** |
 | `TASK-06` | `feature/fr06-readme-studio` | `2026-12-09` | — | **DONE (PR #16 CI PASS `2m13s`, QA PASS 2/2 VERIFIED, 0 OPEN, 386/386)** |
-| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** *(Due upon merge)* | **IN PROGRESS (Pre-QA: 398/398, 95.97% lines)** |
+| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** *(Due upon merge)* | **IN REVIEW (QA PASS 3/3 VERIFIED, 0 OPEN, 441/441 — PR Open)** |
 | `TASK-08` | `ci/cd-deploy-observability` | `2026-12-15` – `2026-12-16` | `v1.0.0-rc1` | **NEXT** *(Staging CD done early; Production CD + Sentry + UptimeRobot remaining)* |
 | `TASK-09` | `docs/eval-benchmark-release` | `2026-12-16` – `2026-12-19` | **`v1.0.0`** | Pending |
 
