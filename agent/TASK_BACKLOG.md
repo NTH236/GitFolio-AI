@@ -24,9 +24,9 @@
 | `CD-STAGING` | `ci/cd-staging-render` + `fix/llm-*` | `2026-12-08` – `2026-12-09` | — | **DONE (PR #11–#13 Merged, Render Oregon + Neon Staging LIVE, 3 live bugs VERIFIED, 268/268)** |
 | `TASK-05` | `feature/fr05-cv-builder-pdf` | `2026-12-09` | — | **DONE (PR #15 Merged, CI PASS `2m13s`, QA PASS 7/7 VERIFIED, 342/342)** |
 | `TASK-06` | `feature/fr06-readme-studio` | `2026-12-09` | — | **DONE (PR #16 Merged, CI PASS `2m13s`, QA PASS 2/2 VERIFIED, 0 OPEN, 386/386)** |
-| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** *(Tag upon PR #17 merge)* | **DONE (PR #17 CI PASS `2m16s`, QA PASS 3/3 VERIFIED, 0 OPEN, 441/441)** |
-| `TASK-08` | `ci/cd-deploy-observability` | `2026-12-15` – `2026-12-16` | `v1.0.0-rc1` | **NEXT** *(Staging CD done early; Production CD + Sentry + UptimeRobot remaining)* |
-| `TASK-09` | `docs/eval-benchmark-release` | `2026-12-16` – `2026-12-19` | **`v1.0.0`** | Pending |
+| `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** (Tagged `a7d497b`) | **DONE (PR #17 Merged, CI PASS `2m16s`, QA PASS 3/3 VERIFIED, 0 OPEN, 441/441)** |
+| `TASK-08` | `ci/cd-deploy-observability` | `2026-12-09` | `v1.0.0-rc1` *(Tag on `main` promote)* | **DONE (PR #18 CI PASS `2m23s`, QA PASS 3/3 VERIFIED, 0 OPEN, 501/501 — Code Ready; Live Prod Rollout Next)** |
+| `TASK-09` | `docs/eval-benchmark-release` | `2026-12-16` – `2026-12-19` | **`v1.0.0`** | **NEXT** |
 
 ---
 
@@ -125,7 +125,7 @@
 
 ---
 
-### `TASK-08` — CD Automation, Production Deployment & Observability (`FR-08`, `NFR-03`, `NFR-07`)
+### `TASK-08` — CD Automation, Production Deployment & Observability (`FR-08`, `NFR-03`, `NFR-07`) *(PR #18 Ready to Merge — Live Prod Rollout & `v1.0.0-rc1` Next)*
 * **Scope:**
   * Provision Neon Staging & Production PostgreSQL databases and configure Production GitHub OAuth callback URL.
   * Add `.github/workflows/cd-staging.yml` (`push` → `develop`) and `.github/workflows/cd-prod.yml` (`push` → `main`: `prisma migrate deploy` + Vercel/Render deploy + `/api/health` smoke check).
