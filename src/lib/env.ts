@@ -22,6 +22,7 @@ export const envSchema = z.object({
   GROQ_MODEL_ID: optionalNonEmptyString,
   NEXT_PUBLIC_APP_URL: optionalUrlString,
   SENTRY_DSN: optionalUrlString,
+  SENTRY_ENVIRONMENT: optionalNonEmptyString,
 });
 
 export type Env = z.infer<typeof envSchema>;
