@@ -1,3 +1,5 @@
+import { captureException, captureMessage } from "@/lib/sentry";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface LogEntry {
@@ -95,6 +97,25 @@ export const logger = {
   },
   error(message: string, context?: Record<string, unknown>): void {
     emit("error", message, context);
+
+    const errorCandidate = context?.error;
+    const reportPromise =
+      errorCandidate instanceof Error
+        ? captureException(errorCandidate, {
+            level: "error",
+            tags: { service: "gitfolio-ai", source: "logger" },
+            extra: {
+              logMessage: message,
+              ...context,
+            },
+          })
+        : captureMessage(message, {
+            level: "error",
+            tags: { service: "gitfolio-ai", source: "logger" },
+            extra: context,
+          });
+
+    void Promise.resolve(reportPromise).catch(() => undefined);
   },
 };
 
