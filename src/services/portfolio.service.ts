@@ -814,18 +814,21 @@ export async function updateUserPortfolio(
       linkedinUrl: existingCv.header.linkedinUrl,
     });
   } else if (input.cvDataJson) {
-    // Enforce repository ownership when the user has synced repositories (or when no prior saved projects exist)
-    const enforceOwnership =
-      ownedRepoIds.size > 0 || !parsedExistingCv.success || existingCv.projects.length === 0;
-    if (enforceOwnership) {
-      const unowned = input.cvDataJson.projects.find(
-        (project) => !ownedRepoIds.has(project.repositoryId)
+    // Unconditionally enforce project repositoryId ownership against an explicit allowed set:
+    // - When synced repositories exist: ONLY ownedRepoIds are allowed.
+    // - When no synced repositories exist: ONLY previously saved project IDs from existingCv are allowed.
+    const allowedRepoIds =
+      ownedRepoIds.size > 0
+        ? ownedRepoIds
+        : new Set(parsedExistingCv.success ? existingCv.projects.map((p) => p.repositoryId) : []);
+
+    const unowned = input.cvDataJson.projects.find(
+      (project) => !allowedRepoIds.has(project.repositoryId)
+    );
+    if (unowned) {
+      throw new PortfolioValidationError(
+        "One or more project repository references are not owned by this account."
       );
-      if (unowned) {
-        throw new PortfolioValidationError(
-          "One or more project repository references are not owned by this account."
-        );
-      }
     }
     nextCvData = normalizeCvData(input.cvDataJson);
   } else {

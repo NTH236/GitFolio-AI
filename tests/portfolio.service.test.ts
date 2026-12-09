@@ -608,5 +608,85 @@ describe("portfolio.service: DB hydration, edit preservation, resetFromAi & publ
       updateUserPortfolio("user_1", { cvDataJson: ghostCv }, FIXED_NOW)
     ).rejects.toBeInstanceOf(PortfolioValidationError);
   });
+
+  it("enforces ownership when repository.findMany returns [] by allowing existing saved projects while blocking ghost repositoryIds (BUG-05-07)", async () => {
+    const savedCv = makeSampleCvData();
+    const reorderedExisting: CvData = {
+      ...savedCv,
+      projects: [
+        { ...savedCv.projects[1]!, order: 0 },
+        { ...savedCv.projects[0]!, order: 1 },
+      ],
+    };
+
+    // (a) Editing/reordering existing saved projects succeeds even when repository.findMany returns []
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "user_1",
+      username: "nth236",
+      displayName: "Nguyen Thanh Hai",
+      email: "hai@example.edu",
+      headline: "CS Senior",
+      socialLinksJson: {},
+    });
+    portfolioFindUniqueMock.mockResolvedValueOnce({
+      id: "port_1",
+      userId: "user_1",
+      slug: "nth236",
+      theme: "MINIMAL_LIGHT",
+      status: "DRAFT",
+      cvDataJson: savedCv,
+      publishedAt: null,
+      updatedAt: FIXED_NOW,
+    });
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+    portfolioUpdateMock.mockResolvedValueOnce({
+      id: "port_1",
+      userId: "user_1",
+      slug: "nth236",
+      theme: "MINIMAL_LIGHT",
+      status: "DRAFT",
+      cvDataJson: reorderedExisting,
+      publishedAt: null,
+      updatedAt: FIXED_NOW,
+    });
+
+    const updated = await updateUserPortfolio(
+      "user_1",
+      { cvDataJson: reorderedExisting },
+      FIXED_NOW
+    );
+    expect(updated.cvData.projects.map((p) => p.repositoryId)).toEqual(["repo_2", "repo_1"]);
+    expect(portfolioUpdateMock).toHaveBeenCalledTimes(1);
+
+    // (b) Injecting a brand-new ghost repositoryId throws PortfolioValidationError and never persists
+    portfolioUpdateMock.mockClear();
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "user_1",
+      username: "nth236",
+      displayName: "Nguyen Thanh Hai",
+      email: "hai@example.edu",
+      headline: "CS Senior",
+      socialLinksJson: {},
+    });
+    portfolioFindUniqueMock.mockResolvedValueOnce({
+      id: "port_1",
+      userId: "user_1",
+      slug: "nth236",
+      theme: "MINIMAL_LIGHT",
+      status: "DRAFT",
+      cvDataJson: savedCv,
+      publishedAt: null,
+      updatedAt: FIXED_NOW,
+    });
+    repositoryFindManyMock.mockResolvedValueOnce([]);
+
+    const ghostCv = makeSampleCvData({
+      projects: [{ ...savedCv.projects[0]!, repositoryId: "repo_ghost_when_no_repos" }],
+    });
+    await expect(
+      updateUserPortfolio("user_1", { cvDataJson: ghostCv }, FIXED_NOW)
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
+    expect(portfolioUpdateMock).not.toHaveBeenCalled();
+  });
 });
 
