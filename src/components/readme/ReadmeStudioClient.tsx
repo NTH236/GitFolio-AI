@@ -1,0 +1,500 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  Circle,
+  Copy,
+  Download,
+  Loader2,
+  RefreshCw,
+  Save,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ReadmePreview } from "@/components/readme/ReadmePreview";
+import {
+  MAX_README_MARKDOWN_LENGTH,
+  evaluateReadmeCompleteness,
+  type ReadmeCompleteness,
+  type ReadmeRepositorySummary,
+  type ReadmeSourceAnalysisSummary,
+  type SerializedReadmeDraft,
+} from "@/services/readme-template";
+import { cn } from "@/lib/utils";
+
+export interface ReadmeStudioClientProps {
+  repositories: ReadmeRepositorySummary[];
+  currentRepository: {
+    id: string;
+    name: string;
+    fullName: string;
+    htmlUrl: string;
+    defaultBranch: string;
+    description: string | null;
+    primaryLanguage: string | null;
+  };
+  initialDraft: SerializedReadmeDraft;
+  sourceAnalysis: ReadmeSourceAnalysisSummary | null;
+}
+
+type SaveStatus = "saved" | "unsaved" | "saving" | "error";
+
+interface ReadmePutResponse {
+  draft: SerializedReadmeDraft;
+  completeness: ReadmeCompleteness;
+  error?: string;
+  issues?: Array<{ path: string; message: string }>;
+}
+
+function formatApiError(
+  body: { error?: string; issues?: Array<{ path: string; message: string }> },
+  fallback: string
+): string {
+  const first = body.issues?.[0];
+  if (first?.message) {
+    return first.path
+      ? `${body.error ?? fallback} (${first.path}: ${first.message})`
+      : `${body.error ?? fallback} (${first.message})`;
+  }
+  return body.error ?? fallback;
+}
+
+function getSourceBadge(sourceAnalysis: ReadmeSourceAnalysisSummary | null): {
+  label: string;
+  dotClass: string;
+  badgeClass: string;
+} {
+  if (!sourceAnalysis) {
+    return {
+      label: "Metadata Draft · Run AI analysis for deeper docs",
+      dotClass: "bg-slate-muted",
+      badgeClass: "bg-light-surface-subtle text-light-on-surface-muted border border-light-outline",
+    };
+  }
+
+  const primaryEvidence = sourceAnalysis.evidenceFiles.find(
+    (file) => !file.startsWith("github:")
+  );
+  const evidenceSuffix = primaryEvidence ? ` · Verified against ${primaryEvidence}` : "";
+
+  if (sourceAnalysis.providerUsed === "GEMINI") {
+    return {
+      label: `Generated via Gemini${evidenceSuffix}`,
+      dotClass: "bg-emerald-success",
+      badgeClass: "bg-success-container text-on-success-container",
+    };
+  }
+  if (sourceAnalysis.providerUsed === "GROQ") {
+    return {
+      label: `Generated via Groq${evidenceSuffix}`,
+      dotClass: "bg-light-primary",
+      badgeClass: "bg-light-primary-container text-light-on-primary-container",
+    };
+  }
+  return {
+    label: `Rule Fallback${evidenceSuffix}`,
+    dotClass: "bg-amber-warning",
+    badgeClass: "bg-warning-container text-on-warning-container",
+  };
+}
+
+function countLinesAndWords(text: string): { lines: number; words: number } {
+  if (text.length === 0) {
+    return { lines: 0, words: 0 };
+  }
+  const lines = text.split(/\r?\n/).length;
+  const trimmed = text.trim();
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  return { lines, words };
+}
+
+export function ReadmeStudioClient({
+  repositories,
+  currentRepository,
+  initialDraft,
+  sourceAnalysis,
+}: ReadmeStudioClientProps) {
+  const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
+  const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+
+  const completeness = useMemo(() => evaluateReadmeCompleteness(markdown), [markdown]);
+  const { lines, words } = useMemo(() => countLinesAndWords(markdown), [markdown]);
+  const sourceBadge = useMemo(() => getSourceBadge(sourceAnalysis), [sourceAnalysis]);
+
+  const hasUnsavedChanges = markdown !== savedMarkdown;
+
+  const handleMarkdownChange = (nextValue: string) => {
+    const bounded = nextValue.slice(0, MAX_README_MARKDOWN_LENGTH);
+    setMarkdown(bounded);
+    setSaveStatus(bounded === savedMarkdown ? "saved" : "unsaved");
+  };
+
+  const handleSwitchRepository = (nextRepoId: string) => {
+    if (nextRepoId === currentRepository.id) {
+      return;
+    }
+    if (
+      hasUnsavedChanges &&
+      typeof window !== "undefined" &&
+      !window.confirm("You have unsaved README edits. Switch repositories and discard changes?")
+    ) {
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.location.assign(`/dashboard/readme/${encodeURIComponent(nextRepoId)}`);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    setSaveStatus("saving");
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const response = await fetch(
+        `/api/readme/${encodeURIComponent(currentRepository.id)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ markdownContent: markdown }),
+        }
+      );
+
+      const body = (await response.json()) as ReadmePutResponse;
+      if (!response.ok) {
+        setSaveStatus("error");
+        setErrorBanner(formatApiError(body, "Unable to save README draft."));
+        return;
+      }
+
+      setMarkdown(body.draft.markdownContent);
+      setSavedMarkdown(body.draft.markdownContent);
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+      setErrorBanner("Network error while saving README draft. Please try again.");
+    }
+  };
+
+  const handleRegenerate = async () => {
+    if (
+      hasUnsavedChanges &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Regenerating will replace your current README content with a fresh template from the latest analysis. Continue?"
+      )
+    ) {
+      return;
+    }
+
+    setIsRegenerating(true);
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const response = await fetch(
+        `/api/readme/${encodeURIComponent(currentRepository.id)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ regenerate: true }),
+        }
+      );
+
+      const body = (await response.json()) as ReadmePutResponse;
+      if (!response.ok) {
+        setErrorBanner(formatApiError(body, "Unable to regenerate README.md."));
+        return;
+      }
+
+      setMarkdown(body.draft.markdownContent);
+      setSavedMarkdown(body.draft.markdownContent);
+      setSaveStatus("saved");
+      setNoticeBanner("README.md regenerated from your latest repository analysis.");
+    } catch {
+      setErrorBanner("Network error while regenerating README.md. Please try again.");
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  const handleCopyMarkdown = async () => {
+    setErrorBanner(null);
+    if (typeof navigator === "undefined" || !navigator.clipboard) {
+      setErrorBanner("Clipboard access is unavailable in this browser context.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setErrorBanner("Failed to copy Markdown to clipboard. Please copy manually.");
+    }
+  };
+
+  const handleDownloadReadme = () => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "README.md";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const completenessPills: Array<{ key: string; label: string; present: boolean }> = [
+    { key: "badges", label: "Badges", present: completeness.badges },
+    { key: "overview", label: "Overview", present: completeness.overview },
+    { key: "techStack", label: "Tech Stack", present: completeness.techStack },
+    { key: "installation", label: "Installation", present: completeness.installation },
+    { key: "usage", label: "Usage", present: completeness.usage },
+  ];
+
+  const switcherRepos = repositories.some((repo) => repo.id === currentRepository.id)
+    ? repositories
+    : [
+        {
+          ...currentRepository,
+          hasAnalysis: sourceAnalysis !== null,
+          providerUsed: sourceAnalysis?.providerUsed ?? null,
+          hasSavedDraft: true,
+        },
+        ...repositories,
+      ];
+
+  return (
+    <div className="flex flex-col min-h-full">
+      {/* Top Toolbar */}
+      <header className="bg-light-surface border-b border-light-outline px-lg sm:px-xl py-md flex flex-col gap-md">
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div className="flex flex-wrap items-center gap-md min-w-0">
+            <h1 className="sr-only">README Studio — {currentRepository.fullName}</h1>
+            <select
+              aria-label="Select repository"
+              value={currentRepository.id}
+              onChange={(e) => handleSwitchRepository(e.target.value)}
+              className="max-w-full rounded-sm border border-light-outline bg-light-background px-md py-sm font-code text-code-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
+            >
+              {switcherRepos.map((repo) => (
+                <option key={repo.id} value={repo.id}>
+                  {repo.fullName}
+                  {repo.primaryLanguage ? ` (${repo.primaryLanguage})` : ""}
+                </option>
+              ))}
+            </select>
+
+            <span
+              className={cn(
+                "inline-flex items-center gap-xs px-sm py-xs rounded-full font-label text-label-sm",
+                sourceBadge.badgeClass
+              )}
+            >
+              <span
+                className={cn("w-1.5 h-1.5 rounded-full shrink-0", sourceBadge.dotClass)}
+                aria-hidden="true"
+              />
+              <span>{sourceBadge.label}</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-sm">
+            <span
+              role="status"
+              aria-live="polite"
+              className={cn(
+                "inline-flex items-center gap-xs font-label text-label-sm",
+                saveStatus === "saved" && "text-on-success-container",
+                saveStatus === "saving" && "text-light-on-surface-muted",
+                saveStatus === "unsaved" && "text-on-warning-container",
+                saveStatus === "error" && "text-on-error-container"
+              )}
+            >
+              <span
+                className={cn(
+                  "w-1.5 h-1.5 rounded-full",
+                  saveStatus === "saved" && "bg-emerald-success",
+                  saveStatus === "saving" && "bg-light-primary animate-pulse",
+                  saveStatus === "unsaved" && "bg-amber-warning",
+                  saveStatus === "error" && "bg-light-error"
+                )}
+                aria-hidden="true"
+              />
+              {saveStatus === "saved" && "Saved"}
+              {saveStatus === "saving" && "Saving..."}
+              {saveStatus === "unsaved" && "Unsaved changes"}
+              {saveStatus === "error" && "Save failed"}
+            </span>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleRegenerate}
+              disabled={isRegenerating || saveStatus === "saving"}
+            >
+              {isRegenerating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>Regenerate</span>
+            </Button>
+
+            <Button variant="secondary" size="sm" onClick={handleCopyMarkdown}>
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-success" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{copied ? "Copied!" : "Copy Markdown"}</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSaveDraft}
+              disabled={saveStatus === "saving" || isRegenerating}
+            >
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Save Draft</span>
+            </Button>
+
+            <Button variant="primary" size="sm" onClick={handleDownloadReadme}>
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Download README.md</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* 5-Section Completeness Pills */}
+        <div
+          aria-label="README completeness checklist"
+          className="flex flex-wrap items-center gap-xs"
+        >
+          {completenessPills.map((pill) => (
+            <span
+              key={pill.key}
+              className={cn(
+                "inline-flex items-center gap-xs px-sm py-xs rounded-full border font-label text-label-sm",
+                pill.present
+                  ? "bg-light-surface-subtle border-light-outline text-light-on-surface"
+                  : "bg-light-background border-dashed border-light-outline text-light-on-surface-muted"
+              )}
+            >
+              <span>{pill.label}</span>
+              {pill.present ? (
+                <Check className="w-3.5 h-3.5 text-emerald-success" aria-hidden="true" />
+              ) : (
+                <Circle className="w-3 h-3 text-light-on-surface-muted" aria-hidden="true" />
+              )}
+            </span>
+          ))}
+          <span className="ml-xs font-code text-code-sm text-light-on-surface-muted tabular-nums">
+            {completeness.completedCount}/{completeness.totalCount} sections
+          </span>
+          {!completeness.hasBalancedCodeFences ? (
+            <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+              Unclosed code fence
+            </span>
+          ) : null}
+          {!completeness.hasValidGfmTables ? (
+            <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+              Check GFM table columns
+            </span>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Banners */}
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="mx-lg sm:mx-xl mt-md rounded border border-light-error/30 bg-error-container px-lg py-md flex items-center justify-between gap-md text-on-error-container"
+        >
+          <div className="flex items-center gap-sm font-body text-body-md">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{errorBanner}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setErrorBanner(null)}
+            className="p-xs rounded-xs hover:bg-light-surface/60"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {noticeBanner ? (
+        <div
+          role="status"
+          className="mx-lg sm:mx-xl mt-md rounded border border-emerald-success/30 bg-success-container px-lg py-md flex items-center justify-between gap-md text-on-success-container"
+        >
+          <span className="font-body text-body-md">{noticeBanner}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notice"
+            onClick={() => setNoticeBanner(null)}
+            className="p-xs rounded-xs hover:bg-light-surface/60"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* 50% / 50% Split-Pane Editor */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 mt-md border-t border-light-outline">
+        {/* Left Pane: Raw Markdown Editor */}
+        <section
+          aria-label="Raw Markdown Editor"
+          className="bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline flex flex-col min-w-0"
+        >
+          <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
+            <span className="font-code text-code-sm text-light-on-surface">
+              README.md (Raw Markdown)
+            </span>
+            <span className="font-code text-code-sm text-light-on-surface-muted tabular-nums">
+              {lines} lines · {words} words
+            </span>
+          </div>
+          <textarea
+            aria-label="Raw Markdown Editor"
+            value={markdown}
+            maxLength={MAX_README_MARKDOWN_LENGTH}
+            spellCheck={false}
+            onChange={(e) => handleMarkdownChange(e.target.value)}
+            placeholder="# Project Title&#10;&#10;Write your GitHub-Flavored Markdown here..."
+            className="flex-1 w-full min-h-[560px] lg:min-h-[700px] p-lg bg-light-surface font-code text-code-md text-light-on-surface leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-inset focus:ring-light-primary"
+          />
+        </section>
+
+        {/* Right Pane: Live GitHub Flavored Markdown (GFM) Preview */}
+        <section aria-label="GitHub Preview" className="bg-light-surface flex flex-col min-w-0">
+          <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
+            <span className="font-code text-code-sm text-light-on-surface">
+              GitHub Preview (GFM)
+            </span>
+            <span className="font-label text-label-sm text-light-on-surface-muted">
+              Live rendered
+            </span>
+          </div>
+          <div className="flex-1 overflow-x-auto">
+            <ReadmePreview markdown={markdown} />
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
