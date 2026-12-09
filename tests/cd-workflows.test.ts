@@ -48,6 +48,13 @@ describe("CI & CD GitHub Actions workflow structural invariants", () => {
     expect(prod).toContain("${GITHUB_SHA}");
     expect(prod).toContain("::warning::");
     expect(prod).toContain("-gt 300");
+
+    // Worst-case poll budget (20s + 40*(20s+15s) = 1420s) MUST fit inside job timeout (BUG-08-03)
+    const timeoutMatch = /timeout-minutes:\s*(\d+)/.exec(prod);
+    expect(timeoutMatch).not.toBeNull();
+    const jobTimeoutSeconds = Number(timeoutMatch![1]) * 60;
+    const worstCasePollSeconds = 20 + 40 * (20 + 15);
+    expect(jobTimeoutSeconds).toBeGreaterThan(worstCasePollSeconds);
   });
 
   it("preserves Staging CD invariants (develop trigger, staging env, migrate before deploy, SHA check)", () => {

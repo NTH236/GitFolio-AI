@@ -31,6 +31,9 @@ const SYNTHETIC_DB_URL = ["postgresql://", "dbuser:superSecretPass", "@db.neon.t
   ""
 );
 const SYNTHETIC_BEARER = ["Bearer ", "eyJhbGciOiJIUzI1NiJ9.synthetic.sig"].join("");
+const SYNTHETIC_OPENAI_KEY = ["sk-proj-", "FakeOpenAiKey1234567890abcd"].join("");
+const SYNTHETIC_AWS_KEY = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+const SYNTHETIC_SLACK_TOKEN = ["xoxb-", "1234567890-abcdef123456"].join("");
 
 describe("Sentry DSN parsing & enabled check", () => {
   it("parses valid HTTPS and HTTP DSNs with optional port and path prefix", () => {
@@ -142,15 +145,36 @@ describe("Sentry redaction & stacktrace parsing", () => {
 
     const stack = [
       "Error: boom",
-      "    at innerFn (/app/src/services/foo.ts:42:13)",
+      "    at innerFn (/app/src/services/foo.ts?token=leakMeNow:42:13)",
       "    at /app/src/app/api/route.ts:10:5",
     ].join("\n");
     const frames = parseErrorStackFrames(stack);
     expect(frames).toEqual([
       { filename: "/app/src/app/api/route.ts", function: "<anonymous>", lineno: 10, colno: 5 },
-      { filename: "/app/src/services/foo.ts", function: "innerFn", lineno: 42, colno: 13 },
+      {
+        filename: "/app/src/services/foo.ts?token=[REDACTED]",
+        function: "innerFn",
+        lineno: 42,
+        colno: 13,
+      },
     ]);
     expect(parseErrorStackFrames(undefined)).toEqual([]);
+  });
+
+  it("redacts foreign provider keys (sk-/AKIA/xoxb-) and bare/quoted key=value secrets (BUG-08-01, BUG-08-02)", () => {
+    const foreign = redactInlineSecrets(
+      `keys: ${SYNTHETIC_OPENAI_KEY} | ${SYNTHETIC_AWS_KEY} | ${SYNTHETIC_SLACK_TOKEN}`
+    );
+    expect(foreign).not.toContain("FakeOpenAiKey1234567890abcd");
+    expect(foreign).not.toContain("IOSFODNN7EXAMPLE");
+    expect(foreign).not.toContain("abcdef123456");
+
+    const kv = redactInlineSecrets(
+      `api_key=bareSecret123 token=tok_999 password='correct horse battery staple' secret="multi word secret"`
+    );
+    expect(kv).toBe(
+      `api_key=[REDACTED] token=[REDACTED] password='[REDACTED]' secret="[REDACTED]"`
+    );
   });
 });
 

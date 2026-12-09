@@ -114,9 +114,12 @@ export function isSentryEnabled(
   return parseSentryDsn(env.SENTRY_DSN) !== null;
 }
 
+const KEY_VALUE_SECRET_PATTERN =
+  /(\b(?:key|api_key|apikey|token|access_token|secret|password)\s*=\s*)(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&'"]+)/gi;
+
 /**
- * Scrubs inline credentials, auth headers, DB URLs, provider keys, and DSN credentials
- * from arbitrary strings (messages, stack traces, and context values).
+ * Scrubs inline credentials, auth headers, DB URLs, provider keys, key=value secrets,
+ * and DSN credentials from arbitrary strings (messages, stack traces, and context values).
  */
 export function redactInlineSecrets(raw: string): string {
   return raw
@@ -129,7 +132,20 @@ export function redactInlineSecrets(raw: string): string {
     .replace(/\bgh[opusr]_[A-Za-z0-9_]+\b/g, "[REDACTED]")
     .replace(/\bgithub_pat_[A-Za-z0-9_]+\b/g, "[REDACTED]")
     .replace(/\bAIza[0-9A-Za-z_-]+\b/g, "[REDACTED]")
-    .replace(/\bgsk_[0-9A-Za-z_-]+\b/g, "[REDACTED]");
+    .replace(/\bgsk_[0-9A-Za-z_-]+\b/g, "[REDACTED]")
+    .replace(/\bsk-(?:proj-|live-|test-)?[0-9A-Za-z_-]{16,}\b/g, "[REDACTED]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED]")
+    .replace(/\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, "[REDACTED]")
+    .replace(KEY_VALUE_SECRET_PATTERN, (match, prefix: string) => {
+      const value = match.slice(prefix.length);
+      if (value.startsWith('"') && value.endsWith('"')) {
+        return `${prefix}"[REDACTED]"`;
+      }
+      if (value.startsWith("'") && value.endsWith("'")) {
+        return `${prefix}'[REDACTED]'`;
+      }
+      return `${prefix}[REDACTED]`;
+    });
 }
 
 /**
