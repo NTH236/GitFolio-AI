@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/fr05-cv-builder-pdf` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `d86223d` (`feat(portfolio): add CV aggregation, skill deduplication and portfolio persistence service`), `f00448c` (`feat(cv): add 1-page ATS PDF renderer and authenticated /api/portfolio & /api/portfolio/cv-pdf routes`), `92de04a` (`feat(ui): build split-pane Technical CV Builder page and live A4 preview`), `1701a2c` (`test(cv): add portfolio service, API security and real pdftotext ATS PDF tests`), `5041a4e` (`fix(cv): resolve QA defects BUG-05-01 through BUG-05-06`) |
+| **Commit SHAs** | `d86223d` (`feat(portfolio): add CV aggregation, skill deduplication and portfolio persistence service`), `f00448c` (`feat(cv): add 1-page ATS PDF renderer and authenticated /api/portfolio & /api/portfolio/cv-pdf routes`), `92de04a` (`feat(ui): build split-pane Technical CV Builder page and live A4 preview`), `1701a2c` (`test(cv): add portfolio service, API security and real pdftotext ATS PDF tests`), `5041a4e` (`fix(cv): resolve QA defects BUG-05-01 through BUG-05-06`), `ae46bbc` (`fix(portfolio): enforce unconditional repository ownership in updateUserPortfolio`) |
 
 ---
 
@@ -117,7 +117,57 @@ Deliverables (Execute on a new GitFlow branch `feature/fr05-cv-builder-pdf` bran
    - Once QA verdict is `PASS`, commit `tests/qa/task05.qa.test.ts`, `agent/test_reports/TEST-TASK-05_*.md`, `agent/test_reports/BUG_TRACKER.csv`, and `agent/test_reports/BUG_TRACKER.xlsx`, push `feature/fr05-cv-builder-pdf`, and open a Pull Request targeting `develop`.
 ```
 
-* **Total Prompt Iterations:** `1`
+### Prompt #2 (Follow-Up Fix #2 — BUG-05-07 & PR #15 Metadata Sync)
+```text
+[TASK-05 — Follow-Up Fix #2] Resolve Open QA Defect BUG-05-07, Trigger OpenCode QA Retest Update #2 & Sync PR #15 Metadata
+
+Context & Branch:
+Continue working directly on the existing branch `feature/fr05-cv-builder-pdf` (PR #15 targeting `develop`).
+Read `agent/AGENTS.md` (Living Update Rule §5.5 & Dual-Agent QA Loop §5.6), `agent/test_reports/TEST-TASK-05_cv-builder-pdf.md` (`Retest Update #1` -> `BUG-05-07`), and `src/services/portfolio.service.ts` lines 778-876.
+
+Hard Guardrails:
+- NEVER read, inspect, or print `.env` or `.env.*`.
+- NEVER modify `prisma/schema.prisma`, `package.json`, or `tests/qa/task05.qa.test.ts` (OpenCode QA owns `tests/qa/task05.qa.test.ts` and will update `TC-05-51` during Retest Update #2).
+- NEVER create a second report file — strictly append `### Update #2 (2026-12-09)` inside Section 6 of `agent/task_reports/TASK-05_cv-builder-pdf.md` with THIS PROMPT pasted verbatim in Section 1 (`### Prompt #2`).
+
+Deliverables:
+
+1. Fix `BUG-05-07` (Unconditional Ownership Enforcement in `src/services/portfolio.service.ts`):
+   - In `updateUserPortfolio` (`src/services/portfolio.service.ts:816-831`), remove the conditional bypass (`const enforceOwnership = ...`) that allowed arbitrary unowned/ghost `repositoryId`s when `ownedRepoIds.size === 0 && existingCv.projects.length > 0`.
+   - Always validate every `project.repositoryId` in `input.cvDataJson.projects` against an explicit `allowedRepoIds` set:
+     * When `ownedRepoIds.size > 0`: ONLY `ownedRepoIds` are allowed.
+     * When `ownedRepoIds.size === 0` (e.g., user has not re-synced repositories yet or repos are empty): ONLY previously saved project `repositoryId`s already present in `existingCv.projects` (when `parsedExistingCv.success`) are allowed — any newly injected/unknown/ghost `repositoryId` (such as `"repo_ghost_when_no_repos"` in `TC-05-51`) MUST throw `PortfolioValidationError` (`400`) without persisting.
+   - Add a dedicated regression test in `tests/portfolio.service.test.ts` verifying BOTH:
+     (a) When `repository.findMany` returns `[]` and saved CV has projects, editing/reordering those existing saved projects still succeeds;
+     (b) Attempting to inject a brand-new ghost `repositoryId` (`"repo_ghost_when_no_repos"`) throws `PortfolioValidationError` and never calls `prisma.portfolio.update`.
+
+2. Pre-Retest Local Verification & Task Report Update #2:
+   - Run and confirm exit code `0` for:
+     * `pnpm lint`
+     * `pnpm typecheck`
+     * `pnpm vitest run --coverage --exclude tests/qa/task05.qa.test.ts` (Note: `TC-05-51` in `tests/qa/task05.qa.test.ts` currently asserts the old buggy behavior and will be updated by OpenCode QA in Step 3)
+     * `pnpm build`
+     * `gitleaks protect --staged --redact`
+   - Update `agent/task_reports/TASK-05_cv-builder-pdf.md`:
+     * Paste THIS ENTIRE PROMPT verbatim under Section 1 (`### Prompt #2`) and increment `Total Prompt Iterations` to `2`.
+     * Append `### Update #2 (2026-12-09)` under Section 6 documenting the `BUG-05-07` fix, commit SHA, regression test, and verification results.
+   - Commit the code fix + regression test + report update with atomic English Conventional Commits.
+
+3. Trigger Independent OpenCode QA Retest Update #2 (Zero-Hint Rule):
+   - Invoke OpenCode QA with ZERO hints:
+     `opencode run --agent qa --auto "Retest TASK-05 fixes and append Retest Update #2 to TEST-TASK-05."`
+   - Confirm QA verdict is `PASS`, `BUG-05-07` is `VERIFIED` (`0 OPEN` defects in `agent/test_reports/BUG_TRACKER.csv` & `BUG_TRACKER.xlsx`), and the FULL test suite `pnpm test:coverage` (including `tests/qa/task05.qa.test.ts`) passes 100% with exit code `0`.
+
+4. Final PR #15 Metadata Synchronization & Push:
+   - Update `PENDING` metadata fields to reflect PR #15 (First-Pass CI `PASS` in `2m13s`, run `48269006852`) across:
+     * `agent/AGENT_METRICS.csv` (`TASK-05` row: `pr_number=PR #15`, `first_pass_ci=PASS`, `prompt_iterations=2`, updated test count, coverage %, and `7/7 bugs VERIFIED, 0 OPEN` note)
+     * `agent/task_reports/TASK-05_cv-builder-pdf.md` (Metadata `Pull Request: PR #15`, Section 3 CI column `PASS`, `First-Pass CI Status: PASS`)
+     * `agent/TASK_BACKLOG.md` (`TASK-05` row -> `DONE (PR #15 CI PASS 2m13s, QA PASS 7/7 VERIFIED, <tests>/<tests>)` and `### TASK-05` heading)
+   - Run `pnpm lint && pnpm typecheck && pnpm test:coverage && gitleaks git . --redact` to confirm everything is green.
+   - Commit the QA artifacts (`tests/qa/task05.qa.test.ts`, `agent/test_reports/TEST-TASK-05_cv-builder-pdf.md`, `agent/test_reports/BUG_TRACKER.csv`, `agent/test_reports/BUG_TRACKER.xlsx`) and synchronized metadata cleanly, then push to `origin/feature/fr05-cv-builder-pdf` to update PR #15.
+```
+
+* **Total Prompt Iterations:** `2`
 
 ---
 
@@ -188,4 +238,18 @@ Deliverables (Execute on a new GitFlow branch `feature/fr05-cv-builder-pdf` bran
   * `pnpm build`: `PASS` (`10.6s`, `/dashboard/cv`: `9.61 kB`)
   * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
 * **Next Action:** Trigger OpenCode Independent QA Retest Update #1.
+
+### Update #2 (2026-12-09)
+* **Trigger:** Follow-up hardening for non-blocking `Low` QA defect `BUG-05-07` (`TC-05-51` in `TEST-TASK-05_cv-builder-pdf.md` Retest Update #1) to achieve zero open defects (`7/7 VERIFIED`) prior to merging PR #15.
+* **Fix Commit SHA:** `ae46bbc` (`fix(portfolio): enforce unconditional repository ownership in updateUserPortfolio`)
+* **Defect Resolved:**
+  * **`BUG-05-07` (Low — `TC-05-51`):** Replaced the conditional `enforceOwnership` bypass in `updateUserPortfolio` (`src/services/portfolio.service.ts`) with an unconditional explicit `allowedRepoIds` check: when `ownedRepoIds.size > 0`, only synced owned `repositoryId`s are allowed; when `ownedRepoIds.size === 0`, only previously saved project `repositoryId`s already present in `existingCv.projects` (when `parsedExistingCv.success`) are allowed — any newly injected/ghost `repositoryId` throws `PortfolioValidationError` (`400`) without calling `prisma.portfolio.update`.
+* **Regression Tests Added:** Added dedicated test in `tests/portfolio.service.test.ts` verifying both (a) editing/reordering existing saved projects succeeds when `repository.findMany` returns `[]` and (b) injecting a brand-new ghost `repositoryId` (`"repo_ghost_when_no_repos"`) throws `PortfolioValidationError` without persisting.
+* **Pre-Retest Verification Results:**
+  * `pnpm lint`: `PASS` (`0 errors, 0 warnings`)
+  * `pnpm typecheck`: `PASS` (`0 errors`)
+  * `pnpm vitest run --coverage --exclude tests/qa/task05.qa.test.ts`: `PASS` (`284/284` passed across 20 files); Overall `95.24%` Lines (`portfolio.service.ts`: **`95.15%`**, `api/portfolio/route.ts`: **`100%`**, `api/portfolio/cv-pdf/route.ts`: **`94.28%`**)
+  * `pnpm build`: `PASS` (`6.2s`, `/dashboard/cv`: `9.61 kB`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0 leaks found`)
+* **Next Action:** Trigger OpenCode Independent QA Retest Update #2 (Zero-Hint Rule).
 
