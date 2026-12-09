@@ -41,6 +41,42 @@ export interface PortfolioEditorClientProps {
 type SaveState = "saved" | "dirty" | "saving" | "error";
 type PreviewViewport = "desktop" | "mobile";
 
+export interface PortfolioErrorIssue {
+  path?: string;
+  message?: string;
+}
+
+export function formatPortfolioSaveError(
+  payload: {
+    error?: string;
+    issues?: PortfolioErrorIssue[];
+  } | null
+): string {
+  const baseMessage =
+    typeof payload?.error === "string" && payload.error.trim().length > 0
+      ? payload.error.trim()
+      : "Could not save portfolio settings. Please verify your inputs.";
+
+  if (!Array.isArray(payload?.issues) || payload.issues.length === 0) {
+    return baseMessage;
+  }
+
+  const formattedIssues = payload.issues
+    .map((issue) => {
+      const msg = typeof issue?.message === "string" ? issue.message.trim() : "";
+      if (!msg) return "";
+      const fieldPath = typeof issue?.path === "string" ? issue.path.trim() : "";
+      return fieldPath ? `${fieldPath}: ${msg}` : msg;
+    })
+    .filter(Boolean);
+
+  if (formattedIssues.length === 0) {
+    return baseMessage;
+  }
+
+  return `${baseMessage} (${formattedIssues.join("; ")})`;
+}
+
 function formatPublicUrlDisplay(appBaseUrl: string, slug: string): {
   publicPath: string;
   fullUrl: string;
@@ -207,6 +243,7 @@ export function PortfolioEditorClient({
       const payload = (await response.json().catch(() => null)) as
         | {
             error?: string;
+            issues?: PortfolioErrorIssue[];
             portfolio?: SerializedPortfolio;
             cvData?: CvData;
             profile?: PortfolioProfileMeta;
@@ -215,9 +252,7 @@ export function PortfolioEditorClient({
 
       if (!response.ok) {
         setSaveState("error");
-        setErrorMessage(
-          payload?.error || "Could not save portfolio settings. Please verify your inputs."
-        );
+        setErrorMessage(formatPortfolioSaveError(payload));
         return false;
       }
 

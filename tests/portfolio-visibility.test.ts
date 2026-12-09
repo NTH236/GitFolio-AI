@@ -65,7 +65,10 @@ import {
 } from "@/components/portfolio/portfolio-view";
 import { MinimalLightTheme } from "@/components/portfolio/MinimalLightTheme";
 import { DeveloperDarkTheme } from "@/components/portfolio/DeveloperDarkTheme";
-import { PortfolioEditorClient } from "@/components/portfolio/PortfolioEditorClient";
+import {
+  PortfolioEditorClient,
+  formatPortfolioSaveError,
+} from "@/components/portfolio/PortfolioEditorClient";
 import { PUT as putPortfolio } from "@/app/api/portfolio/route";
 import { GET as getPublicCvPdf } from "@/app/u/[username]/cv.pdf/route";
 import PublicPortfolioPage, { generateMetadata } from "@/app/u/[username]/page";
@@ -338,10 +341,13 @@ describe("TASK-07: Public visibility state machine (DRAFT -> 404, PUBLISHED -> 2
   });
 
   it("returns null for invalid, missing, or DRAFT portfolios without leaking private fields", async () => {
-    // Blank / invalid / oversize username -> null with 0 DB calls
+    // Blank / invalid / oversize / non-string username -> null with 0 DB calls (BUG-07-01)
     expect(await getPublicPortfolioByUsername("   ")).toBeNull();
     expect(await getPublicPortfolioByUsername("../admin")).toBeNull();
     expect(await getPublicPortfolioByUsername("a".repeat(101))).toBeNull();
+    expect(await getPublicPortfolioByUsername(null as unknown as string)).toBeNull();
+    expect(await getPublicPortfolioByUsername(undefined as unknown as string)).toBeNull();
+    expect(await getPublicPortfolioByUsername(42 as unknown as string)).toBeNull();
     expect(portfolioFindFirstMock).not.toHaveBeenCalled();
 
     // Missing portfolio -> null
@@ -674,6 +680,61 @@ describe("TASK-07: Editor persistence (bio, showCvDownload, theme, status) via P
 
     expect(userUpdateMock).not.toHaveBeenCalled();
     expect(portfolioUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects direct invalid theme/status/cvDataJson in updateUserPortfolio before any DB call (BUG-07-02)", async () => {
+    await expect(
+      updateUserPortfolio(
+        "user_1",
+        { theme: "NEON_THEME" } as unknown as Parameters<typeof updateUserPortfolio>[1],
+        FIXED_NOW
+      )
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
+
+    await expect(
+      updateUserPortfolio(
+        "user_1",
+        { status: "ARCHIVED", bio: "Should never persist" } as unknown as Parameters<
+          typeof updateUserPortfolio
+        >[1],
+        FIXED_NOW
+      )
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
+
+    await expect(
+      updateUserPortfolio(
+        "user_1",
+        { cvDataJson: { projects: "not-an-array" } } as unknown as Parameters<
+          typeof updateUserPortfolio
+        >[1],
+        FIXED_NOW
+      )
+    ).rejects.toBeInstanceOf(PortfolioValidationError);
+
+    expect(userFindUniqueMock).not.toHaveBeenCalled();
+    expect(userUpdateMock).not.toHaveBeenCalled();
+    expect(portfolioUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("formats field-level Zod issues in PortfolioEditorClient error banner (BUG-07-03)", () => {
+    expect(
+      formatPortfolioSaveError({
+        error: "Invalid portfolio payload.",
+        issues: [
+          {
+            path: "cvDataJson.header.linkedinUrl",
+            message: "LinkedIn URL must be empty or a valid HTTP(S) URL.",
+          },
+        ],
+      })
+    ).toBe(
+      "Invalid portfolio payload. (cvDataJson.header.linkedinUrl: LinkedIn URL must be empty or a valid HTTP(S) URL.)"
+    );
+
+    expect(formatPortfolioSaveError({ error: "Generic error", issues: [] })).toBe("Generic error");
+    expect(formatPortfolioSaveError(null)).toBe(
+      "Could not save portfolio settings. Please verify your inputs."
+    );
   });
 
   it("getOrHydrateUserPortfolio returns profile metadata and projectRepoMeta for 1:1 editor preview", async () => {

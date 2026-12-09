@@ -885,14 +885,16 @@ export async function updateUserPortfolio(
   input: PortfolioUpdateInput,
   now: Date = new Date()
 ): Promise<Omit<PortfolioHydrationResult, "isAutoHydrated">> {
-  if (input.bio !== undefined) {
-    if (typeof input.bio !== "string" || input.bio.trim().length > 500) {
-      throw new PortfolioValidationError("Bio must be 500 characters or fewer.");
-    }
+  const parsedInput = portfolioUpdateInputSchema.safeParse(input);
+  if (!parsedInput.success) {
+    const detail = parsedInput.error.issues
+      .map((issue) =>
+        issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message
+      )
+      .join("; ");
+    throw new PortfolioValidationError(detail || "Invalid portfolio update payload.");
   }
-  if (input.showCvDownload !== undefined && typeof input.showCvDownload !== "boolean") {
-    throw new PortfolioValidationError("showCvDownload must be a boolean.");
-  }
+  const validatedInput = parsedInput.data;
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -923,13 +925,13 @@ export async function updateUserPortfolio(
     : aggregateCvFromRepositories(user, analyzedRepos);
 
   let nextCvData: CvData;
-  if (input.resetFromAi) {
+  if (validatedInput.resetFromAi) {
     nextCvData = aggregateCvFromRepositories(user, analyzedRepos, {
       education: existingCv.education,
       experience: existingCv.experience,
       linkedinUrl: existingCv.header.linkedinUrl,
     });
-  } else if (input.cvDataJson) {
+  } else if (validatedInput.cvDataJson) {
     // Unconditionally enforce project repositoryId ownership against an explicit allowed set:
     // - When synced repositories exist: ONLY ownedRepoIds are allowed.
     // - When no synced repositories exist: ONLY previously saved project IDs from existingCv are allowed.
@@ -938,7 +940,7 @@ export async function updateUserPortfolio(
         ? ownedRepoIds
         : new Set(parsedExistingCv.success ? existingCv.projects.map((p) => p.repositoryId) : []);
 
-    const unowned = input.cvDataJson.projects.find(
+    const unowned = validatedInput.cvDataJson.projects.find(
       (project) => !allowedRepoIds.has(project.repositoryId)
     );
     if (unowned) {
@@ -946,13 +948,13 @@ export async function updateUserPortfolio(
         "One or more project repository references are not owned by this account."
       );
     }
-    nextCvData = normalizeCvData(input.cvDataJson);
+    nextCvData = normalizeCvData(validatedInput.cvDataJson);
   } else {
     nextCvData = existingCv;
   }
 
-  const nextTheme: PortfolioTheme = input.theme ?? existingPortfolio.theme;
-  const nextStatus: PortfolioStatus = input.status ?? existingPortfolio.status;
+  const nextTheme: PortfolioTheme = validatedInput.theme ?? existingPortfolio.theme;
+  const nextStatus: PortfolioStatus = validatedInput.status ?? existingPortfolio.status;
 
   // DIAGRAM.md Diagram 5 Part B guard: publish() requires >= 1 visible project & valid slug
   if (nextStatus === "PUBLISHED") {
@@ -966,27 +968,27 @@ export async function updateUserPortfolio(
   }
 
   let nextPublishedAt: Date | null = existingPortfolio.publishedAt;
-  if (input.status === "PUBLISHED") {
+  if (validatedInput.status === "PUBLISHED") {
     nextPublishedAt = existingPortfolio.publishedAt ?? now;
-  } else if (input.status === "DRAFT") {
+  } else if (validatedInput.status === "DRAFT") {
     nextPublishedAt = null;
   }
 
   const shouldUpdateUserProfile =
-    input.bio !== undefined || input.showCvDownload !== undefined;
+    validatedInput.bio !== undefined || validatedInput.showCvDownload !== undefined;
 
   let effectiveBio = typeof user.bio === "string" ? user.bio : "";
   let effectiveSocialLinks: unknown = user.socialLinksJson;
 
   if (shouldUpdateUserProfile) {
     const userUpdateData: Prisma.UserUpdateInput = {};
-    if (input.bio !== undefined) {
-      effectiveBio = input.bio.trim();
+    if (validatedInput.bio !== undefined) {
+      effectiveBio = validatedInput.bio.trim();
       userUpdateData.bio = effectiveBio;
     }
-    if (input.showCvDownload !== undefined) {
+    if (validatedInput.showCvDownload !== undefined) {
       effectiveSocialLinks = mergeSocialLinksJson(user.socialLinksJson, {
-        showCvDownload: input.showCvDownload,
+        showCvDownload: validatedInput.showCvDownload,
       });
       userUpdateData.socialLinksJson = effectiveSocialLinks as Prisma.InputJsonValue;
     }
@@ -1002,7 +1004,7 @@ export async function updateUserPortfolio(
     publishedAt: nextPublishedAt,
   };
 
-  if (input.resetFromAi || input.cvDataJson || !parsedExistingCv.success) {
+  if (validatedInput.resetFromAi || validatedInput.cvDataJson || !parsedExistingCv.success) {
     updateData.cvDataJson = nextCvData as unknown as Prisma.InputJsonValue;
   }
 
@@ -1038,6 +1040,9 @@ const INVALID_USERNAME_CHARS_RE = /[\u0000-\u001F\u007F/\\]/;
 export async function getPublicPortfolioByUsername(
   rawUsername: string
 ): Promise<PublicPortfolioData | null> {
+  if (typeof rawUsername !== "string") {
+    return null;
+  }
   const trimmed = rawUsername.trim();
   if (!trimmed || trimmed.length > 100 || INVALID_USERNAME_CHARS_RE.test(trimmed)) {
     return null;
