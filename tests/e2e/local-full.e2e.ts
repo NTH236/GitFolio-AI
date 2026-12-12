@@ -13,6 +13,7 @@ import {
   assertNoExternalCdnOrMaterialSymbols,
   assertNoHorizontalOverflow,
   assertNoSecretOrStackLeakage,
+  assertNoSecretsInLogs,
   attachPageDiagnostics,
   extractPdfTextWithPdftotext,
   launchSystemChromium,
@@ -283,6 +284,34 @@ async function seedSyntheticE2EData(prisma: PrismaClient) {
     },
   });
 
+  // 4 extra selectable repos so User A has 7 selectable non-fork repos to prove max-6 selection cap (TC-E2E-24)
+  const extraSelectableRepos = [
+    { id: 900106, name: "rust-kv-store", lang: "Rust", score: 78, daysAgo: 3 },
+    { id: 900107, name: "spring-order-service", lang: "Java", score: 74, daysAgo: 4 },
+    { id: 900108, name: "react-kanban-ui", lang: "TypeScript", score: 70, daysAgo: 6 },
+    { id: 900109, name: "docker-ci-templates", lang: "Shell", score: 58, daysAgo: 7 },
+  ];
+  for (const extra of extraSelectableRepos) {
+    await prisma.repository.create({
+      data: {
+        userId: userA.id,
+        githubRepoId: extra.id,
+        name: extra.name,
+        fullName: `e2e-dev-alpha/${extra.name}`,
+        description: `Synthetic E2E repository ${extra.name} for relevance ordering and max-6 cap.`,
+        htmlUrl: `https://github.com/e2e-dev-alpha/${extra.name}`,
+        defaultBranch: "main",
+        lastCommitSha: `e2e${extra.id}a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4`,
+        primaryLanguage: extra.lang,
+        languagesJson: { [extra.lang]: 12000 },
+        stars: 3,
+        isFork: false,
+        relevanceScore: extra.score,
+        pushedAt: new Date(now.getTime() - extra.daysAgo * 86_400_000),
+      },
+    });
+  }
+
   // Second synthetic user B for cross-user isolation checks (TC-E2E-25 & TC-E2E-55)
   const userB = await prisma.user.create({
     data: {
@@ -448,9 +477,30 @@ async function main(): Promise<void> {
       assertCondition(json.latencyMs <= 300, `Expected local DB latencyMs <= 300, got ${json.latencyMs}`);
       const counts = await getDbRowCounts(prisma!);
       assertEqual(counts.users, 2, "seeded users");
-      assertEqual(counts.repositories, 5, "seeded repositories");
+      assertEqual(counts.repositories, 9, "seeded repositories");
       assertEqual(counts.repoAnalyses, 2, "seeded repoAnalyses");
       return `200 OK mode=standalone dbLatency=${json.latencyMs}ms counts=${JSON.stringify(counts)}`;
+    });
+
+    // TC-E2E-57 (Screen 01 local standalone): verify Landing (/) + /icon.svg returns 200 with 0 console/asset errors
+    await runner.run("TC-E2E-57-landing", "Local standalone Landing (/) & /icon.svg @1440px and @375px (0 failed assets)", async () => {
+      const iconRes = await fetch(`${baseUrl}/icon.svg`);
+      assertEqual(iconRes.status, 200, "GET /icon.svg status");
+      const ctx = await browser!.newContext({ viewport: DESKTOP_VIEWPORT });
+      const page = await ctx.newPage();
+      const diag = attachPageDiagnostics(page);
+      try {
+        const res = await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+        assertCondition(res !== null && res.status() === 200, "Local / expected 200");
+        await assertNoExternalCdnOrMaterialSymbols(page, "Local Landing @1440px");
+        await assertNoHorizontalOverflow(page, "Local Landing @1440px");
+        await page.setViewportSize(MOBILE_VIEWPORT);
+        const mob = await assertNoHorizontalOverflow(page, "Local Landing @375px");
+        diag.assertClean("Local Landing + icon.svg");
+        return `200 OK, /icon.svg=200, 0 console/asset errors, mobile=${mob.scrollWidth}/${mob.innerWidth}`;
+      } finally {
+        await ctx.close();
+      }
     });
 
     // TC-E2E-20 & TC-E2E-21: Full 9-endpoint unauthenticated API matrix + tampered cookie fail-closed
@@ -515,6 +565,26 @@ async function main(): Promise<void> {
           "Forked repo hidden by default"
         );
 
+        // Verify non-increasing relevanceScore ordering on default API & UI list (TC-E2E-23)
+        const reposApiRes = await fetch(`${baseUrl}/api/repos?includeForks=false`, {
+          headers: { cookie: authCookieHeaderA },
+        });
+        assertEqual(reposApiRes.status, 200, "GET /api/repos?includeForks=false");
+        const reposApiJson = (await reposApiRes.json()) as {
+          repositories: Array<{ fullName: string; relevanceScore: number; isFork: boolean }>;
+        };
+        assertCondition(
+          reposApiJson.repositories.every((r) => !r.isFork),
+          "Default /api/repos must exclude forked repositories"
+        );
+        for (let i = 1; i < reposApiJson.repositories.length; i += 1) {
+          assertCondition(
+            reposApiJson.repositories[i - 1]!.relevanceScore >=
+              reposApiJson.repositories[i]!.relevanceScore,
+            `Expected non-increasing relevanceScore order at index ${i}`
+          );
+        }
+
         // Toggle "Show forked repos" -> reveals forked repo via GET /api/repos?includeForks=true
         const forkToggle = page.getByRole("switch", { name: /Show forked repos/i });
         await Promise.all([
@@ -522,6 +592,11 @@ async function main(): Promise<void> {
           forkToggle.click(),
         ]);
         await page.getByText("e2e-dev-alpha/forked-demo-lib").waitFor({ state: "visible" });
+        // Turn fork filter back OFF so we test the 7 non-fork selectable repos cap cleanly
+        await Promise.all([
+          page.waitForResponse((r) => r.url().includes("/api/repos?includeForks=false") && r.status() === 200),
+          forkToggle.click(),
+        ]);
 
         // Filter pills: Analyzed vs Not Analyzed
         await page.getByRole("button", { name: /^Analyzed/ }).click();
@@ -537,16 +612,31 @@ async function main(): Promise<void> {
         assertEqual(await page.getByText("e2e-dev-alpha/gitfolio-e2e-core").count(), 0, "Search filters non-matching repo");
         await searchInput.fill("");
 
-        // Select 2 repos -> sticky bottom bar appears
-        await page.getByLabel("Select e2e-dev-alpha/gitfolio-e2e-core").check();
-        await page.getByLabel("Select e2e-dev-alpha/campus-telemetry-go").check();
-        await page.getByText("2 of 6 repositories selected").waitFor({ state: "visible" });
+        // Select 6 repos -> sticky bar shows 6 of 6 and 7th selectable repo checkbox MUST be disabled (TC-E2E-24)
+        const sixRepos = [
+          "e2e-dev-alpha/gitfolio-e2e-core",
+          "e2e-dev-alpha/campus-telemetry-go",
+          "e2e-dev-alpha/rust-kv-store",
+          "e2e-dev-alpha/spring-order-service",
+          "e2e-dev-alpha/react-kanban-ui",
+          "e2e-dev-alpha/python-ml-notebook",
+        ];
+        for (const repoFullName of sixRepos) {
+          await page.getByLabel(`Select ${repoFullName}`).check();
+        }
+        await page.getByText("6 of 6 repositories selected").waitFor({ state: "visible" });
+        const seventhCheckbox = page.getByLabel("Select e2e-dev-alpha/docker-ci-templates");
+        assertEqual(
+          await seventhCheckbox.isDisabled(),
+          true,
+          "7th selectable repository checkbox MUST be disabled at max-6 cap"
+        );
 
         // Mobile 375x812 check
         await page.setViewportSize(MOBILE_VIEWPORT);
         const mobileOverflow = await assertNoHorizontalOverflow(page, "Dashboard @375px");
         diag.assertClean("Dashboard");
-        return `Repos/badges/quota(8/10)/fork-toggle/search/tabs/selection verified, mobile=${mobileOverflow.scrollWidth}/${mobileOverflow.innerWidth}`;
+        return `Relevance order, badges, quota(8/10), fork-toggle, search, tabs, max-6 cap (7th disabled) verified; mobile=${mobileOverflow.scrollWidth}/${mobileOverflow.innerWidth}`;
       } finally {
         await ctx.close();
       }
@@ -675,21 +765,19 @@ async function main(): Promise<void> {
             pdfLatencyMs <= 3000,
             `Expected ATS PDF export <= 3000ms, got ${pdfLatencyMs}ms`
           );
-          if (extracted.pdftotextAvailable) {
-            assertEqual(extracted.pageCount, 1, "ATS PDF page count");
-            assertCondition(
-              extracted.text.includes("NGUYỄN VĂN MINH") || extracted.text.includes("Nguyễn Văn Minh"),
-              `Expected Vietnamese name in pdftotext output`
-            );
-            assertCondition(
-              extracted.text.includes("Đại học Bách Khoa TP.HCM"),
-              "Expected Vietnamese university in pdftotext output"
-            );
-            assertCondition(
-              extracted.text.includes("Kubernetes"),
-              "Expected added skill Kubernetes in pdftotext output"
-            );
-          }
+          assertEqual(extracted.pageCount, 1, "ATS PDF page count");
+          assertCondition(
+            extracted.text.includes("NGUYỄN VĂN MINH") || extracted.text.includes("Nguyễn Văn Minh"),
+            `Expected Vietnamese name in pdftotext output`
+          );
+          assertCondition(
+            extracted.text.includes("Đại học Bách Khoa TP.HCM"),
+            "Expected Vietnamese university in pdftotext output"
+          );
+          assertCondition(
+            extracted.text.includes("Kubernetes"),
+            "Expected added skill Kubernetes in pdftotext output"
+          );
 
           // Mobile 375px check on CV Builder
           await page.setViewportSize(MOBILE_VIEWPORT);
@@ -737,6 +825,27 @@ async function main(): Promise<void> {
           const editor = page.locator('textarea[aria-label="Raw Markdown Editor"]');
           const originalMd = await editor.inputValue();
           assertCondition(originalMd.includes("# GitFolio E2E Core"), "Seeded README title present");
+
+          // TC-E2E-41: Assert >=5 standard GFM sections, Shields.io badges, GFM table, and balanced code fences
+          const requiredSectionHeadings = [
+            "## Overview",
+            "## Key Features",
+            "## Tech Stack",
+            "## Getting Started",
+            "## Usage",
+            "## License",
+          ];
+          const presentSections = requiredSectionHeadings.filter((h) => originalMd.includes(h));
+          assertCondition(
+            presentSections.length >= 5,
+            `Expected >=5 standard README sections, found ${presentSections.length}: ${presentSections.join(", ")}`
+          );
+          assertCondition(
+            originalMd.includes("img.shields.io/badge/"),
+            "Expected Shields.io badge URLs in seeded README"
+          );
+          const fenceMatches = originalMd.match(/^```/gm) ?? [];
+          assertEqual(fenceMatches.length % 2, 0, "Seeded README code fences must be balanced");
 
           const customSection = [
             "",
@@ -871,11 +980,20 @@ async function main(): Promise<void> {
             "Publish switch aria-checked=true"
           );
 
-          // 4. Incognito Chromium verifies PUBLISHED Developer Dark @1440px & @375px + OG + XSS escape + public PDF
+          // 4. Incognito Chromium verifies PUBLISHED Developer Dark @1440px & @375px + OG + LCP <=2.5s + XSS escape + public PDF
           const incogCtx = await browser!.newContext({ viewport: DESKTOP_VIEWPORT });
           const incogPage = await incogCtx.newPage();
           const incogDiag = attachPageDiagnostics(incogPage);
+          let darkLcpMs = 0;
           try {
+            await incogPage.addInitScript(() => {
+              (window as unknown as { __lcpMs?: number }).__lcpMs = 0;
+              new PerformanceObserver((list) => {
+                for (const entry of list.getEntries()) {
+                  (window as unknown as { __lcpMs?: number }).__lcpMs = Math.round(entry.startTime);
+                }
+              }).observe({ type: "largest-contentful-paint", buffered: true });
+            });
             const pubPageRes = await incogPage.goto(`${baseUrl}${publicPath}`, {
               waitUntil: "networkidle",
             });
@@ -893,6 +1011,7 @@ async function main(): Promise<void> {
                 document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? "",
               xssFired: Boolean((window as unknown as { __xssFired?: boolean }).__xssFired),
               bodyText: document.body.innerText,
+              lcpMs: (window as unknown as { __lcpMs?: number }).__lcpMs ?? 0,
             }));
             assertEqual(darkCheck.theme, "developer-dark", "Public Developer Dark theme");
             assertEqual(darkCheck.ogType, "profile", "Public OpenGraph type");
@@ -901,6 +1020,11 @@ async function main(): Promise<void> {
             assertCondition(
               darkCheck.bodyText.includes("<script>window.__xssFired=true</script>"),
               "Bio <script> text must render safely escaped"
+            );
+            darkLcpMs = darkCheck.lcpMs;
+            assertCondition(
+              darkLcpMs > 0 && darkLcpMs <= 2500,
+              `Developer Dark warm LCP exceeded 2500ms (NFR-01 Q13): ${darkLcpMs}ms`
             );
 
             // Mobile 375px on Developer Dark
@@ -917,15 +1041,13 @@ async function main(): Promise<void> {
           assertEqual(pubPdfRes.headers.get("content-type"), "application/pdf", "Public PDF Content-Type");
           const pubPdfBytes = Buffer.from(await pubPdfRes.arrayBuffer());
           const pubPdfExtracted = extractPdfTextWithPdftotext(pubPdfBytes);
-          if (pubPdfExtracted.pdftotextAvailable) {
-            assertCondition(
-              pubPdfExtracted.text.includes("NGUYỄN VĂN MINH") ||
-                pubPdfExtracted.text.includes("Nguyễn Văn Minh"),
-              "Public PDF contains Vietnamese candidate name"
-            );
-          }
+          assertCondition(
+            pubPdfExtracted.text.includes("NGUYỄN VĂN MINH") ||
+              pubPdfExtracted.text.includes("Nguyễn Văn Minh"),
+            "Public PDF contains Vietnamese candidate name"
+          );
 
-          // 5. Switch to Minimal Light + disable showCvDownload -> verify Minimal Light @375px & PDF 404
+          // 5. Switch to Minimal Light + disable showCvDownload -> verify Minimal Light @375px, LCP <=2.5s & PDF 404
           await editorPage.getByRole("button", { name: /Minimal Light/i }).click();
           await editorPage
             .getByLabel("Show 'Download CV (PDF)' button on public page")
@@ -941,7 +1063,16 @@ async function main(): Promise<void> {
           const incogLightCtx = await browser!.newContext({ viewport: MOBILE_VIEWPORT });
           const incogLightPage = await incogLightCtx.newPage();
           const incogLightDiag = attachPageDiagnostics(incogLightPage);
+          let lightLcpMs = 0;
           try {
+            await incogLightPage.addInitScript(() => {
+              (window as unknown as { __lcpMs?: number }).__lcpMs = 0;
+              new PerformanceObserver((list) => {
+                for (const entry of list.getEntries()) {
+                  (window as unknown as { __lcpMs?: number }).__lcpMs = Math.round(entry.startTime);
+                }
+              }).observe({ type: "largest-contentful-paint", buffered: true });
+            });
             const lightRes = await incogLightPage.goto(`${baseUrl}${publicPath}`, {
               waitUntil: "networkidle",
             });
@@ -954,6 +1085,13 @@ async function main(): Promise<void> {
               await incogLightPage.locator('a[href*="/cv.pdf"]').count(),
               0,
               "Download CV link hidden when showCvDownload=false"
+            );
+            lightLcpMs = await incogLightPage.evaluate(
+              () => (window as unknown as { __lcpMs?: number }).__lcpMs ?? 0
+            );
+            assertCondition(
+              lightLcpMs > 0 && lightLcpMs <= 2500,
+              `Minimal Light warm LCP exceeded 2500ms (NFR-01 Q13): ${lightLcpMs}ms`
             );
             await assertNoHorizontalOverflow(incogLightPage, "Public Light @375px");
             incogLightDiag.assertClean("Incognito Public Minimal Light");
@@ -981,7 +1119,7 @@ async function main(): Promise<void> {
           // Note: allow the intentional 400 from the invalid LinkedIn URL probe above
           editorDiag.assertClean("Portfolio Editor", [/\/api\/portfolio$/]);
 
-          return `DRAFT(404)->Dark(200+PDF ${(pubPdfBytes.byteLength / 1024).toFixed(1)}KB)->Light(200+PDF 404)->DRAFT(404); XSS escaped; invalid LinkedIn->400 banner`;
+          return `DRAFT(404)->Dark(200, LCP=${darkLcpMs}ms, PDF ${(pubPdfBytes.byteLength / 1024).toFixed(1)}KB)->Light(200, LCP=${lightLcpMs}ms, PDF 404)->DRAFT(404); XSS escaped; invalid LinkedIn->400 banner`;
         } finally {
           await editorCtx.close();
         }
@@ -1016,6 +1154,115 @@ async function main(): Promise<void> {
       const reposBJson = (await reposB.json()) as { repositories: unknown[] };
       assertEqual(reposBJson.repositories.length, 0, "User B sees 0 of User A's repos");
       return `User B -> 404 on analyze/GET readme/PUT readme for User A repo; 0 repos leaked`;
+    });
+
+    // TC-E2E-52 & TC-E2E-54: Server telemetry log audit & strict Zod extra-field security sweep
+    await runner.run("TC-E2E-52/54", "Structured telemetry JSON audit, zero secret leakage & strict Zod extra-field 400s", async () => {
+      const combinedLogs = serverLogs.join("\n");
+      assertNoSecretsInLogs(combinedLogs, "Next.js standalone server logs", [
+        testAuthSecret,
+        userAJwt,
+        userBJwt,
+        tempDbUrl,
+      ]);
+      const jsonLines = combinedLogs
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith("{") && line.endsWith("}"))
+        .map((line) => {
+          try {
+            return JSON.parse(line) as { message?: string; context?: Record<string, unknown> };
+          } catch {
+            return null;
+          }
+        })
+        .filter((x): x is { message?: string; context?: Record<string, unknown> } => x !== null);
+
+      const cacheLog = jsonLines.find(
+        (entry) =>
+          entry.message === "Repository analysis served from Tier-1 commit-SHA cache" &&
+          typeof entry.context?.promptTokens === "number" &&
+          typeof entry.context?.completionTokens === "number" &&
+          typeof entry.context?.latencyMs === "number"
+      );
+      assertCondition(
+        cacheLog !== undefined,
+        "Expected structured JSON telemetry log with numeric promptTokens/completionTokens/latencyMs"
+      );
+
+      // Strict Zod extra-field rejection on PUT /api/portfolio & PUT /api/readme/[repoId]
+      const extraPortfolio = await fetch(`${baseUrl}/api/portfolio`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: authCookieHeaderA },
+        body: JSON.stringify({ theme: "MINIMAL_LIGHT", extraField: true }),
+      });
+      assertEqual(extraPortfolio.status, 400, "PUT /api/portfolio extraField -> 400");
+
+      const extraReadme = await fetch(`${baseUrl}/api/readme/${seeded.repoA1.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: authCookieHeaderA },
+        body: JSON.stringify({ markdownContent: "# Ok", extraField: true }),
+      });
+      assertEqual(extraReadme.status, 400, "PUT /api/readme/[repoId] extraField -> 400");
+
+      return `Structured JSON telemetry verified (${jsonLines.length} log entries, numeric tokens preserved, 0 leaks); extra-field 400s verified`;
+    });
+
+    // TC-E2E-59: Process restart durability (kill & respawn standalone server against same temp DB)
+    await runner.run("TC-E2E-59", "Restart durability: CV, README & Tier-1 SHA cache persist across standalone server restart", async () => {
+      const countsBeforeRestart = await getDbRowCounts(prisma!);
+      if (serverProc && !serverProc.killed) {
+        serverProc.kill("SIGTERM");
+        await new Promise((r) => setTimeout(r, 800));
+        if (!serverProc.killed) {
+          serverProc.kill("SIGKILL");
+        }
+      }
+
+      serverProc = spawn("node", ["server.js"], {
+        cwd: standaloneDir,
+        env: serverEnv,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      serverProc.stdout?.on("data", (chunk: Buffer) => serverLogs.push(chunk.toString("utf8")));
+      serverProc.stderr?.on("data", (chunk: Buffer) => serverLogs.push(chunk.toString("utf8")));
+      await waitForServerHealth(baseUrl);
+
+      const countsAfterRestart = await getDbRowCounts(prisma!);
+      assertEqual(
+        JSON.stringify(countsAfterRestart),
+        JSON.stringify(countsBeforeRestart),
+        "DB counts unchanged across restart"
+      );
+
+      const portRes = await fetch(`${baseUrl}/api/portfolio`, {
+        headers: { cookie: authCookieHeaderA },
+      });
+      assertEqual(portRes.status, 200, "Post-restart GET /api/portfolio");
+      const portJson = (await portRes.json()) as { cvData: { header: { fullName: string } } };
+      assertEqual(portJson.cvData.header.fullName, "Nguyễn Văn Minh", "Post-restart CV persists");
+
+      const readmeRes = await fetch(`${baseUrl}/api/readme/${seeded.repoA1.id}`, {
+        headers: { cookie: authCookieHeaderA },
+      });
+      assertEqual(readmeRes.status, 200, "Post-restart GET /api/readme/[repoId]");
+      const readmeJson = (await readmeRes.json()) as { draft: { markdownContent: string } };
+      assertCondition(
+        readmeJson.draft.markdownContent.includes("PASS_E2E_TABLE"),
+        "Post-restart README draft persists"
+      );
+
+      const cacheAfterRestart = await fetch(`${baseUrl}/api/agent/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: authCookieHeaderA },
+        body: JSON.stringify({ repositoryId: seeded.repoA1.id }),
+      });
+      assertEqual(cacheAfterRestart.status, 200, "Post-restart Tier-1 SHA cache");
+      const cacheJson = (await cacheAfterRestart.json()) as { cached: boolean; latencyMs: number };
+      assertEqual(cacheJson.cached, true, "Post-restart Tier-1 cache hit");
+      assertCondition(cacheJson.latencyMs <= 200, `Post-restart cache latency ${cacheJson.latencyMs}ms <= 200ms`);
+
+      return `Restarted standalone server; counts=${JSON.stringify(countsAfterRestart)}, CV+README+Tier-1 cache(${cacheJson.latencyMs}ms) intact`;
     });
   } finally {
     if (browser) {

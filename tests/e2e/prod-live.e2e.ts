@@ -21,6 +21,15 @@ const PROD_BASE_URL = (
 
 const PUBLIC_USERNAME = process.env.E2E_PUBLIC_USERNAME?.trim() || "NTH236";
 const EXPECTED_COMMIT_PREFIX = process.env.E2E_EXPECTED_COMMIT?.trim() || "";
+const STRICT_PROD_PUBLISHED = process.env.E2E_STRICT_PROD_PUBLISHED === "1";
+
+interface ProdMethodLogEntry {
+  method: string;
+  url: string;
+  status: number;
+}
+
+const prodMethodAudit: ProdMethodLogEntry[] = [];
 
 interface HealthPayload {
   status?: string;
@@ -30,17 +39,18 @@ interface HealthPayload {
   commit?: string;
 }
 
-async function fetchJsonWithTiming(
+async function fetchProdReadOnly(
   url: string,
-  init?: RequestInit
+  method: "GET" | "HEAD" = "GET"
 ): Promise<{ status: number; headers: Headers; bodyText: string; wallMs: number }> {
   const startedAt = Date.now();
   const res = await fetch(url, {
+    method,
     redirect: "manual",
     signal: AbortSignal.timeout(30_000),
-    ...init,
   });
-  const bodyText = await res.text();
+  const bodyText = method === "HEAD" ? "" : await res.text();
+  prodMethodAudit.push({ method, url, status: res.status });
   return {
     status: res.status,
     headers: res.headers,
@@ -70,7 +80,7 @@ async function main(): Promise<void> {
       const attemptLog: string[] = [];
 
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-        const res = await fetchJsonWithTiming(`${PROD_BASE_URL}/api/health`);
+        const res = await fetchProdReadOnly(`${PROD_BASE_URL}/api/health`);
         lastStatus = res.status;
         attemptLog.push(`#${attempt}:${res.status}(${res.wallMs}ms)`);
 
@@ -105,7 +115,7 @@ async function main(): Promise<void> {
       const wallLatencies: number[] = [];
 
       for (let i = 0; i < 10; i += 1) {
-        const res = await fetchJsonWithTiming(`${PROD_BASE_URL}/api/health`);
+        const res = await fetchProdReadOnly(`${PROD_BASE_URL}/api/health`);
         assertEqual(res.status, 200, `sample #${i + 1} status`);
         assertEqual(
           res.headers.get("cache-control"),
@@ -212,48 +222,41 @@ async function main(): Promise<void> {
       }
     });
 
-    // TC-E2E-06: Direct unauthenticated API 401 + Cache-Control: no-store
-    // Note: Unauthenticated POST/PUT probes fail closed at requireAuthSession() (401) before any DB touch.
-    await runner.run("TC-E2E-06", "Unauthenticated API calls return 401 with Cache-Control: no-store", async () => {
-      const probes: Array<{ method: string; path: string; body?: string }> = [
-        { method: "GET", path: "/api/repos" },
-        { method: "GET", path: "/api/portfolio" },
-        { method: "PUT", path: "/api/portfolio", body: JSON.stringify({ theme: "MINIMAL_LIGHT" }) },
-        { method: "GET", path: "/api/portfolio/cv-pdf" },
-        { method: "POST", path: "/api/portfolio/cv-pdf", body: JSON.stringify({}) },
-        { method: "POST", path: "/api/agent/analyze", body: JSON.stringify({ repositoryId: "e2e" }) },
-        { method: "GET", path: "/api/readme/nonexistent-e2e-id" },
+    // TC-E2E-06: Direct unauthenticated GET API calls return 401 + Cache-Control: no-store
+    // Strictly GET-only on live Production per TEST-SYSTEM-E2E §4.1 (unauth POST/PUT probes run in Tier 2 TC-E2E-20).
+    await runner.run("TC-E2E-06", "Unauthenticated GET API calls return 401 with Cache-Control: no-store (GET-only)", async () => {
+      const getPaths = [
+        "/api/repos",
+        "/api/portfolio",
+        "/api/portfolio/cv-pdf",
+        "/api/readme/nonexistent-e2e-id",
       ];
 
-      for (const probe of probes) {
-        const res = await fetchJsonWithTiming(`${PROD_BASE_URL}${probe.path}`, {
-          method: probe.method,
-          headers: probe.body ? { "Content-Type": "application/json" } : undefined,
-          body: probe.body,
-        });
-        assertEqual(res.status, 401, `${probe.method} ${probe.path} status`);
+      for (const apiPath of getPaths) {
+        const res = await fetchProdReadOnly(`${PROD_BASE_URL}${apiPath}`, "GET");
+        assertEqual(res.status, 401, `GET ${apiPath} status`);
         assertEqual(
           res.headers.get("cache-control"),
           "no-store",
-          `${probe.method} ${probe.path} Cache-Control`
+          `GET ${apiPath} Cache-Control`
         );
-        assertNoSecretOrStackLeakage(res.bodyText, `${probe.method} ${probe.path}`);
+        assertNoSecretOrStackLeakage(res.bodyText, `GET ${apiPath}`);
         assertCondition(
           res.headers.get("set-cookie") === null,
-          `${probe.method} ${probe.path} must not issue a session cookie`
+          `GET ${apiPath} must not issue a session cookie`
         );
       }
-      return `All ${probes.length}/7 unauthenticated API endpoints returned 401 + no-store`;
+      return `All ${getPaths.length}/4 unauthenticated GET API endpoints returned 401 + no-store`;
     });
 
     // TC-E2E-08: Unknown public portfolio & PDF return 404
     await runner.run("TC-E2E-08", "Unknown public slug /u/nonexistent-e2e-user-999999 and cv.pdf return 404", async () => {
       const slug = "nonexistent-e2e-user-999999";
-      const pageRes = await fetchJsonWithTiming(`${PROD_BASE_URL}/u/${slug}`);
+      const pageRes = await fetchProdReadOnly(`${PROD_BASE_URL}/u/${slug}`, "GET");
       assertEqual(pageRes.status, 404, `GET /u/${slug}`);
       assertNoSecretOrStackLeakage(pageRes.bodyText, `GET /u/${slug}`);
 
-      const pdfRes = await fetchJsonWithTiming(`${PROD_BASE_URL}/u/${slug}/cv.pdf`);
+      const pdfRes = await fetchProdReadOnly(`${PROD_BASE_URL}/u/${slug}/cv.pdf`, "GET");
       assertEqual(pdfRes.status, 404, `GET /u/${slug}/cv.pdf`);
       assertEqual(pdfRes.headers.get("cache-control"), "no-store", "404 cv.pdf Cache-Control");
       assertNoSecretOrStackLeakage(pdfRes.bodyText, `GET /u/${slug}/cv.pdf`);
@@ -263,13 +266,18 @@ async function main(): Promise<void> {
     // TC-E2E-07, TC-E2E-09, TC-E2E-13, TC-E2E-14: Live published public portfolio (/u/NTH236)
     await runner.run(
       "TC-E2E-07/09/14",
-      `Public SSR portfolio /u/${PUBLIC_USERNAME} (Desktop 1440px, Mobile 375px, OG meta, case routing)`,
+      `Public SSR portfolio /u/${PUBLIC_USERNAME} (Desktop 1440px, Mobile 375px, OG meta, warm LCP <=2.5s, case routing)`,
       async () => {
-        const probe = await fetchJsonWithTiming(`${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME)}`);
+        const probe = await fetchProdReadOnly(
+          `${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME)}`,
+          "GET"
+        );
         if (probe.status === 404) {
-          skipCase(
-            `Profile /u/${PUBLIC_USERNAME} is currently DRAFT (404) on Production — skipped gracefully without mutating prod`
-          );
+          const msg = `Profile /u/${PUBLIC_USERNAME} is currently DRAFT (404) on Production — cannot execute live public SSR without mutating prod`;
+          if (STRICT_PROD_PUBLISHED) {
+            throw new Error(msg);
+          }
+          skipCase(msg);
         }
         assertEqual(probe.status, 200, `GET /u/${PUBLIC_USERNAME}`);
         assertNoSecretOrStackLeakage(probe.bodyText, `GET /u/${PUBLIC_USERNAME}`);
@@ -325,6 +333,10 @@ async function main(): Promise<void> {
           themeName = meta.theme;
           publicShowCvDownload = meta.hasCvLink;
           lcpMs = meta.lcpMs;
+          assertCondition(
+            lcpMs > 0 && lcpMs <= 2500,
+            `Warm LCP exceeded 2500ms threshold (NFR-01 Q13): observed ${lcpMs}ms`
+          );
           desktopDiag.assertClean(`/u/${PUBLIC_USERNAME} @1440px`, [/\/favicon\.ico$/]);
         } finally {
           await desktopCtx.close();
@@ -351,26 +363,33 @@ async function main(): Promise<void> {
         }
 
         // TC-E2E-14: Case-insensitive slug lookup resolves cleanly to the same owner
-        const lowerRes = await fetchJsonWithTiming(
-          `${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME.toLowerCase())}`
+        const lowerRes = await fetchProdReadOnly(
+          `${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME.toLowerCase())}`,
+          "GET"
         );
         assertEqual(lowerRes.status, 200, "Lowercase slug variant status");
 
-        return `200 OK theme=${themeName} showCv=${publicShowCvDownload} lcpSample=${lcpMs}ms mobile=${mobileOverflow.scrollWidth}/${mobileOverflow.innerWidth}`;
+        return `200 OK theme=${themeName} showCv=${publicShowCvDownload} lcp=${lcpMs}ms (<=2500ms) mobile=${mobileOverflow.scrollWidth}/${mobileOverflow.innerWidth}`;
       }
     );
 
     // TC-E2E-10: Single live public PDF download (BUG-08-04 live production proof)
     await runner.run("TC-E2E-10", `Live public CV PDF GET /u/${PUBLIC_USERNAME}/cv.pdf (BUG-08-04 proof)`, async () => {
       if (!publicPortfolioPublished) {
-        skipCase(`Profile /u/${PUBLIC_USERNAME} is not PUBLISHED on Production — skipped`);
+        const msg = `Profile /u/${PUBLIC_USERNAME} is not PUBLISHED on Production — skipped`;
+        if (STRICT_PROD_PUBLISHED) {
+          throw new Error(msg);
+        }
+        skipCase(msg);
       }
 
       const startedAt = Date.now();
-      const res = await fetch(
-        `${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME)}/cv.pdf`,
-        { signal: AbortSignal.timeout(30_000) }
-      );
+      const pdfUrl = `${PROD_BASE_URL}/u/${encodeURIComponent(PUBLIC_USERNAME)}/cv.pdf`;
+      const res = await fetch(pdfUrl, {
+        method: "GET",
+        signal: AbortSignal.timeout(30_000),
+      });
+      prodMethodAudit.push({ method: "GET", url: pdfUrl, status: res.status });
       const wallMs = Date.now() - startedAt;
 
       if (!publicShowCvDownload && res.status === 404) {
@@ -386,20 +405,17 @@ async function main(): Promise<void> {
       const pdfBuffer = Buffer.from(await res.arrayBuffer());
       const extracted = extractPdfTextWithPdftotext(pdfBuffer);
       const sizeKb = (pdfBuffer.byteLength / 1024).toFixed(1);
+      assertCondition(
+        extracted.text.trim().length > 40,
+        "pdftotext extracted unexpectedly empty text from public PDF"
+      );
 
-      if (extracted.pdftotextAvailable) {
-        assertCondition(
-          extracted.text.trim().length > 40,
-          "pdftotext extracted unexpectedly empty text from public PDF"
-        );
-      }
-
-      return `200 application/pdf size=${sizeKb}KB wall=${wallMs}ms pages=${extracted.pageCount} pdftotext=${extracted.pdftotextAvailable ? "PASS" : "unavailable"}`;
+      return `200 application/pdf size=${sizeKb}KB wall=${wallMs}ms pages=${extracted.pageCount} pdftotext=PASS`;
     });
 
     // TC-E2E-11 & TC-E2E-12: Unknown route 404 & security hygiene
     await runner.run("TC-E2E-11/12", "Unknown route returns safe 404 without stack trace or anonymous cookies", async () => {
-      const res = await fetchJsonWithTiming(`${PROD_BASE_URL}/nonexistent-e2e-route-999999`);
+      const res = await fetchProdReadOnly(`${PROD_BASE_URL}/nonexistent-e2e-route-999999`, "GET");
       assertEqual(res.status, 404, "Unknown route status");
       assertNoSecretOrStackLeakage(res.bodyText, "GET /nonexistent-e2e-route-999999");
       assertCondition(
@@ -409,12 +425,21 @@ async function main(): Promise<void> {
       return `404 clean branded not-found, 0 leaks, 0 anonymous cookies`;
     });
 
-    // TC-E2E-15: Read-only audit (commit & landing HTML hash unchanged start -> end)
-    await runner.run("TC-E2E-15", "Tier-1 read-only integrity audit (commit & HTML unchanged)", async () => {
-      const health = await fetchJsonWithTiming(`${PROD_BASE_URL}/api/health`);
+    // TC-E2E-15: Read-only audit (strict GET/HEAD allowlist + commit & landing visible text hash unchanged)
+    await runner.run("TC-E2E-15", "Tier-1 read-only integrity & GET/HEAD method allowlist audit", async () => {
+      const health = await fetchProdReadOnly(`${PROD_BASE_URL}/api/health`, "GET");
       assertEqual(health.status, 200, "End-of-run /api/health");
       const parsed = JSON.parse(health.bodyText) as HealthPayload;
       assertEqual(parsed.commit, firstCommitSha, "Commit SHA unchanged across Tier-1 run");
+
+      const nonReadOnly = prodMethodAudit.filter(
+        (entry) => entry.method !== "GET" && entry.method !== "HEAD"
+      );
+      assertEqual(
+        nonReadOnly.length,
+        0,
+        `Tier-1 must issue GET/HEAD only, found: ${JSON.stringify(nonReadOnly)}`
+      );
 
       const context = await browser.newContext({ viewport: DESKTOP_VIEWPORT });
       const page = await context.newPage();
@@ -425,7 +450,7 @@ async function main(): Promise<void> {
       } finally {
         await context.close();
       }
-      return `commit=${firstCommitSha.slice(0, 7)} landingHash=${firstLandingHash} unchanged`;
+      return `audited=${prodMethodAudit.length} requests (100% GET/HEAD), commit=${firstCommitSha.slice(0, 7)}, landingHash=${firstLandingHash} unchanged`;
     });
   } finally {
     await browser.close();

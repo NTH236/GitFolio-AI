@@ -242,14 +242,18 @@ export async function assertNoExternalCdnOrMaterialSymbols(
   );
 }
 
-const SECRET_OR_STACK_PATTERNS: readonly { label: string; re: RegExp }[] = [
-  { label: "Node stack trace", re: /\bat\s+[A-Za-z0-9_$.]+\s+\([^)]+:\d+:\d+\)/ },
-  { label: "node_modules path", re: /node_modules\/\.pnpm/ },
+const SECRET_ONLY_PATTERNS: readonly { label: string; re: RegExp }[] = [
   { label: "PostgreSQL credentials", re: /postgresql:\/\/[^/\s@]+:[^/\s@]+@/i },
   { label: "Sentry DSN key", re: /https?:\/\/[a-f0-9]{16,}@[^\s/]+\.sentry\.io\/\d+/i },
   { label: "Gemini API key", re: /\bAIza[0-9A-Za-z_-]{16,}\b/ },
   { label: "Groq API key", re: /\bgsk_[0-9A-Za-z_-]{16,}\b/ },
   { label: "GitHub OAuth token", re: /\bgh[opusr]_[0-9A-Za-z_]{16,}\b/ },
+];
+
+const SECRET_OR_STACK_PATTERNS: readonly { label: string; re: RegExp }[] = [
+  { label: "Node stack trace", re: /\bat\s+[A-Za-z0-9_$.]+\s+\([^)]+:\d+:\d+\)/ },
+  { label: "node_modules path", re: /node_modules\/\.pnpm/ },
+  ...SECRET_ONLY_PATTERNS,
 ];
 
 export function assertNoSecretOrStackLeakage(body: string, label: string): void {
@@ -258,10 +262,24 @@ export function assertNoSecretOrStackLeakage(body: string, label: string): void 
   }
 }
 
+export function assertNoSecretsInLogs(
+  logs: string,
+  label: string,
+  forbiddenLiterals: readonly string[] = []
+): void {
+  for (const { label: patLabel, re } of SECRET_ONLY_PATTERNS) {
+    assertCondition(!re.test(logs), `${label}: leaked ${patLabel} in logs`);
+  }
+  for (const secret of forbiddenLiterals) {
+    if (secret.length >= 8) {
+      assertCondition(!logs.includes(secret), `${label}: leaked runtime secret value in logs`);
+    }
+  }
+}
+
 export function extractPdfTextWithPdftotext(pdfBuffer: Buffer): {
   text: string;
   pageCount: number;
-  pdftotextAvailable: boolean;
 } {
   assertCondition(
     pdfBuffer.subarray(0, 5).toString("utf8") === "%PDF-",
@@ -272,9 +290,13 @@ export function extractPdfTextWithPdftotext(pdfBuffer: Buffer): {
     `PDF byte length ${pdfBuffer.byteLength} out of expected (1KB..500KB) range`
   );
 
+  // Never silently degrade PDF verification when pdftotext is absent (BUG-E2E-04).
   const probe = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
   if (probe.error) {
-    return { text: "", pageCount: 0, pdftotextAvailable: false };
+    if (process.env.E2E_REQUIRE_PDFTOTEXT === "1") {
+      throw new Error("pdftotext CLI is required (E2E_REQUIRE_PDFTOTEXT=1) but unavailable");
+    }
+    skipCase("pdftotext CLI unavailable — cannot verify text-selectable ATS PDF (MANUAL CHECK REQUIRED)");
   }
 
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "gitfolio-e2e-pdf-"));
@@ -288,7 +310,7 @@ export function extractPdfTextWithPdftotext(pdfBuffer: Buffer): {
     );
     const text = result.stdout;
     const pageCount = (text.match(/\f/g) ?? []).length;
-    return { text, pageCount, pdftotextAvailable: true };
+    return { text, pageCount };
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
