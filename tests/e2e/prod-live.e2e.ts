@@ -309,14 +309,17 @@ async function main(): Promise<void> {
           await assertNoHorizontalOverflow(desktopPage, `/u/${PUBLIC_USERNAME} @1440px`);
 
           const meta = await desktopPage.evaluate(() => {
-            const getMeta = (prop: string) =>
-              document.querySelector(`meta[property="${prop}"]`)?.getAttribute("content") ?? "";
             const themeEl = document.querySelector("[data-portfolio-theme]");
             const cvLink = document.querySelector('a[href*="/cv.pdf"]');
             return {
-              ogTitle: getMeta("og:title"),
-              ogDescription: getMeta("og:description"),
-              ogType: getMeta("og:type"),
+              ogTitle:
+                document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? "",
+              ogDescription:
+                document
+                  .querySelector('meta[property="og:description"]')
+                  ?.getAttribute("content") ?? "",
+              ogType:
+                document.querySelector('meta[property="og:type"]')?.getAttribute("content") ?? "",
               theme: themeEl?.getAttribute("data-portfolio-theme") ?? "",
               hasCvLink: cvLink !== null,
               lcpMs: (window as unknown as { __lcpMs?: number }).__lcpMs ?? 0,
