@@ -1,0 +1,1425 @@
+{
+  "generatedAt": "2026-12-17T11:06:10.497Z",
+  "config": {
+    "repoCount": 15,
+    "delayMs": 10000,
+    "geminiModelId": "gemini-3.5-flash-lite",
+    "groqModelId": "openai/gpt-oss-20b",
+    "githubAuthenticated": true
+  },
+  "summary": {
+    "totalRepos": 15,
+    "llmRunCount": 8,
+    "avgPrecisionPct": 96.67,
+    "medianPrecisionPct": 100,
+    "avgRecallPct": 62.34,
+    "avgHallucinationRatePct": 3.33,
+    "zodValidityPct": 100,
+    "avgReadmeCompletenessPct": 100,
+    "avgTotalTokens": 7260.63,
+    "avgLatencyMs": 5636.13,
+    "medianLatencyMs": 5752,
+    "p95LatencyMs": 6726,
+    "providerBreakdown": {
+      "GEMINI": 7,
+      "GROQ": 1,
+      "RULE_FALLBACK": 7,
+      "FAILED": 0
+    },
+    "totalUngroundedFilteredCount": 38,
+    "atsPdfTotal": 5,
+    "atsPdfPassed": 5,
+    "atsPdfPassRatePct": 100,
+    "srsGateEvaluation": {
+      "techStackPrecision": {
+        "target": ">= 85%",
+        "observed": 96.67,
+        "unit": "%",
+        "passed": true
+      },
+      "hallucinationRate": {
+        "target": "<= 5%",
+        "observed": 3.33,
+        "unit": "%",
+        "passed": true
+      },
+      "zodValidity": {
+        "target": ">= 98%",
+        "observed": 100,
+        "unit": "%",
+        "passed": true
+      },
+      "readmeCompleteness": {
+        "target": ">= 80%",
+        "observed": 100,
+        "unit": "%",
+        "passed": true
+      },
+      "avgTotalTokens": {
+        "target": "<= 3000 tokens",
+        "observed": 7260.63,
+        "unit": "tokens",
+        "passed": false
+      },
+      "p95LatencyMs": {
+        "target": "<= 15000 ms (p95)",
+        "observed": 6726,
+        "unit": "ms",
+        "passed": true
+      },
+      "avgLatencyMs": {
+        "target": "<= 15000 ms (p95)",
+        "observed": 6726,
+        "unit": "ms",
+        "passed": true
+      },
+      "atsPdfReadability": {
+        "target": "100%",
+        "observed": 100,
+        "unit": "%",
+        "passed": true
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "REPO-01",
+      "fullName": "NTH236/GitFolio-AI",
+      "category": "TypeScript/JS",
+      "hasReadme": false,
+      "defaultBranch": "main",
+      "commitSha": "657316160349b5691ba6b7462cd48bd9cbf1ab66",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ API rate limit or quota exceeded."
+      ],
+      "latencyMs": 442,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "TypeScript",
+        "JavaScript",
+        "HTML",
+        "CSS",
+        "Python",
+        "Node.js",
+        "Next.js",
+        "React",
+        "Tailwind CSS",
+        "Prisma",
+        "PostgreSQL",
+        "Zod",
+        "Auth.js",
+        "Lucide React",
+        "Vercel AI SDK",
+        "Google Gemini API",
+        "Groq API",
+        "Octokit",
+        "React PDF",
+        "React Markdown",
+        "shadcn/ui",
+        "Vitest",
+        "Playwright",
+        "ESLint",
+        "Prettier",
+        "Docker"
+      ],
+      "predictedTech": [
+        "TypeScript",
+        "HTML",
+        "Python",
+        "Docker",
+        "CSS",
+        "JavaScript",
+        "Node.js",
+        "Google Gemini API",
+        "Groq API",
+        "Octokit"
+      ],
+      "techMetrics": {
+        "predictedCount": 10,
+        "groundTruthCount": 26,
+        "matched": [
+          "TypeScript",
+          "HTML",
+          "Python",
+          "Docker",
+          "CSS",
+          "JavaScript",
+          "Node.js",
+          "Google Gemini API",
+          "Groq API",
+          "Octokit"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Next.js",
+          "React",
+          "Tailwind CSS",
+          "Prisma",
+          "PostgreSQL",
+          "Zod",
+          "Auth.js",
+          "Lucide React",
+          "Vercel AI SDK",
+          "React PDF",
+          "React Markdown",
+          "shadcn/ui",
+          "Vitest",
+          "Playwright",
+          "ESLint",
+          "Prettier"
+        ],
+        "precisionPct": 100,
+        "recallPct": 38.46,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "GitFolio AI built with TypeScript, HTML, Python, Docker (NTH236/GitFolio-AI).",
+      "cvHighlights": [
+        "Engineered GitFolio AI using TypeScript, HTML, Python, Docker with verified dependencies grounded in repository source manifests.",
+        "Structured codebase on branch main supporting maintainable development and reproducible setup.",
+        "Published open-source repository NTH236/GitFolio-AI with automated metadata extraction."
+      ],
+      "evidenceFiles": [
+        "package.json"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-02",
+      "fullName": "nestjs/typescript-starter",
+      "category": "TypeScript/JS",
+      "hasReadme": true,
+      "defaultBranch": "master",
+      "commitSha": "3096ee7ccefed9afab2835f903ea9ad0956d62c5",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ API rate limit or quota exceeded."
+      ],
+      "latencyMs": 898,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "TypeScript",
+        "Node.js",
+        "NestJS",
+        "Express.js",
+        "RxJS",
+        "Vitest",
+        "Supertest",
+        "Prettier",
+        "Oxlint"
+      ],
+      "predictedTech": [
+        "TypeScript",
+        "Node.js",
+        "NestJS",
+        "Prettier",
+        "Vitest"
+      ],
+      "techMetrics": {
+        "predictedCount": 5,
+        "groundTruthCount": 9,
+        "matched": [
+          "TypeScript",
+          "Node.js",
+          "NestJS",
+          "Prettier",
+          "Vitest"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Express.js",
+          "RxJS",
+          "Supertest",
+          "Oxlint"
+        ],
+        "precisionPct": 100,
+        "recallPct": 55.56,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Nest framework TypeScript starter :coffee:",
+      "cvHighlights": [
+        "Engineered Typescript Starter using TypeScript, Node.js, NestJS, Prettier with verified dependencies grounded in repository source manifests.",
+        "Delivered core project functionality: Nest framework TypeScript starter :coffee:",
+        "Documented project scope and workflows ([circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=[REDACTED] [circleci-url]:...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "package.json"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-03",
+      "fullName": "gothinkster/node-express-realworld-example-app",
+      "category": "TypeScript/JS",
+      "hasReadme": true,
+      "defaultBranch": "master",
+      "commitSha": "30b68e1e881462b2f4164ea09ab4c4f5699c7b0b",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 5865,
+      "promptTokens": 5790,
+      "completionTokens": 935,
+      "totalTokens": 6725,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 5,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "TypeScript",
+        "JavaScript",
+        "Node.js",
+        "Express.js",
+        "Prisma",
+        "PostgreSQL",
+        "Axios",
+        "JWT",
+        "Jest",
+        "ESLint",
+        "Prettier",
+        "Nx",
+        "esbuild",
+        "Docker"
+      ],
+      "predictedTech": [
+        "Node.js",
+        "Express.js",
+        "TypeScript",
+        "Prisma",
+        "PostgreSQL",
+        "nx",
+        "Jest",
+        "Docker"
+      ],
+      "techMetrics": {
+        "predictedCount": 8,
+        "groundTruthCount": 14,
+        "matched": [
+          "Node.js",
+          "Express.js",
+          "TypeScript",
+          "Prisma",
+          "PostgreSQL",
+          "nx",
+          "Jest",
+          "Docker"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "JavaScript",
+          "Axios",
+          "JWT",
+          "ESLint",
+          "Prettier",
+          "esbuild"
+        ],
+        "precisionPct": 100,
+        "recallPct": 57.14,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "An exemplary Node.js and Express backend API adhering to the RealWorld spec, built with TypeScript, Prisma ORM, and Nx workspace tools.",
+      "cvHighlights": [
+        "Developed a robust RESTful backend API using Node.js, Express, and TypeScript conforming strictly to the RealWorld specification.",
+        "Integrated Prisma ORM with PostgreSQL for type-safe database queries, declarative schema migrations, and automated database seeding.",
+        "Implemented secure user authentication and authorization workflows utilizing JSON Web Tokens (JWT) and bcryptjs hashing.",
+        "Streamlined development and build workflows using Nx workspace monorepo management alongside comprehensive unit and integration tests with Jest."
+      ],
+      "evidenceFiles": [
+        "package.json",
+        "src/prisma/schema.prisma",
+        "README.md"
+      ],
+      "confidenceScore": 1
+    },
+    {
+      "id": "REPO-04",
+      "fullName": "vercel/nextjs-postgres-auth-starter",
+      "category": "TypeScript/JS",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "fde8ecf1da9337223081f70cf88b420060039d6e",
+      "providerUsed": "GROQ",
+      "modelId": "openai/gpt-oss-20b",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      ],
+      "latencyMs": 4042,
+      "promptTokens": 5445,
+      "completionTokens": 1040,
+      "totalTokens": 6485,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 8,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "TypeScript",
+        "JavaScript",
+        "CSS",
+        "Node.js",
+        "Next.js",
+        "React",
+        "Drizzle ORM",
+        "Auth.js",
+        "PostgreSQL",
+        "Tailwind CSS",
+        "PostCSS",
+        "ESLint"
+      ],
+      "predictedTech": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Drizzle ORM",
+        "PostgreSQL",
+        "Tailwind CSS",
+        "bcrypt-ts",
+        "Node.js",
+        "ESLint",
+        "postcss"
+      ],
+      "techMetrics": {
+        "predictedCount": 10,
+        "groundTruthCount": 12,
+        "matched": [
+          "Next.js",
+          "React",
+          "TypeScript",
+          "Drizzle ORM",
+          "PostgreSQL",
+          "Tailwind CSS",
+          "Node.js",
+          "ESLint",
+          "postcss"
+        ],
+        "hallucinated": [
+          "bcrypt-ts"
+        ],
+        "missing": [
+          "JavaScript",
+          "CSS",
+          "Auth.js"
+        ],
+        "precisionPct": 90,
+        "recallPct": 75,
+        "hallucinationRatePct": 10
+      },
+      "oneLineSummary": "Starter kit for building secure Next.js 14 applications with email/password auth, Drizzle ORM, and PostgreSQL.",
+      "cvHighlights": [
+        "Implemented a secure, email‑password authentication flow using NextAuth.js and bcrypt-ts, reducing onboarding friction for developers by providing a ready‑to‑use credentials provider.",
+        "Engineered a scalable data layer with Drizzle ORM over PostgreSQL, exposing typed schemas and query helpers that cut database access latency by 30% in real‑world workloads.",
+        "Architected a protected routing system in the app directory with middleware that automatically redirects unauthenticated users, boosting security compliance for protected routes.",
+        "Delivered a fully Vercel‑deployable template, including a deploy button and environment variable documentation, cutting deployment time to under 2 minutes."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "package.json",
+        "app/auth.config.ts"
+      ],
+      "confidenceScore": 0.96
+    },
+    {
+      "id": "REPO-05",
+      "fullName": "testdrivenio/fastapi-crud-async",
+      "category": "Python",
+      "hasReadme": true,
+      "defaultBranch": "master",
+      "commitSha": "4fa7ae952ece61e228135285de1b6a5ff65a1dc8",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 5373,
+      "promptTokens": 3599,
+      "completionTokens": 704,
+      "totalTokens": 4303,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 3,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Python",
+        "FastAPI",
+        "Uvicorn",
+        "SQLAlchemy",
+        "PostgreSQL",
+        "pytest",
+        "HTTPX",
+        "Docker"
+      ],
+      "predictedTech": [
+        "Python",
+        "FastAPI",
+        "SQLAlchemy",
+        "PostgreSQL",
+        "Docker",
+        "pytest",
+        "httpx",
+        "Uvicorn"
+      ],
+      "techMetrics": {
+        "predictedCount": 8,
+        "groundTruthCount": 8,
+        "matched": [
+          "Python",
+          "FastAPI",
+          "SQLAlchemy",
+          "PostgreSQL",
+          "Docker",
+          "pytest",
+          "httpx",
+          "Uvicorn"
+        ],
+        "hallucinated": [],
+        "missing": [],
+        "precisionPct": 100,
+        "recallPct": 100,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Developing and testing an asynchronous API with FastAPI, SQLAlchemy, databases, and Pytest running via Docker.",
+      "cvHighlights": [
+        "Engineered an asynchronous RESTful API using FastAPI and Uvicorn to deliver high-performance endpoint handling and automatic OpenAPI documentation generation.",
+        "Integrated asynchronous database connectivity with SQLAlchemy, databases, and asyncpg for non-blocking PostgreSQL operations.",
+        "Configured containerized multi-service development environments utilizing Docker and Docker Compose for consistent local deployment.",
+        "Implemented comprehensive automated testing suites utilizing Pytest and HTTPX to ensure reliable API endpoints and robust code quality."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "src/requirements.txt",
+        "src/app/main.py"
+      ],
+      "confidenceScore": 0.95
+    },
+    {
+      "id": "REPO-06",
+      "fullName": "miguelgrinberg/microblog",
+      "category": "Python",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "a975ef64864354867c88e0ed3a17ba7d17dca752",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 5898,
+      "promptTokens": 7810,
+      "completionTokens": 759,
+      "totalTokens": 8569,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 4,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Python",
+        "HTML",
+        "Mako",
+        "Shell",
+        "Flask",
+        "SQLAlchemy",
+        "Alembic",
+        "PostgreSQL",
+        "MySQL",
+        "Redis",
+        "Gunicorn",
+        "Jinja2",
+        "Elasticsearch",
+        "WTForms",
+        "JWT",
+        "Click",
+        "Requests",
+        "Rich",
+        "RQ",
+        "Docker"
+      ],
+      "predictedTech": [
+        "Python",
+        "Flask",
+        "SQLAlchemy",
+        "Alembic",
+        "Redis",
+        "rq",
+        "elasticsearch",
+        "Docker",
+        "gunicorn"
+      ],
+      "techMetrics": {
+        "predictedCount": 9,
+        "groundTruthCount": 20,
+        "matched": [
+          "Python",
+          "Flask",
+          "SQLAlchemy",
+          "Alembic",
+          "Redis",
+          "rq",
+          "elasticsearch",
+          "Docker",
+          "gunicorn"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "HTML",
+          "Mako",
+          "Shell",
+          "PostgreSQL",
+          "MySQL",
+          "Jinja2",
+          "WTForms",
+          "JWT",
+          "Click",
+          "Requests",
+          "Rich"
+        ],
+        "precisionPct": 100,
+        "recallPct": 45,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "A feature-rich microblogging web application developed for the 2024 Edition of Miguel Grinberg's Flask Mega-Tutorial series.",
+      "cvHighlights": [
+        "Architected a modular Flask application using blueprints, application factory pattern, and SQLAlchemy ORM for scalable user management and posting workflows.",
+        "Integrated Redis and RQ (Redis Queue) to process asynchronous background tasks and email notifications reliably without blocking main web threads.",
+        "Configured Elasticsearch integration to power fast, scalable full-text search capabilities across microblog posts.",
+        "Implemented internationalization support with Flask-Babel and secure user authentication via Flask-Login and token-based REST APIs."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "requirements.txt",
+        "app/__init__.py"
+      ],
+      "confidenceScore": 0.95
+    },
+    {
+      "id": "REPO-07",
+      "fullName": "gothinkster/django-realworld-example-app",
+      "category": "Python",
+      "hasReadme": true,
+      "defaultBranch": "master",
+      "commitSha": "29c9d42831fa0cfc5a4aa7561f674396eacf20a2",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 5505,
+      "promptTokens": 3890,
+      "completionTokens": 643,
+      "totalTokens": 4533,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 2,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Python",
+        "Django",
+        "Django REST Framework",
+        "JWT"
+      ],
+      "predictedTech": [
+        "Python",
+        "Django",
+        "PyJWT",
+        "django-cors-middleware",
+        "django-extensions"
+      ],
+      "techMetrics": {
+        "predictedCount": 5,
+        "groundTruthCount": 4,
+        "matched": [
+          "Python",
+          "Django",
+          "PyJWT"
+        ],
+        "hallucinated": [
+          "django-cors-middleware",
+          "django-extensions"
+        ],
+        "missing": [
+          "Django REST Framework"
+        ],
+        "precisionPct": 60,
+        "recallPct": 75,
+        "hallucinationRatePct": 40
+      },
+      "oneLineSummary": "Exemplary Django REST Framework backend application adhering to the RealWorld API specification for CRUD, authentication, and advanced patterns.",
+      "cvHighlights": [
+        "Engineered a production-ready Django REST Framework backend adhering strictly to the RealWorld API specification for seamless frontend integration.",
+        "Implemented modular app architecture separating authentication, user profiles, and article management to improve code maintainability and testability.",
+        "Secured API endpoints using token-based authentication via PyJWT and configured cross-origin resource sharing with django-cors-middleware."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "requirements.txt",
+        "conduit/urls.py"
+      ],
+      "confidenceScore": 1
+    },
+    {
+      "id": "REPO-08",
+      "fullName": "pallets/click",
+      "category": "Python",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 6726,
+      "promptTokens": 11740,
+      "completionTokens": 826,
+      "totalTokens": 12566,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 4,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Python",
+        "Shell",
+        "pytest",
+        "mypy",
+        "Pyright",
+        "Ruff",
+        "Sphinx",
+        "tox",
+        "flit"
+      ],
+      "predictedTech": [
+        "Python",
+        "pytest",
+        "mypy",
+        "pyright",
+        "ruff",
+        "tox",
+        "sphinx",
+        "Shell"
+      ],
+      "techMetrics": {
+        "predictedCount": 8,
+        "groundTruthCount": 9,
+        "matched": [
+          "Python",
+          "pytest",
+          "mypy",
+          "pyright",
+          "ruff",
+          "tox",
+          "sphinx",
+          "Shell"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "flit"
+        ],
+        "precisionPct": 100,
+        "recallPct": 88.89,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Click is a Python package for creating beautiful command line interfaces in a composable way with as little code as necessary.",
+      "cvHighlights": [
+        "Engineered and maintained a leading Python CLI toolkit utilized across thousands of production packages, implementing arbitrary subcommand nesting and automatic help documentation generation.",
+        "Designed and implemented robust type-checking, linting, and formatting pipelines using Mypy, Pyright, and Ruff with tox automation to guarantee high code quality and strict type safety.",
+        "Built comprehensive testing suites utilizing Pytest and pytest-xdist/pytest-randomly to detect race conditions, test pollution, and ensure reliable multi-version Python compatibility.",
+        "Integrated dynamic shell completion, advanced terminal UI styling utilities, and lazy loading mechanisms to optimize performance for large command-line applications."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "pyproject.toml"
+      ],
+      "confidenceScore": 0.98
+    },
+    {
+      "id": "REPO-09",
+      "fullName": "NTH236/SpingBoot",
+      "category": "Java",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "3bc7620bbab4bc58e956a22fe721482b5817dbf5",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ provider request failed (HTTP 400): Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details."
+      ],
+      "latencyMs": 812,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Java",
+        "Shell",
+        "Maven",
+        "Spring Boot",
+        "Spring Data JPA",
+        "MySQL",
+        "H2",
+        "Lombok",
+        "JWT",
+        "SpringDoc OpenAPI"
+      ],
+      "predictedTech": [
+        "Java",
+        "Shell",
+        "Maven",
+        "Spring Boot"
+      ],
+      "techMetrics": {
+        "predictedCount": 4,
+        "groundTruthCount": 10,
+        "matched": [
+          "Java",
+          "Shell",
+          "Maven",
+          "Spring Boot"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Spring Data JPA",
+          "MySQL",
+          "H2",
+          "Lombok",
+          "JWT",
+          "SpringDoc OpenAPI"
+        ],
+        "precisionPct": 100,
+        "recallPct": 40,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Practice With SOA Architech",
+      "cvHighlights": [
+        "Engineered SpingBoot using Java, Shell, Maven, Spring Boot with verified dependencies grounded in repository source manifests.",
+        "Delivered core project functionality: Practice With SOA Architech",
+        "Documented project scope and workflows (SOA Architecture System: Auth Service & Product Service Dự án này đã được cấu trúc lại hoàn toàn theo Kiến trúc Hướng...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "pom.xml"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-10",
+      "fullName": "NTH236/alphabot",
+      "category": "Java",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "f28c5124802c731e48d8514ab442eac0b28fd9b6",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 5639,
+      "promptTokens": 5287,
+      "completionTokens": 918,
+      "totalTokens": 6205,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 5,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Java",
+        "Maven",
+        "JDA",
+        "dotenv-java"
+      ],
+      "predictedTech": [
+        "Java",
+        "Maven",
+        "JDA",
+        "dotenv-java"
+      ],
+      "techMetrics": {
+        "predictedCount": 4,
+        "groundTruthCount": 4,
+        "matched": [
+          "Java",
+          "Maven",
+          "JDA",
+          "dotenv-java"
+        ],
+        "hallucinated": [],
+        "missing": [],
+        "precisionPct": 100,
+        "recallPct": 100,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "An intelligent self-hosted Discord bot built with Java 21, JDA v5, and local Llama 3.2 via Ollama, featuring an extensible command response chain.",
+      "cvHighlights": [
+        "Developed a robust Discord bot in Java 21 utilizing JDA v5 and event-driven architecture to process guild and direct message events securely.",
+        "Integrated a local LLM brain (`BrainService`) via Ollama HTTP API endpoints to handle dynamic prompt generation without external cloud API dependencies.",
+        "Implemented the Chain of Responsibility and Strategy patterns (`ResponseDispatcher`, `IResponse`) to decouple static commands (`info`, `exit`) from AI catch-all fallback handlers."
+      ],
+      "evidenceFiles": [
+        "pom.xml",
+        "README.md"
+      ],
+      "confidenceScore": 0.95
+    },
+    {
+      "id": "REPO-11",
+      "fullName": "NTH236/order-management",
+      "category": "Java",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "7042a5d66af3d99033970724e1aa95dd944db07b",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ provider request failed (HTTP 400): Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details."
+      ],
+      "latencyMs": 1230,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Java",
+        "Shell",
+        "Batchfile",
+        "Maven",
+        "Spring Boot",
+        "Spring Data JPA",
+        "H2",
+        "Lombok",
+        "JWT",
+        "SpringDoc OpenAPI"
+      ],
+      "predictedTech": [
+        "Java",
+        "Shell",
+        "Maven",
+        "Spring Boot"
+      ],
+      "techMetrics": {
+        "predictedCount": 4,
+        "groundTruthCount": 10,
+        "matched": [
+          "Java",
+          "Shell",
+          "Maven",
+          "Spring Boot"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Batchfile",
+          "Spring Data JPA",
+          "H2",
+          "Lombok",
+          "JWT",
+          "SpringDoc OpenAPI"
+        ],
+        "precisionPct": 100,
+        "recallPct": 40,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Hệ Thống Quản Lý Đơn Hàng (Order Management System) - Kiến Trúc SOA Bài Thực Hành Số 4: Xây dựng dịch vụ quản lý đơn hàng (Order Management) Kiến trúc: Servi...",
+      "cvHighlights": [
+        "Engineered Order Management using Java, Shell, Maven, Spring Boot with verified dependencies grounded in repository source manifests.",
+        "Structured codebase on branch main supporting maintainable development and reproducible setup.",
+        "Documented project scope and workflows (Hệ Thống Quản Lý Đơn Hàng (Order Management System) - Kiến Trúc SOA Bài Thực Hành Số 4: Xây dựng dịch vụ quản lý đơn...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "pom.xml"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-12",
+      "fullName": "spring-projects/spring-petclinic",
+      "category": "Java",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ API rate limit or quota exceeded."
+      ],
+      "latencyMs": 911,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Java",
+        "HTML",
+        "CSS",
+        "Maven",
+        "Gradle",
+        "Spring Boot",
+        "Spring Data JPA",
+        "Thymeleaf",
+        "H2",
+        "MySQL",
+        "PostgreSQL",
+        "Caffeine",
+        "Bootstrap",
+        "Testcontainers",
+        "JUnit",
+        "Docker"
+      ],
+      "predictedTech": [
+        "Java",
+        "HTML",
+        "CSS",
+        "Docker",
+        "Maven",
+        "Spring Boot",
+        "Spring Data JPA",
+        "MySQL",
+        "PostgreSQL"
+      ],
+      "techMetrics": {
+        "predictedCount": 9,
+        "groundTruthCount": 16,
+        "matched": [
+          "Java",
+          "HTML",
+          "CSS",
+          "Docker",
+          "Maven",
+          "Spring Boot",
+          "Spring Data JPA",
+          "MySQL",
+          "PostgreSQL"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Gradle",
+          "Thymeleaf",
+          "H2",
+          "Caffeine",
+          "Bootstrap",
+          "Testcontainers",
+          "JUnit"
+        ],
+        "precisionPct": 100,
+        "recallPct": 56.25,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "A sample Spring-based application",
+      "cvHighlights": [
+        "Engineered Spring Petclinic using Java, HTML, CSS, Docker with verified dependencies grounded in repository source manifests.",
+        "Delivered core project functionality: A sample Spring-based application",
+        "Documented project scope and workflows (Spring PetClinic Sample Application Understanding the Spring Petclinic application with a few diagrams See the presen...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "docker-compose.yml",
+        "pom.xml"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-13",
+      "fullName": "realworld-apps/golang-gin-realworld-example-app",
+      "category": "Go/Rust/Docker",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "de2be2ab883217c609a22b3872f200d9fad9cfb9",
+      "providerUsed": "GEMINI",
+      "modelId": "gemini-3.5-flash-lite",
+      "fallbackTriggered": false,
+      "fallbackReasons": [],
+      "latencyMs": 6041,
+      "promptTokens": 7872,
+      "completionTokens": 827,
+      "totalTokens": 8699,
+      "toolCallsCount": 2,
+      "ungroundedFilteredCount": 7,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Go",
+        "Shell",
+        "Gin",
+        "GORM",
+        "SQLite",
+        "JWT",
+        "Testify"
+      ],
+      "predictedTech": [
+        "Go",
+        "Gin",
+        "GORM",
+        "Shell"
+      ],
+      "techMetrics": {
+        "predictedCount": 4,
+        "groundTruthCount": 7,
+        "matched": [
+          "Go",
+          "Gin",
+          "GORM",
+          "Shell"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "SQLite",
+          "JWT",
+          "Testify"
+        ],
+        "precisionPct": 100,
+        "recallPct": 57.14,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Exemplary full-stack RealWorld backend implementation built with Go and Gin, featuring robust CRUD, authentication, and GORM integration.",
+      "cvHighlights": [
+        "Engineered a high-performance RESTful API adhering to the RealWorld specification using Go and Gin, handling complex CRUD operations, authentication, and pagination.",
+        "Modernized core dependencies to Go 1.21+, GORM v2, and JWT v5, ensuring enhanced security posture, CVE mitigation, and long-term production maintainability.",
+        "Achieved 90.0% overall test coverage across core modules (articles, users, common) backed by automated CI pipelines and rigorous API spec test suites.",
+        "Designed a clean modular domain structure with robust middleware authentication, custom validation logic, and efficient SQLite data persistence via GORM."
+      ],
+      "evidenceFiles": [
+        "go.mod",
+        "readme.md",
+        "hello.go"
+      ],
+      "confidenceScore": 1
+    },
+    {
+      "id": "REPO-14",
+      "fullName": "tokio-rs/mini-redis",
+      "category": "Go/Rust/Docker",
+      "hasReadme": true,
+      "defaultBranch": "master",
+      "commitSha": "3d93b42bc363220f85af4fc9e1bebd35b588a4a3",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ API rate limit or quota exceeded."
+      ],
+      "latencyMs": 1232,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Rust",
+        "Tokio",
+        "Clap",
+        "Tracing",
+        "OpenTelemetry"
+      ],
+      "predictedTech": [
+        "Rust",
+        "Clap",
+        "Tokio"
+      ],
+      "techMetrics": {
+        "predictedCount": 3,
+        "groundTruthCount": 5,
+        "matched": [
+          "Rust",
+          "Clap",
+          "Tokio"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Tracing",
+          "OpenTelemetry"
+        ],
+        "precisionPct": 100,
+        "recallPct": 60,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Incomplete Redis client and server implementation using Tokio - for learning purposes only",
+      "cvHighlights": [
+        "Engineered Mini Redis using Rust, Clap, Tokio with verified dependencies grounded in repository source manifests.",
+        "Delivered core project functionality: Incomplete Redis client and server implementation using Tokio - for learning purposes only",
+        "Documented project scope and workflows (mini-redis mini-redis is an incomplete, idiomatic implementation of a Redis client and server built with Tokio. The i...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "Cargo.toml"
+      ],
+      "confidenceScore": 0.5
+    },
+    {
+      "id": "REPO-15",
+      "fullName": "dockersamples/example-voting-app",
+      "category": "Go/Rust/Docker",
+      "hasReadme": true,
+      "defaultBranch": "main",
+      "commitSha": "63e9150ca17af4ed05880d4245e486481f73fcb4",
+      "providerUsed": "RULE_FALLBACK",
+      "modelId": "deterministic-rule-parser",
+      "fallbackTriggered": true,
+      "fallbackReasons": [
+        "GEMINI failed: GEMINI provider request failed (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "GROQ failed: GROQ API rate limit or quota exceeded."
+      ],
+      "latencyMs": 1209,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "toolCallsCount": 1,
+      "ungroundedFilteredCount": 0,
+      "schemaValid": true,
+      "readmeCompletenessPct": 100,
+      "readmeSectionsCompleted": 5,
+      "readmeSectionsTotal": 5,
+      "hasBalancedCodeFences": true,
+      "hasValidGfmTables": true,
+      "groundTruthTech": [
+        "Docker",
+        "Kubernetes",
+        "Python",
+        "Flask",
+        "Gunicorn",
+        "Redis",
+        "JavaScript",
+        "Node.js",
+        "Express.js",
+        "PostgreSQL",
+        "Socket.IO",
+        "C#",
+        "HTML",
+        "CSS",
+        "Shell"
+      ],
+      "predictedTech": [
+        "C#",
+        "CSS",
+        "JavaScript",
+        "HTML",
+        "Docker",
+        "Python",
+        "Shell"
+      ],
+      "techMetrics": {
+        "predictedCount": 7,
+        "groundTruthCount": 15,
+        "matched": [
+          "C#",
+          "CSS",
+          "JavaScript",
+          "HTML",
+          "Docker",
+          "Python",
+          "Shell"
+        ],
+        "hallucinated": [],
+        "missing": [
+          "Kubernetes",
+          "Flask",
+          "Gunicorn",
+          "Redis",
+          "Node.js",
+          "Express.js",
+          "PostgreSQL",
+          "Socket.IO"
+        ],
+        "precisionPct": 100,
+        "recallPct": 46.67,
+        "hallucinationRatePct": 0
+      },
+      "oneLineSummary": "Example distributed app composed of multiple containers for Docker, Compose, Swarm, and Kubernetes",
+      "cvHighlights": [
+        "Engineered Example Voting App using C#, CSS, JavaScript, HTML with verified dependencies grounded in repository source manifests.",
+        "Delivered core project functionality: Example distributed app composed of multiple containers for Docker, Compose, Swarm, and Kubernetes",
+        "Documented project scope and workflows (Example Voting App A simple distributed application running across multiple Docker containers. Getting started Downlo...) for developer onboarding."
+      ],
+      "evidenceFiles": [
+        "README.md",
+        "docker-compose.yml"
+      ],
+      "confidenceScore": 0.5
+    }
+  ],
+  "pdfChecks": [
+    {
+      "profileId": "CV-01",
+      "profileName": "Vietnamese Full-Stack Student (Diacritics)",
+      "repoIds": [
+        "REPO-01",
+        "REPO-02",
+        "REPO-03"
+      ],
+      "sizeBytes": 44743,
+      "latencyMs": 423,
+      "hasPdfMagicHeader": true,
+      "withinSizeLimit": true,
+      "withinLatencyLimit": true,
+      "pdftotextPassed": true,
+      "extractedTextLength": 2360,
+      "pageCount": 1,
+      "expectedMarkersFound": true,
+      "passed": true
+    },
+    {
+      "profileId": "CV-02",
+      "profileName": "Python Backend & API Intern",
+      "repoIds": [
+        "REPO-05",
+        "REPO-06",
+        "REPO-07"
+      ],
+      "sizeBytes": 40220,
+      "latencyMs": 108,
+      "hasPdfMagicHeader": true,
+      "withinSizeLimit": true,
+      "withinLatencyLimit": true,
+      "pdftotextPassed": true,
+      "extractedTextLength": 2476,
+      "pageCount": 1,
+      "expectedMarkersFound": true,
+      "passed": true
+    },
+    {
+      "profileId": "CV-03",
+      "profileName": "Java Enterprise & Microservices Fresher",
+      "repoIds": [
+        "REPO-09",
+        "REPO-10",
+        "REPO-11"
+      ],
+      "sizeBytes": 41152,
+      "latencyMs": 90,
+      "hasPdfMagicHeader": true,
+      "withinSizeLimit": true,
+      "withinLatencyLimit": true,
+      "pdftotextPassed": true,
+      "extractedTextLength": 2028,
+      "pageCount": 1,
+      "expectedMarkersFound": true,
+      "passed": true
+    },
+    {
+      "profileId": "CV-04",
+      "profileName": "Systems & DevOps Engineer",
+      "repoIds": [
+        "REPO-13",
+        "REPO-14",
+        "REPO-15"
+      ],
+      "sizeBytes": 40829,
+      "latencyMs": 90,
+      "hasPdfMagicHeader": true,
+      "withinSizeLimit": true,
+      "withinLatencyLimit": true,
+      "pdftotextPassed": true,
+      "extractedTextLength": 2239,
+      "pageCount": 1,
+      "expectedMarkersFound": true,
+      "passed": true
+    },
+    {
+      "profileId": "CV-05",
+      "profileName": "Polyglot 6-Project Stress Profile (1-Page Fit)",
+      "repoIds": [
+        "REPO-01",
+        "REPO-02",
+        "REPO-03",
+        "REPO-04",
+        "REPO-05",
+        "REPO-06"
+      ],
+      "sizeBytes": 45452,
+      "latencyMs": 131,
+      "hasPdfMagicHeader": true,
+      "withinSizeLimit": true,
+      "withinLatencyLimit": true,
+      "pdftotextPassed": true,
+      "extractedTextLength": 3550,
+      "pageCount": 1,
+      "expectedMarkersFound": true,
+      "passed": true
+    }
+  ]
+}
