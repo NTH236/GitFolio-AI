@@ -17,6 +17,7 @@
     "test:e2e:prod": "tsx tests/e2e/prod-live.e2e.ts",
     "test:e2e:local": "tsx tests/e2e/local-full.e2e.ts",
     "test:e2e": "pnpm test:e2e:prod && pnpm test:e2e:local",
+    "eval:benchmark": "tsx tests/eval/benchmark-15-repos.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
