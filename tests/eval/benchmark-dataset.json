@@ -1,0 +1,432 @@
+[
+  {
+    "id": "REPO-01",
+    "owner": "NTH236",
+    "repo": "GitFolio-AI",
+    "fullName": "NTH236/GitFolio-AI",
+    "category": "TypeScript/JS",
+    "hasReadme": false,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "TypeScript",
+      "JavaScript",
+      "HTML",
+      "CSS",
+      "Python",
+      "Node.js",
+      "Next.js",
+      "React",
+      "Tailwind CSS",
+      "Prisma",
+      "PostgreSQL",
+      "Zod",
+      "Auth.js",
+      "Lucide React",
+      "Vercel AI SDK",
+      "Google Gemini API",
+      "Groq API",
+      "Octokit",
+      "React PDF",
+      "React Markdown",
+      "shadcn/ui",
+      "Vitest",
+      "Playwright",
+      "ESLint",
+      "Prettier",
+      "Docker"
+    ],
+    "groundTruthEvidence": [
+      "package.json",
+      "prisma/schema.prisma",
+      "Dockerfile",
+      "docker-compose.yml",
+      "GitHub languages"
+    ],
+    "notes": "Capstone Next.js 15 + Prisma + PostgreSQL + AI SDK + Docker repository with no root README.md on main."
+  },
+  {
+    "id": "REPO-02",
+    "owner": "nestjs",
+    "repo": "typescript-starter",
+    "fullName": "nestjs/typescript-starter",
+    "category": "TypeScript/JS",
+    "hasReadme": true,
+    "defaultBranch": "master",
+    "groundTruthTech": [
+      "TypeScript",
+      "Node.js",
+      "NestJS",
+      "Express.js",
+      "RxJS",
+      "Vitest",
+      "Supertest",
+      "Prettier",
+      "Oxlint"
+    ],
+    "groundTruthEvidence": [
+      "package.json",
+      "GitHub languages"
+    ],
+    "notes": "Official concise NestJS TypeScript starter using Express adapter, RxJS, Vitest, Supertest, Oxlint, and Prettier."
+  },
+  {
+    "id": "REPO-03",
+    "owner": "gothinkster",
+    "repo": "node-express-realworld-example-app",
+    "fullName": "gothinkster/node-express-realworld-example-app",
+    "category": "TypeScript/JS",
+    "hasReadme": true,
+    "defaultBranch": "master",
+    "groundTruthTech": [
+      "TypeScript",
+      "JavaScript",
+      "Node.js",
+      "Express.js",
+      "Prisma",
+      "PostgreSQL",
+      "Axios",
+      "JWT",
+      "Jest",
+      "ESLint",
+      "Prettier",
+      "Nx",
+      "esbuild",
+      "Docker"
+    ],
+    "groundTruthEvidence": [
+      "package.json",
+      "src/prisma/schema.prisma",
+      "Dockerfile",
+      "GitHub languages"
+    ],
+    "notes": "RealWorld Express + TypeScript + Prisma + PostgreSQL API backend with Nx workspace and Docker image."
+  },
+  {
+    "id": "REPO-04",
+    "owner": "vercel",
+    "repo": "nextjs-postgres-auth-starter",
+    "fullName": "vercel/nextjs-postgres-auth-starter",
+    "category": "TypeScript/JS",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "TypeScript",
+      "JavaScript",
+      "CSS",
+      "Node.js",
+      "Next.js",
+      "React",
+      "Drizzle ORM",
+      "Auth.js",
+      "PostgreSQL",
+      "Tailwind CSS",
+      "PostCSS",
+      "ESLint"
+    ],
+    "groundTruthEvidence": [
+      "package.json",
+      "GitHub languages"
+    ],
+    "notes": "Concise Next.js App Router authentication starter backed by Drizzle ORM, Auth.js, PostgreSQL, and Tailwind CSS."
+  },
+  {
+    "id": "REPO-05",
+    "owner": "testdrivenio",
+    "repo": "fastapi-crud-async",
+    "fullName": "testdrivenio/fastapi-crud-async",
+    "category": "Python",
+    "hasReadme": true,
+    "defaultBranch": "master",
+    "groundTruthTech": [
+      "Python",
+      "FastAPI",
+      "Uvicorn",
+      "SQLAlchemy",
+      "PostgreSQL",
+      "pytest",
+      "HTTPX",
+      "Docker"
+    ],
+    "groundTruthEvidence": [
+      "src/requirements.txt",
+      "src/Dockerfile",
+      "docker-compose.yml",
+      "GitHub languages"
+    ],
+    "notes": "Async FastAPI + SQLAlchemy + PostgreSQL + Docker Compose CRUD backend with a minimal 499-byte README."
+  },
+  {
+    "id": "REPO-06",
+    "owner": "miguelgrinberg",
+    "repo": "microblog",
+    "fullName": "miguelgrinberg/microblog",
+    "category": "Python",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Python",
+      "HTML",
+      "Mako",
+      "Shell",
+      "Flask",
+      "SQLAlchemy",
+      "Alembic",
+      "PostgreSQL",
+      "MySQL",
+      "Redis",
+      "Gunicorn",
+      "Jinja2",
+      "Elasticsearch",
+      "WTForms",
+      "JWT",
+      "Click",
+      "Requests",
+      "Rich",
+      "RQ",
+      "Docker"
+    ],
+    "groundTruthEvidence": [
+      "requirements.txt",
+      "Dockerfile",
+      "GitHub languages"
+    ],
+    "notes": "Flask Mega-Tutorial web application with SQLAlchemy, Alembic, Redis, Docker, and a minimal 621-byte README."
+  },
+  {
+    "id": "REPO-07",
+    "owner": "gothinkster",
+    "repo": "django-realworld-example-app",
+    "fullName": "gothinkster/django-realworld-example-app",
+    "category": "Python",
+    "hasReadme": true,
+    "defaultBranch": "master",
+    "groundTruthTech": [
+      "Python",
+      "Django",
+      "Django REST Framework",
+      "JWT"
+    ],
+    "groundTruthEvidence": [
+      "requirements.txt",
+      "GitHub languages"
+    ],
+    "notes": "Concise Django + Django REST Framework + PyJWT backend implementing the RealWorld Conduit API spec."
+  },
+  {
+    "id": "REPO-08",
+    "owner": "pallets",
+    "repo": "click",
+    "fullName": "pallets/click",
+    "category": "Python",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Python",
+      "Shell",
+      "pytest",
+      "mypy",
+      "Pyright",
+      "Ruff",
+      "Sphinx",
+      "tox",
+      "flit"
+    ],
+    "groundTruthEvidence": [
+      "pyproject.toml",
+      "GitHub languages"
+    ],
+    "notes": "Pallets composable Python CLI toolkit configured with PEP 621 pyproject.toml, pytest, Ruff, mypy, and Sphinx."
+  },
+  {
+    "id": "REPO-09",
+    "owner": "NTH236",
+    "repo": "SpingBoot",
+    "fullName": "NTH236/SpingBoot",
+    "category": "Java",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Java",
+      "Shell",
+      "Maven",
+      "Spring Boot",
+      "Spring Data JPA",
+      "MySQL",
+      "H2",
+      "Lombok",
+      "JWT",
+      "SpringDoc OpenAPI"
+    ],
+    "groundTruthEvidence": [
+      "pom.xml",
+      "auth-service/pom.xml",
+      "product-service/pom.xml",
+      "GitHub languages"
+    ],
+    "notes": "Multi-module student Java 21 Spring Boot SOA project (auth-service and product-service) built with Maven."
+  },
+  {
+    "id": "REPO-10",
+    "owner": "NTH236",
+    "repo": "alphabot",
+    "fullName": "NTH236/alphabot",
+    "category": "Java",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Java",
+      "Maven",
+      "JDA",
+      "dotenv-java"
+    ],
+    "groundTruthEvidence": [
+      "pom.xml",
+      "GitHub languages"
+    ],
+    "notes": "Real student Java 21 Maven Discord bot built with JDA and dotenv-java (README.md present on main)."
+  },
+  {
+    "id": "REPO-11",
+    "owner": "NTH236",
+    "repo": "order-management",
+    "fullName": "NTH236/order-management",
+    "category": "Java",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Java",
+      "Shell",
+      "Batchfile",
+      "Maven",
+      "Spring Boot",
+      "Spring Data JPA",
+      "H2",
+      "Lombok",
+      "JWT",
+      "SpringDoc OpenAPI"
+    ],
+    "groundTruthEvidence": [
+      "pom.xml",
+      "auth-service/pom.xml",
+      "product-service/pom.xml",
+      "order-service/pom.xml",
+      "GitHub languages"
+    ],
+    "notes": "Multi-module student Java 21 Spring Boot SOA order management system with auth, product, and order microservices."
+  },
+  {
+    "id": "REPO-12",
+    "owner": "spring-projects",
+    "repo": "spring-petclinic",
+    "fullName": "spring-projects/spring-petclinic",
+    "category": "Java",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Java",
+      "HTML",
+      "CSS",
+      "Maven",
+      "Gradle",
+      "Spring Boot",
+      "Spring Data JPA",
+      "Thymeleaf",
+      "H2",
+      "MySQL",
+      "PostgreSQL",
+      "Caffeine",
+      "Bootstrap",
+      "Testcontainers",
+      "JUnit",
+      "Docker"
+    ],
+    "groundTruthEvidence": [
+      "pom.xml",
+      "build.gradle",
+      "docker-compose.yml",
+      "GitHub languages"
+    ],
+    "notes": "Official Spring Boot reference web application with Maven/Gradle builds, Spring Data JPA, Thymeleaf, and Docker Compose."
+  },
+  {
+    "id": "REPO-13",
+    "owner": "realworld-apps",
+    "repo": "golang-gin-realworld-example-app",
+    "fullName": "realworld-apps/golang-gin-realworld-example-app",
+    "category": "Go/Rust/Docker",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Go",
+      "Shell",
+      "Gin",
+      "GORM",
+      "SQLite",
+      "JWT",
+      "Testify"
+    ],
+    "groundTruthEvidence": [
+      "go.mod",
+      "GitHub languages"
+    ],
+    "notes": "RealWorld Conduit backend written in Go using Gin web framework, GORM, SQLite, JWT, and Testify."
+  },
+  {
+    "id": "REPO-14",
+    "owner": "tokio-rs",
+    "repo": "mini-redis",
+    "fullName": "tokio-rs/mini-redis",
+    "category": "Go/Rust/Docker",
+    "hasReadme": true,
+    "defaultBranch": "master",
+    "groundTruthTech": [
+      "Rust",
+      "Tokio",
+      "Clap",
+      "Tracing",
+      "OpenTelemetry"
+    ],
+    "groundTruthEvidence": [
+      "Cargo.toml",
+      "GitHub languages"
+    ],
+    "notes": "Idiomatic async Rust Redis client and server built on Tokio, Clap CLI, Tracing, and optional OpenTelemetry."
+  },
+  {
+    "id": "REPO-15",
+    "owner": "dockersamples",
+    "repo": "example-voting-app",
+    "fullName": "dockersamples/example-voting-app",
+    "category": "Go/Rust/Docker",
+    "hasReadme": true,
+    "defaultBranch": "main",
+    "groundTruthTech": [
+      "Docker",
+      "Kubernetes",
+      "Python",
+      "Flask",
+      "Gunicorn",
+      "Redis",
+      "JavaScript",
+      "Node.js",
+      "Express.js",
+      "PostgreSQL",
+      "Socket.IO",
+      "C#",
+      "HTML",
+      "CSS",
+      "Shell"
+    ],
+    "groundTruthEvidence": [
+      "docker-compose.yml",
+      "vote/requirements.txt",
+      "vote/Dockerfile",
+      "result/package.json",
+      "result/Dockerfile",
+      "worker/Dockerfile",
+      "GitHub languages"
+    ],
+    "notes": "Official Docker multi-container voting application combining Python/Flask, Node.js/Express/Socket.IO, .NET/C#, Redis, and PostgreSQL."
+  }
+]
+
