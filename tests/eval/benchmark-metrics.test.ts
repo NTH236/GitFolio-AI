@@ -335,8 +335,28 @@ describe("aggregateBenchmarkSummary & statistical helpers", () => {
     expect(failingBoundary.srsGateEvaluation.hallucinationRate.passed).toBe(false);
     expect(failingBoundary.srsGateEvaluation.readmeCompleteness.passed).toBe(false);
     expect(failingBoundary.srsGateEvaluation.avgTotalTokens.passed).toBe(false);
+    expect(failingBoundary.srsGateEvaluation.p95LatencyMs.passed).toBe(false);
     expect(failingBoundary.srsGateEvaluation.avgLatencyMs.passed).toBe(false);
     expect(failingBoundary.srsGateEvaluation.atsPdfReadability.passed).toBe(false);
+  });
+
+  it("enforces SRS NFR-01 p95 latency <= 15000ms even when mean latency is below 15000ms (BUG-09-01 regression)", () => {
+    const tailSpikeResults = Array.from({ length: 15 }, (_, index) =>
+      makeRepoResult({
+        id: `REPO-${String(index + 1).padStart(2, "0")}`,
+        providerUsed: "GEMINI",
+        latencyMs: index === 14 ? 30_000 : 1_000,
+        totalTokens: 1_200,
+      })
+    );
+    const summary = aggregateBenchmarkSummary(tailSpikeResults, [makePdfCheck()]);
+
+    expect(summary.avgLatencyMs).toBe(2933.33);
+    expect(summary.p95LatencyMs).toBe(30_000);
+    expect(summary.srsGateEvaluation.p95LatencyMs.observed).toBe(30_000);
+    expect(summary.srsGateEvaluation.p95LatencyMs.passed).toBe(false);
+    expect(summary.srsGateEvaluation.avgLatencyMs.observed).toBe(30_000);
+    expect(summary.srsGateEvaluation.avgLatencyMs.passed).toBe(false);
   });
 });
 
@@ -377,93 +397,128 @@ describe("benchmark runner offline helpers & strict PDF verification", () => {
     expect(parseOptionalPositiveIntEnv("0", 15)).toBeNull();
     expect(parseOptionalPositiveIntEnv("-3", 15)).toBeNull();
     expect(parseOptionalPositiveIntEnv("5", 15)).toBe(5);
+    expect(parseOptionalPositiveIntEnv("5abc", 15)).toBeNull();
     expect(parseOptionalPositiveIntEnv("99", 15)).toBe(15);
 
     expect(parseNonNegativeIntEnv(undefined, 7000)).toBe(7000);
     expect(parseNonNegativeIntEnv("0", 7000)).toBe(0);
     expect(parseNonNegativeIntEnv("-10", 7000)).toBe(7000);
+    expect(parseNonNegativeIntEnv("2500ms", 7000)).toBe(7000);
     expect(parseNonNegativeIntEnv("2500", 7000)).toBe(2500);
   });
 
-  it("builds 5 valid CV profiles including Vietnamese diacritics and verifies real offline ATS PDF", async () => {
-    const sampleResults = [
-      makeRepoResult({ id: "REPO-01", fullName: "NTH236/GitFolio-AI", category: "TypeScript/JS" }),
-      makeRepoResult({ id: "REPO-05", fullName: "testdrivenio/fastapi-crud-async", category: "Python", predictedTech: ["Python", "FastAPI", "PostgreSQL", "Docker"] }),
-      makeRepoResult({ id: "REPO-09", fullName: "NTH236/SpingBoot", category: "Java", predictedTech: ["Java", "Spring Boot", "Maven", "MySQL"] }),
-      makeRepoResult({ id: "REPO-14", fullName: "tokio-rs/mini-redis", category: "Go/Rust/Docker", predictedTech: ["Rust", "Tokio", "Clap"] }),
-    ];
+  it(
+    "builds 5 valid CV profiles including Vietnamese diacritics and verifies real offline ATS PDF",
+    async () => {
+      const sampleResults = [
+        makeRepoResult({ id: "REPO-01", fullName: "NTH236/GitFolio-AI", category: "TypeScript/JS" }),
+        makeRepoResult({
+          id: "REPO-05",
+          fullName: "testdrivenio/fastapi-crud-async",
+          category: "Python",
+          predictedTech: ["Python", "FastAPI", "PostgreSQL", "Docker"],
+        }),
+        makeRepoResult({
+          id: "REPO-09",
+          fullName: "NTH236/SpingBoot",
+          category: "Java",
+          predictedTech: ["Java", "Spring Boot", "Maven", "MySQL"],
+        }),
+        makeRepoResult({
+          id: "REPO-14",
+          fullName: "tokio-rs/mini-redis",
+          category: "Go/Rust/Docker",
+          predictedTech: ["Rust", "Tokio", "Clap"],
+        }),
+      ];
 
-    const profiles = buildFiveBenchmarkCvProfiles(sampleResults);
-    expect(profiles).toHaveLength(5);
-    expect(profiles[0]?.cvData.header.fullName).toBe("Nguyễn Văn Minh");
-    expect(profiles[0]?.cvData.education[0]?.institution).toContain("Đại học Công nghệ Thông tin");
+      const profiles = buildFiveBenchmarkCvProfiles(sampleResults);
+      expect(profiles).toHaveLength(5);
+      expect(profiles[0]?.cvData.header.fullName).toBe("Nguyễn Văn Minh");
+      expect(profiles[0]?.cvData.education[0]?.institution).toContain(
+        "Đại học Công nghệ Thông tin"
+      );
 
-    // Reject non-PDF buffer strictly (never false PASS)
-    const invalidCheck = verifyAtsPdfBuffer({
-      profileId: "CV-BAD",
-      profileName: "Invalid Buffer",
-      repoIds: ["REPO-01"],
-      pdfBuffer: Buffer.from("NOT_A_PDF", "utf8"),
-      latencyMs: 10,
-      expectedMarkers: ["NGUYỄN VĂN MINH"],
-      extractTextFn: () => "NGUYỄN VĂN MINH\f",
-    });
-    expect(invalidCheck.hasPdfMagicHeader).toBe(false);
-    expect(invalidCheck.passed).toBe(false);
+      // Reject non-PDF buffer strictly (never false PASS)
+      const invalidCheck = verifyAtsPdfBuffer({
+        profileId: "CV-BAD",
+        profileName: "Invalid Buffer",
+        repoIds: ["REPO-01"],
+        pdfBuffer: Buffer.from("NOT_A_PDF", "utf8"),
+        latencyMs: 10,
+        expectedMarkers: ["NGUYỄN VĂN MINH"],
+        extractTextFn: () => "NGUYỄN VĂN MINH\f",
+      });
+      expect(invalidCheck.hasPdfMagicHeader).toBe(false);
+      expect(invalidCheck.passed).toBe(false);
 
-    // Render Profile 1 offline and verify strict checks
-    const start = performance.now();
-    const pdfBuffer = await renderAtsResumePdfBuffer(profiles[0]!.cvData);
-    const latencyMs = Math.max(0, Math.round(performance.now() - start));
+      // Render Profile 1 offline and verify strict checks
+      const pdfBuffer = await renderAtsResumePdfBuffer(profiles[0]!.cvData);
 
-    // Missing pdftotext binary must NEVER fake PASS
-    const missingBinCheck = verifyAtsPdfBuffer({
-      profileId: "CV-NOBIN",
-      profileName: "Missing Binary Check",
-      repoIds: ["REPO-01"],
-      pdfBuffer,
-      latencyMs,
-      expectedMarkers: profiles[0]!.expectedMarkers,
-      extractTextFn: () => {
-        throw new Error("spawnSync pdftotext ENOENT");
-      },
-    });
-    expect(missingBinCheck.pdftotextPassed).toBe(false);
-    expect(missingBinCheck.passed).toBe(false);
+      // Missing pdftotext binary must NEVER fake PASS
+      const missingBinCheck = verifyAtsPdfBuffer({
+        profileId: "CV-NOBIN",
+        profileName: "Missing Binary Check",
+        repoIds: ["REPO-01"],
+        pdfBuffer,
+        latencyMs: 450,
+        expectedMarkers: profiles[0]!.expectedMarkers,
+        extractTextFn: () => {
+          throw new Error("spawnSync pdftotext ENOENT");
+        },
+      });
+      expect(missingBinCheck.pdftotextPassed).toBe(false);
+      expect(missingBinCheck.passed).toBe(false);
 
-    // 2-page PDF must fail strict 1-page ATS gate
-    const twoPageCheck = verifyAtsPdfBuffer({
-      profileId: "CV-2PAGE",
-      profileName: "Two Page Check",
-      repoIds: ["REPO-01"],
-      pdfBuffer,
-      latencyMs,
-      expectedMarkers: profiles[0]!.expectedMarkers,
-      extractTextFn: () => "NGUYỄN VĂN MINH Đại học Công nghệ Thông tin\fPage 2 overflow\f",
-    });
-    expect(twoPageCheck.pageCount).toBe(2);
-    expect(twoPageCheck.pdftotextPassed).toBe(false);
-    expect(twoPageCheck.passed).toBe(false);
+      // Latency > 3000ms must fail strict ATS latency limit
+      const slowCheck = verifyAtsPdfBuffer({
+        profileId: "CV-SLOW",
+        profileName: "Slow Render Check",
+        repoIds: ["REPO-01"],
+        pdfBuffer,
+        latencyMs: 3_001,
+        expectedMarkers: profiles[0]!.expectedMarkers,
+        extractTextFn: () => "NGUYỄN VĂN MINH Đại học Công nghệ Thông tin\f",
+      });
+      expect(slowCheck.withinLatencyLimit).toBe(false);
+      expect(slowCheck.passed).toBe(false);
 
-    // Real pdftotext verification when poppler-utils is installed on host
-    const hasPdftotext = !spawnSync("pdftotext", ["-v"], { encoding: "utf8" }).error;
-    const validCheck = verifyAtsPdfBuffer({
-      profileId: profiles[0]!.profileId,
-      profileName: profiles[0]!.profileName,
-      repoIds: profiles[0]!.cvData.projects.map((p) => p.repositoryId),
-      pdfBuffer,
-      latencyMs,
-      expectedMarkers: profiles[0]!.expectedMarkers,
-      ...(hasPdftotext
-        ? {}
-        : { extractTextFn: () => "NGUYỄN VĂN MINH Đại học Công nghệ Thông tin\f" }),
-    });
+      // 2-page PDF must fail strict 1-page ATS gate
+      const twoPageCheck = verifyAtsPdfBuffer({
+        profileId: "CV-2PAGE",
+        profileName: "Two Page Check",
+        repoIds: ["REPO-01"],
+        pdfBuffer,
+        latencyMs: 450,
+        expectedMarkers: profiles[0]!.expectedMarkers,
+        extractTextFn: () => "NGUYỄN VĂN MINH Đại học Công nghệ Thông tin\fPage 2 overflow\f",
+      });
+      expect(twoPageCheck.pageCount).toBe(2);
+      expect(twoPageCheck.pdftotextPassed).toBe(false);
+      expect(twoPageCheck.passed).toBe(false);
 
-    expect(validCheck.hasPdfMagicHeader).toBe(true);
-    expect(validCheck.withinSizeLimit).toBe(true);
-    expect(validCheck.pdftotextPassed).toBe(true);
-    expect(validCheck.pageCount).toBe(1);
-    expect(validCheck.expectedMarkersFound).toBe(true);
-    expect(validCheck.passed).toBe(true);
-  });
+      // Real pdftotext verification when poppler-utils is installed on host
+      const hasPdftotext = !spawnSync("pdftotext", ["-v"], { encoding: "utf8" }).error;
+      const validCheck = verifyAtsPdfBuffer({
+        profileId: profiles[0]!.profileId,
+        profileName: profiles[0]!.profileName,
+        repoIds: profiles[0]!.cvData.projects.map((p) => p.repositoryId),
+        pdfBuffer,
+        latencyMs: 450,
+        expectedMarkers: profiles[0]!.expectedMarkers,
+        ...(hasPdftotext
+          ? {}
+          : { extractTextFn: () => "NGUYỄN VĂN MINH Đại học Công nghệ Thông tin\f" }),
+      });
+
+      expect(validCheck.hasPdfMagicHeader).toBe(true);
+      expect(validCheck.withinSizeLimit).toBe(true);
+      expect(validCheck.withinLatencyLimit).toBe(true);
+      expect(validCheck.pdftotextPassed).toBe(true);
+      expect(validCheck.pageCount).toBe(1);
+      expect(validCheck.expectedMarkersFound).toBe(true);
+      expect(validCheck.passed).toBe(true);
+    },
+    15_000
+  );
 });

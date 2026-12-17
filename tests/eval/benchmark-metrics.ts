@@ -114,6 +114,7 @@ export interface BenchmarkSummary {
     zodValidity: SrsGateStatus;
     readmeCompleteness: SrsGateStatus;
     avgTotalTokens: SrsGateStatus;
+    p95LatencyMs: SrsGateStatus;
     avgLatencyMs: SrsGateStatus;
     atsPdfReadability: SrsGateStatus;
   };
@@ -125,6 +126,7 @@ export const SRS_BENCHMARK_THRESHOLDS = {
   minZodValidityPct: 98,
   minReadmeCompletenessPct: 80,
   maxAvgTotalTokens: 3000,
+  maxP95LatencyMs: 15_000,
   maxAvgLatencyMs: 15_000,
   minAtsPdfPassRatePct: 100,
 } as const;
@@ -514,14 +516,23 @@ export function aggregateBenchmarkSummary(
           avgTotalTokens !== null &&
           avgTotalTokens <= SRS_BENCHMARK_THRESHOLDS.maxAvgTotalTokens,
       },
-      avgLatencyMs: {
-        target: `<= ${SRS_BENCHMARK_THRESHOLDS.maxAvgLatencyMs} ms`,
-        observed: avgLatencyMs,
+      p95LatencyMs: {
+        target: `<= ${SRS_BENCHMARK_THRESHOLDS.maxP95LatencyMs} ms (p95)`,
+        observed: p95LatencyMs,
         unit: "ms",
         passed:
           llmRunCount > 0 &&
-          avgLatencyMs !== null &&
-          avgLatencyMs <= SRS_BENCHMARK_THRESHOLDS.maxAvgLatencyMs,
+          p95LatencyMs !== null &&
+          p95LatencyMs <= SRS_BENCHMARK_THRESHOLDS.maxP95LatencyMs,
+      },
+      avgLatencyMs: {
+        target: `<= ${SRS_BENCHMARK_THRESHOLDS.maxP95LatencyMs} ms (p95)`,
+        observed: p95LatencyMs,
+        unit: "ms",
+        passed:
+          llmRunCount > 0 &&
+          p95LatencyMs !== null &&
+          p95LatencyMs <= SRS_BENCHMARK_THRESHOLDS.maxP95LatencyMs,
       },
       atsPdfReadability: {
         target: `${SRS_BENCHMARK_THRESHOLDS.minAtsPdfPassRatePct}%`,

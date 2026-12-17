@@ -50,22 +50,24 @@ export function parseOptionalPositiveIntEnv(
   raw: string | undefined,
   maxAllowed?: number
 ): number | null {
-  if (!raw || !raw.trim()) {
+  const trimmed = raw?.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
     return null;
   }
-  const parsed = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
     return null;
   }
   return maxAllowed !== undefined ? Math.min(parsed, maxAllowed) : parsed;
 }
 
 export function parseNonNegativeIntEnv(raw: string | undefined, fallback: number): number {
-  if (!raw || !raw.trim()) {
+  const trimmed = raw?.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
     return fallback;
   }
-  const parsed = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(parsed) || parsed < 0) {
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
     return fallback;
   }
   return parsed;
