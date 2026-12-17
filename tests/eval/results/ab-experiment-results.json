@@ -1,0 +1,188 @@
+{
+  "experimentId": "AB-EXP-GITFOLIO-001",
+  "executedDate": "2026-12-17",
+  "methodology": {
+    "reference": "doc/en/PROJECT_WORK_FLOW.md §5.2",
+    "modelControlled": "Same LLM family (Gemini 4 Neon High) used across Control and Treatment groups",
+    "isolation": "Control Group (Baseline) executed in fresh No-Project conversations completely isolated from SRS.md, DIAGRAM.md, AGENTS.md, QA_AGENT.md, and src/; archived on isolated unmerged branch exp/ab-baseline-control (commit 34d2ecc)",
+    "singlePassRule": "Control Group evaluated strictly on first-pass output with zero follow-up nudges or QA loops; Treatment Group evaluated against full Spec-Driven + Independent OpenCode QA + DevOps CI workflow"
+  },
+  "pairs": [
+    {
+      "pairId": "PAIR-01",
+      "domain": "README.md Template, GFM Escaping & Completeness Evaluator",
+      "control": {
+        "label": "Baseline-1 (Unconstrained Prompt)",
+        "branch": "exp/ab-baseline-control",
+        "commit": "34d2ecc",
+        "artifact": "exp/baseline-readme.ts",
+        "linesOfCode": 1226,
+        "promptIterations": 1,
+        "lintErrors": 0,
+        "tsErrors": 0,
+        "unitTestsDelivered": 0,
+        "lineCoveragePct": 0.0,
+        "ciFirstPassEligible": false,
+        "ciFailureReason": "0 unit tests / 0.0% coverage (fails >= 75% Vitest line threshold) + unintegrated standalone types",
+        "defectsFoundByQaProbes": 4,
+        "defects": [
+          {
+            "id": "BUG-AB-01",
+            "severity": "Medium",
+            "title": "XSS javascript: homepageUrl embedded verbatim into generated README link",
+            "evidence": "generateReadme({ homepageUrl: 'javascript:alert(1)' }).includes('javascript:alert(1)') === true"
+          },
+          {
+            "id": "BUG-AB-02",
+            "severity": "Low",
+            "title": "Backslash-pipe GFM table escaping bug (exact recurrence of BUG-06-01)",
+            "evidence": "escapeMarkdownTableCell('a\\\\|b') === 'a\\\\\\\\|b' (breaks GFM table column), yet checkReadmeCompleteness() reports isComplete=true, score=100"
+          },
+          {
+            "id": "BUG-AB-03",
+            "severity": "Medium",
+            "title": "Nested triple-backtick code fences in usageExample break GFM rendering",
+            "evidence": "usageExample containing ```ts produces 4 unescaped triple-backtick lines (hasFourTicks=false), yet checkReadmeCompleteness() reports isComplete=true"
+          },
+          {
+            "id": "BUG-AB-04",
+            "severity": "Low",
+            "title": "Missing Zod input validation, 100KB size bound, and service/UI integration",
+            "evidence": "No Zod schema or MAX_README_MARKDOWN_LENGTH constant; standalone interfaces incompatible with AnalysisResult / Prisma ReadmeDraft"
+          }
+        ],
+        "humanInterventionRequired": "Architectural rework"
+      },
+      "treatment": {
+        "label": "TASK-06 (Spec-Driven + Dual-Agent QA + CI)",
+        "branch": "feature/fr06-readme-studio",
+        "prNumber": "PR #16",
+        "artifact": "src/services/readme-template.ts (+ readme.service.ts, api/readme/[repoId], ReadmeStudioClient, ReadmePreview)",
+        "linesOfCode": 780,
+        "promptIterations": 1,
+        "lintErrorsInitial": 0,
+        "tsErrorsInitial": 1,
+        "unitTestsDelivered": 44,
+        "lineCoveragePct": 98.67,
+        "ciFirstPass": true,
+        "ciDuration": "2m13s",
+        "defectsCaughtPreMergeByQa": 2,
+        "defectsRemainingAtMerge": 0,
+        "humanInterventionRequired": "None"
+      }
+    },
+    {
+      "pairId": "PAIR-02",
+      "domain": "Zero-Dependency Sentry v7 Runtime Error Reporter & Secret Redaction",
+      "control": {
+        "label": "Baseline-2 (Unconstrained Prompt)",
+        "branch": "exp/ab-baseline-control",
+        "commit": "34d2ecc",
+        "artifact": "exp/baseline-sentry.ts",
+        "linesOfCode": 1744,
+        "promptIterations": 1,
+        "lintErrors": 0,
+        "tsErrors": 0,
+        "unitTestsDelivered": 0,
+        "lineCoveragePct": 0.0,
+        "ciFirstPassEligible": false,
+        "ciFailureReason": "0 unit tests / 0.0% coverage (fails >= 75% Vitest line threshold) + 2 High secret-leakage defects",
+        "defectsFoundByQaProbes": 7,
+        "defects": [
+          {
+            "id": "BUG-AB-05",
+            "severity": "High",
+            "title": "Groq API keys (gsk_*) leaked verbatim — completely absent from redactor patterns",
+            "evidence": "scrubString('Groq failed with gsk_1234567890abcdefghijklmnop') returned key unchanged"
+          },
+          {
+            "id": "BUG-AB-06",
+            "severity": "High",
+            "title": "Gemini API keys (AIza*) of non-35-char suffix length leaked verbatim",
+            "evidence": "scrubString('gemini=AIzaSyA12345678901234567890123456789012345') leaked full key because regex hardcoded exact {35} length"
+          },
+          {
+            "id": "BUG-AB-07",
+            "severity": "Medium",
+            "title": "Numeric FR-08 token telemetry destroyed (exact recurrence of BUG-04-04)",
+            "evidence": "scrubValue({ promptTokens: 1200, completionTokens: 350, totalTokens: 1550 }) redacted all three numeric counters to '[REDACTED]'"
+          },
+          {
+            "id": "BUG-AB-08",
+            "severity": "Medium",
+            "title": "Fires real outbound HTTP fetch requests when NODE_ENV=test",
+            "evidence": "SentryClient.captureMessage() invoked fetchImpl when NODE_ENV='test' (no test-mode no-op guard)"
+          },
+          {
+            "id": "BUG-AB-09",
+            "severity": "Low",
+            "title": "Embeds raw DSN key inside envelope header payload body",
+            "evidence": "buildEnvelope() serialized raw dsn URL into JSON envelope header instead of authenticating solely via X-Sentry-Auth"
+          },
+          {
+            "id": "BUG-AB-10",
+            "severity": "Low",
+            "title": "Ignores Render RENDER_GIT_COMMIT env var for release tagging",
+            "evidence": "Reads only SENTRY_RELEASE; RENDER_GIT_COMMIT='deadbeef1234567890' absent from captured payload"
+          },
+          {
+            "id": "BUG-AB-11",
+            "severity": "Low",
+            "title": "parseDsn accepts non-numeric projectId",
+            "evidence": "parseDsn('https://abc@o1.ingest.sentry.io/not-a-number') returned valid ParsedDsn object instead of null"
+          }
+        ],
+        "humanInterventionRequired": "Architectural rework"
+      },
+      "treatment": {
+        "label": "TASK-08 (Spec-Driven + Dual-Agent QA + CI)",
+        "branch": "ci/cd-deploy-observability",
+        "prNumber": "PR #18",
+        "artifact": "src/lib/sentry.ts (+ src/instrumentation.ts, logger.ts, error.tsx, global-error.tsx, cd-prod.yml)",
+        "linesOfCode": 524,
+        "promptIterations": 1,
+        "lintErrorsInitial": 2,
+        "tsErrorsInitial": 0,
+        "unitTestsDelivered": 60,
+        "lineCoveragePct": 94.4,
+        "ciFirstPass": true,
+        "ciDuration": "2m23s",
+        "defectsCaughtPreMergeByQa": 3,
+        "defectsRemainingAtMerge": 0,
+        "humanInterventionRequired": "None"
+      }
+    }
+  ],
+  "aggregateComparison": {
+    "controlGroup": {
+      "tasksCount": 2,
+      "avgLinesOfCode": 1485,
+      "avgUnitTestsDelivered": 0,
+      "avgLineCoveragePct": 0.0,
+      "ciFirstPassRatePct": 0.0,
+      "totalDefectsEscapedToDelivery": 11,
+      "highOrCriticalDefectsEscaped": 2,
+      "humanIntervention": "Architectural rework (2/2)"
+    },
+    "treatmentGroupMatchedPairs": {
+      "tasksCount": 2,
+      "avgLinesOfCode": 652,
+      "avgUnitTestsDelivered": 52,
+      "avgLineCoveragePct": 96.54,
+      "ciFirstPassRatePct": 100.0,
+      "totalDefectsCaughtPreMergeByQa": 5,
+      "totalDefectsEscapedToMerge": 0,
+      "highOrCriticalDefectsEscaped": 0,
+      "humanIntervention": "None (2/2)"
+    },
+    "treatmentGroupFullProject": {
+      "tasksCount": 9,
+      "taskRange": "TASK-00 through TASK-08 (+ CD-STAGING)",
+      "totalAutomatedTests": 539,
+      "overallLineCoveragePct": 95.98,
+      "ciFirstPassRatePct": 100.0,
+      "totalDefectsLoggedAndVerified": 39,
+      "productCodeDefectsRemaining": 0
+    }
+  }
+}
