@@ -126,6 +126,32 @@ function getProviderBadgeMeta(
   };
 }
 
+const SKILL_BUCKET_CONFIG: ReadonlyArray<{
+  key: SkillCategory;
+  label: string;
+  placeholder: string;
+  examples: readonly string[];
+}> = [
+  {
+    key: "languages",
+    label: "Programming Languages",
+    placeholder: "e.g., TypeScript, Java, Python",
+    examples: ["TypeScript", "Java", "Python"],
+  },
+  {
+    key: "frameworks",
+    label: "Frameworks & Libraries",
+    placeholder: "e.g., Next.js, Spring Boot, React",
+    examples: ["Next.js", "Spring Boot", "React"],
+  },
+  {
+    key: "devopsAndDb",
+    label: "Databases, Infrastructure & Tools",
+    placeholder: "e.g., PostgreSQL, Docker, Maven",
+    examples: ["PostgreSQL", "Docker", "Maven"],
+  },
+];
+
 function makeClientItemId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -144,8 +170,11 @@ export function CvBuilderClient({
   const [isExporting, setIsExporting] = useState(false);
   const [reanalyzingRepoId, setReanalyzingRepoId] = useState<string | null>(null);
 
-  const [newSkillCategory, setNewSkillCategory] = useState<SkillCategory>("frameworks");
-  const [newSkillValue, setNewSkillValue] = useState("");
+  const [rowSkillInputs, setRowSkillInputs] = useState<Record<SkillCategory, string>>({
+    languages: "",
+    frameworks: "",
+    devopsAndDb: "",
+  });
   const [projectTagInputs, setProjectTagInputs] = useState<Record<string, string>>({});
   const [highlightDrafts, setHighlightDrafts] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -209,6 +238,20 @@ export function CvBuilderClient({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (saveState !== "unsaved" || typeof window === "undefined") {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [saveState]);
 
   const applyCvUpdate = useCallback(
     (updater: (prev: CvData) => CvData) => {
@@ -313,8 +356,8 @@ export function CvBuilderClient({
     }
   };
 
-  const handleAddSkill = () => {
-    const trimmed = newSkillValue.trim().slice(0, 60);
+  const handleAddSkill = (category: SkillCategory) => {
+    const trimmed = (rowSkillInputs[category] ?? "").trim().slice(0, 60);
     if (!trimmed) {
       return;
     }
@@ -324,7 +367,7 @@ export function CvBuilderClient({
         ...prev.skills.frameworks,
         ...prev.skills.devopsAndDb,
       ];
-      const current = prev.skills[newSkillCategory];
+      const current = prev.skills[category];
       if (
         allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase()) ||
         current.length >= 30
@@ -335,11 +378,11 @@ export function CvBuilderClient({
         ...prev,
         skills: {
           ...prev.skills,
-          [newSkillCategory]: [...current, trimmed],
+          [category]: [...current, trimmed],
         },
       };
     });
-    setNewSkillValue("");
+    setRowSkillInputs((prev) => ({ ...prev, [category]: "" }));
   };
 
   const handleRemoveSkill = (category: SkillCategory, skillToRemove: string) => {
@@ -594,13 +637,23 @@ export function CvBuilderClient({
           </span>
 
           <Button
-            variant="secondary"
+            variant={saveState === "unsaved" ? "primary" : "secondary"}
             size="sm"
             onClick={handleManualSave}
             disabled={saveState === "saving" || isResetting}
+            className={cn(
+              saveState === "unsaved" &&
+                "bg-amber-warning text-light-on-surface hover:bg-amber-warning/90 ring-2 ring-amber-warning/40"
+            )}
           >
+            {saveState === "unsaved" ? (
+              <span
+                className="w-2 h-2 rounded-full bg-light-on-surface animate-pulse shrink-0"
+                aria-hidden="true"
+              />
+            ) : null}
             <Save className="w-4 h-4" aria-hidden="true" />
-            <span>Save</span>
+            <span>{saveState === "unsaved" ? "Save Changes" : "Save"}</span>
           </Button>
 
           <Button
@@ -632,6 +685,29 @@ export function CvBuilderClient({
           </Button>
         </div>
       </header>
+
+      {/* Unsaved Reminder Banner */}
+      {saveState === "unsaved" ? (
+        <div
+          role="status"
+          data-testid="cv-unsaved-reminder"
+          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex flex-wrap items-center justify-between gap-sm text-on-warning-container"
+        >
+          <span className="font-label text-label-sm">
+            You have unsaved changes — click Save Changes so your edits are not lost.
+          </span>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleManualSave}
+            disabled={isResetting}
+          >
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Save Changes</span>
+          </Button>
+        </div>
+      ) : null}
 
       {/* Banners */}
       {errorBanner ? (
@@ -798,75 +874,107 @@ export function CvBuilderClient({
               <span>Aggregated Technical Skills</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
-            <div className="flex flex-col gap-md pt-lg">
-              {(
-                [
-                  { key: "languages", label: "Languages" },
-                  { key: "frameworks", label: "Frameworks" },
-                  { key: "devopsAndDb", label: "DevOps & DB" },
-                ] as const
-              ).map(({ key, label }) => (
-                <div key={key}>
-                  <span className="font-label text-label-sm text-light-on-surface-muted block mb-xs">
-                    {label}
-                  </span>
-                  <div className="flex flex-wrap gap-xs">
-                    {cvData.skills[key].length === 0 ? (
-                      <span className="font-body text-body-md text-light-on-surface-muted">
-                        None added yet
-                      </span>
-                    ) : (
-                      cvData.skills[key].map((skill) => (
-                        <span
-                          key={`${key}-${skill}`}
-                          className="inline-flex items-center gap-xs font-code text-code-sm px-sm py-xs rounded-xs bg-light-surface border border-light-outline text-light-on-surface"
-                        >
-                          <span>{skill}</span>
-                          <button
-                            type="button"
-                            aria-label={`Remove ${skill}`}
-                            onClick={() => handleRemoveSkill(key, skill)}
-                            className="text-light-on-surface-muted hover:text-light-error"
-                          >
-                            <X className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                        </span>
-                      ))
-                    )}
-                  </div>
+            <div className="flex flex-col gap-lg pt-lg">
+              {analyzedRepoCount === 0 &&
+              cvData.skills.languages.length === 0 &&
+              cvData.skills.frameworks.length === 0 &&
+              cvData.skills.devopsAndDb.length === 0 ? (
+                <div className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface-muted">
+                  Tip:{" "}
+                  <Link href="/dashboard" className="text-light-primary underline font-medium">
+                    Analyze GitHub repositories
+                  </Link>{" "}
+                  to auto-fill verified skills, or add your own directly in each row below.
                 </div>
-              ))}
+              ) : null}
 
-              <div className="flex flex-col sm:flex-row gap-xs pt-xs">
-                <select
-                  aria-label="Skill category"
-                  value={newSkillCategory}
-                  onChange={(e) => setNewSkillCategory(e.target.value as SkillCategory)}
-                  className="rounded-sm border border-light-outline bg-light-surface px-sm py-xs font-label text-label-sm text-light-on-surface focus:border-light-primary focus:outline-none"
-                >
-                  <option value="languages">Languages</option>
-                  <option value="frameworks">Frameworks</option>
-                  <option value="devopsAndDb">DevOps &amp; DB</option>
-                </select>
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={newSkillValue}
-                  onChange={(e) => setNewSkillValue(e.target.value.slice(0, 60))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddSkill();
-                    }
-                  }}
-                  placeholder="+ Add skill (press Enter)"
-                  className="flex-1 rounded-sm border border-light-outline bg-light-surface px-md py-xs font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
-                />
-                <Button variant="secondary" size="sm" onClick={handleAddSkill}>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add</span>
-                </Button>
-              </div>
+              {SKILL_BUCKET_CONFIG.map(({ key, label, placeholder, examples }) => {
+                const items = cvData.skills[key];
+                const inputVal = rowSkillInputs[key] ?? "";
+                return (
+                  <div
+                    key={key}
+                    className="flex flex-col gap-xs pb-md border-b border-light-outline last:border-b-0 last:pb-0"
+                  >
+                    <label
+                      htmlFor={`cv-skill-input-${key}`}
+                      className="font-label text-label-sm text-light-on-surface block"
+                    >
+                      {label}
+                    </label>
+
+                    {items.length > 0 ? (
+                      <div className="flex flex-wrap gap-xs">
+                        {items.map((skill) => (
+                          <span
+                            key={`${key}-${skill}`}
+                            className="inline-flex items-center gap-xs font-code text-code-sm px-sm py-xs rounded-xs bg-light-surface border border-light-outline text-light-on-surface"
+                          >
+                            <span>{skill}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${skill}`}
+                              onClick={() => handleRemoveSkill(key, skill)}
+                              className="text-light-on-surface-muted hover:text-light-error"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        data-testid={`skill-examples-${key}`}
+                        className="flex flex-wrap items-center gap-xs text-light-on-surface-muted"
+                      >
+                        <span className="font-label text-label-sm">Examples:</span>
+                        {examples.map((example) => (
+                          <span
+                            key={`${key}-ex-${example}`}
+                            className="font-code text-code-sm px-xs py-[1px] rounded-xs bg-light-surface/70 border border-dashed border-light-outline text-light-on-surface-muted"
+                          >
+                            {example}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex gap-xs pt-xs">
+                      <input
+                        id={`cv-skill-input-${key}`}
+                        type="text"
+                        maxLength={60}
+                        aria-label={`Add ${label} skill`}
+                        value={inputVal}
+                        onChange={(e) =>
+                          setRowSkillInputs((prev) => ({
+                            ...prev,
+                            [key]: e.target.value.slice(0, 60),
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSkill(key);
+                          }
+                        }}
+                        placeholder={placeholder}
+                        className="flex-1 min-w-0 rounded-sm border border-light-outline bg-light-surface px-md py-xs font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Add to ${label}`}
+                        onClick={() => handleAddSkill(key)}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Add</span>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </details>
 

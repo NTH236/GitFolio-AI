@@ -6,7 +6,6 @@ import {
   FileSearch,
   FileText,
   FolderOpen,
-  GitBranch,
   Globe,
   RefreshCw,
   Sparkles,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { auth, signIn } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -35,9 +35,7 @@ export default async function LandingPage() {
       <header className="bg-light-surface border-b border-light-outline sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-lg sm:px-xl h-16 flex items-center justify-between gap-md sm:gap-lg">
           <Link href="/" className="flex items-center gap-sm text-light-on-surface shrink-0">
-            <span className="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
-              <GitBranch className="w-[18px] h-[18px]" aria-hidden="true" />
-            </span>
+            <BrandLogo size={32} className="shrink-0" />
             <span className="font-title text-title-md text-light-on-surface">GitFolio AI</span>
           </Link>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, GitFork, Loader2, RefreshCw, Star } from "lucide-react";
+import { AlertCircle, ExternalLink, GitFork, Loader2, RefreshCw, RotateCw, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import {
@@ -14,9 +14,11 @@ export interface RepoCardProps {
   isSelected: boolean;
   isLimitReached: boolean;
   isAnalyzing?: boolean;
+  analysisError?: string | null;
   disableActions?: boolean;
   onToggleSelect: (repositoryId: string) => void;
   onReanalyze?: (repositoryId: string) => void;
+  onRetry?: (repositoryId: string) => void;
 }
 
 function renderAnalysisBadge(repository: DashboardRepository) {
@@ -61,9 +63,11 @@ export function RepoCard({
   isSelected,
   isLimitReached,
   isAnalyzing = false,
+  analysisError = null,
   disableActions = false,
   onToggleSelect,
   onReanalyze,
+  onRetry,
 }: RepoCardProps) {
   const isEmpty = repository.isEmpty || repository.lastCommitSha === "";
 
@@ -204,12 +208,32 @@ export function RepoCard({
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             <span className="font-label text-label-sm">Analyzing...</span>
           </span>
+        ) : analysisError ? (
+          <span
+            title={analysisError}
+            className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-container text-on-error-container"
+          >
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="font-label text-label-sm">Analysis failed</span>
+          </span>
         ) : (
           renderAnalysisBadge(repository)
         )}
 
         <div className="flex items-center gap-md">
-          {isAnalyzed && onReanalyze && (
+          {analysisError && !isAnalyzing && onRetry ? (
+            <button
+              type="button"
+              disabled={disableActions}
+              onClick={() => onRetry(repository.id)}
+              aria-label={`Retry analysis for ${repository.fullName}`}
+              className="inline-flex items-center gap-xs font-label text-label-sm text-light-error hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+            >
+              <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          ) : null}
+          {!analysisError && isAnalyzed && onReanalyze && (
             <button
               type="button"
               disabled={disableActions}
@@ -224,7 +248,7 @@ export function RepoCard({
               <span>Re-analyze</span>
             </button>
           )}
-          {isSelected && !isAnalyzed && !isAnalyzing && (
+          {isSelected && !isAnalyzed && !isAnalyzing && !analysisError && (
             <span className="font-label text-label-sm text-light-on-surface-muted">
               Queued for AI
             </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -129,6 +129,20 @@ export function ReadmeStudioClient({
   const sourceBadge = useMemo(() => getSourceBadge(sourceAnalysis), [sourceAnalysis]);
 
   const hasUnsavedChanges = markdown !== savedMarkdown;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || typeof window === "undefined") {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [hasUnsavedChanges]);
 
   const handleMarkdownChange = (nextValue: string) => {
     const bounded = nextValue.slice(0, MAX_README_MARKDOWN_LENGTH);
@@ -360,13 +374,24 @@ export function ReadmeStudioClient({
             </Button>
 
             <Button
-              variant="secondary"
+              variant={hasUnsavedChanges ? "primary" : "secondary"}
               size="sm"
+              aria-label="Save Draft"
               onClick={handleSaveDraft}
               disabled={saveStatus === "saving" || isRegenerating}
+              className={cn(
+                hasUnsavedChanges &&
+                  "bg-amber-warning text-light-on-surface hover:bg-amber-warning/90 ring-2 ring-amber-warning/40"
+              )}
             >
+              {hasUnsavedChanges ? (
+                <span
+                  className="w-2 h-2 rounded-full bg-light-on-surface animate-pulse shrink-0"
+                  aria-hidden="true"
+                />
+              ) : null}
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Save Draft</span>
+              <span>{hasUnsavedChanges ? "Save Changes" : "Save Draft"}</span>
             </Button>
 
             <Button variant="primary" size="sm" onClick={handleDownloadReadme}>
@@ -414,6 +439,29 @@ export function ReadmeStudioClient({
           ) : null}
         </div>
       </header>
+
+      {/* Unsaved Reminder Banner */}
+      {hasUnsavedChanges ? (
+        <div
+          role="status"
+          data-testid="readme-unsaved-reminder"
+          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex flex-wrap items-center justify-between gap-sm text-on-warning-container"
+        >
+          <span className="font-label text-label-sm">
+            You have unsaved changes — click Save Changes so your edits are not lost.
+          </span>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleSaveDraft}
+            disabled={saveStatus === "saving" || isRegenerating}
+          >
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Save Changes</span>
+          </Button>
+        </div>
+      ) : null}
 
       {/* Banners */}
       {errorBanner ? (
