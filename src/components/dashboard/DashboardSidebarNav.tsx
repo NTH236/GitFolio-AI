@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileText, FolderOpen, Globe, Terminal } from "lucide-react";
+import { GuardedDashboardLink } from "@/components/dashboard/UnsavedChangesContext";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -41,7 +41,7 @@ export function DashboardSidebarNav() {
         const isActive = exact ? pathname === href : pathname.startsWith(href);
 
         return (
-          <Link
+          <GuardedDashboardLink
             key={href}
             href={href}
             aria-current={isActive ? "page" : undefined}
@@ -54,7 +54,7 @@ export function DashboardSidebarNav() {
           >
             <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
             <span className="font-label text-label-lg">{label}</span>
-          </Link>
+          </GuardedDashboardLink>
         );
       })}
     </nav>
