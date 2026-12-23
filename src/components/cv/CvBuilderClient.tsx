@@ -175,6 +175,9 @@ export function CvBuilderClient({
     frameworks: "",
     devopsAndDb: "",
   });
+  const [rowSkillFeedback, setRowSkillFeedback] = useState<
+    Partial<Record<SkillCategory, string>>
+  >({});
   const [projectTagInputs, setProjectTagInputs] = useState<Record<string, string>>({});
   const [highlightDrafts, setHighlightDrafts] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -255,11 +258,14 @@ export function CvBuilderClient({
 
   const applyCvUpdate = useCallback(
     (updater: (prev: CvData) => CvData) => {
-      setCvData((prev) => {
-        const next = updater(prev);
-        scheduleAutoSave(next);
-        return next;
-      });
+      const prev = latestCvRef.current;
+      const next = updater(prev);
+      if (next === prev) {
+        return;
+      }
+      latestCvRef.current = next;
+      setCvData(next);
+      scheduleAutoSave(next);
     },
     [scheduleAutoSave]
   );
@@ -361,28 +367,45 @@ export function CvBuilderClient({
     if (!trimmed) {
       return;
     }
-    applyCvUpdate((prev) => {
-      const allSkills = [
-        ...prev.skills.languages,
-        ...prev.skills.frameworks,
-        ...prev.skills.devopsAndDb,
-      ];
-      const current = prev.skills[category];
-      if (
-        allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase()) ||
-        current.length >= 30
-      ) {
-        return prev;
-      }
-      return {
+
+    const currentCv = latestCvRef.current;
+    const allSkills = [
+      ...currentCv.skills.languages,
+      ...currentCv.skills.frameworks,
+      ...currentCv.skills.devopsAndDb,
+    ];
+    const currentBucket = currentCv.skills[category];
+
+    if (allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      setRowSkillFeedback((prev) => ({
         ...prev,
-        skills: {
-          ...prev.skills,
-          [category]: [...current, trimmed],
-        },
-      };
-    });
+        [category]: `"${trimmed}" is already listed in your skills.`,
+      }));
+      return;
+    }
+
+    if (currentBucket.length >= 30) {
+      setRowSkillFeedback((prev) => ({
+        ...prev,
+        [category]: "Maximum of 30 skills per category reached.",
+      }));
+      return;
+    }
+
+    applyCvUpdate((prev) => ({
+      ...prev,
+      skills: {
+        ...prev.skills,
+        [category]: [...prev.skills[category], trimmed],
+      },
+    }));
     setRowSkillInputs((prev) => ({ ...prev, [category]: "" }));
+    setRowSkillFeedback((prev) => {
+      if (!(category in prev)) return prev;
+      const next = { ...prev };
+      delete next[category];
+      return next;
+    });
   };
 
   const handleRemoveSkill = (category: SkillCategory, skillToRemove: string) => {
@@ -946,12 +969,18 @@ export function CvBuilderClient({
                         maxLength={60}
                         aria-label={`Add ${label} skill`}
                         value={inputVal}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setRowSkillInputs((prev) => ({
                             ...prev,
                             [key]: e.target.value.slice(0, 60),
-                          }))
-                        }
+                          }));
+                          setRowSkillFeedback((prev) => {
+                            if (!(key in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -972,6 +1001,14 @@ export function CvBuilderClient({
                         <span>Add</span>
                       </Button>
                     </div>
+                    {rowSkillFeedback[key] ? (
+                      <p
+                        role="status"
+                        className="font-label text-label-sm text-on-warning-container"
+                      >
+                        {rowSkillFeedback[key]}
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}

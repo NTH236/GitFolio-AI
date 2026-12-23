@@ -4,7 +4,12 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { REPO_ANALYZER_SYSTEM_PROMPT } from "@/agent/analyzer";
-import { cleanReadmeSnippet, inferSetupMetadata } from "@/agent/fallback";
+import {
+  cleanReadmeSnippet,
+  inferSetupMetadata,
+  parseDeterministicRepositoryAnalysis,
+} from "@/agent/fallback";
+import type { RepoInspectorOctokit } from "@/agent/tools";
 import { extractGroundedTechEvidence } from "@/agent/schemas";
 import { renderAtsResumePdfBuffer } from "@/components/cv/AtsResumePdf";
 import { CvBuilderClient } from "@/components/cv/CvBuilderClient";
@@ -456,6 +461,72 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(cleaned).not.toContain(":rocket:");
     expect(cleaned).toContain("Starter App");
     expect(cleaned).toContain("API Guide");
+
+    // BUG-EXT-UX-02 regression: preserve numeric colon ratios & timestamps
+    const withTimestamps = cleanReadmeSnippet(
+      "Pipeline runs at 12:30:45 UTC with 16:9:4 ratio :coffee: :+1:."
+    );
+    expect(withTimestamps).toContain("12:30:45");
+    expect(withTimestamps).toContain("16:9:4");
+    expect(withTimestamps).not.toContain(":coffee:");
+    expect(withTimestamps).not.toContain(":+1:");
+  });
+
+  it("discovers and reads .csproj in Tier-3 deterministic fallback even when primaryLanguage is null (BUG-EXT-UX-01 regression)", async () => {
+    const csproj = `<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.0" /></ItemGroup></Project>`;
+    const mockOctokit: RepoInspectorOctokit = {
+      git: {
+        getTree: vi.fn().mockResolvedValue({
+          data: {
+            tree: [
+              { path: "Api/Api.csproj", type: "blob" },
+              { path: "Api/Program.cs", type: "blob" },
+            ],
+            truncated: false,
+          },
+        }),
+      },
+      repos: {
+        getContent: vi.fn().mockImplementation(async ({ path: reqPath }: { path: string }) => {
+          if (reqPath === "Api/Api.csproj") {
+            return {
+              data: {
+                type: "file",
+                encoding: "base64",
+                content: Buffer.from(csproj, "utf8").toString("base64"),
+              },
+            };
+          }
+          throw Object.assign(new Error("Not Found"), { status: 404 });
+        }),
+        listLanguages: vi.fn().mockResolvedValue({ data: {} }),
+        listCommits: vi.fn().mockResolvedValue({ data: [] }),
+      },
+    };
+
+    const result = await parseDeterministicRepositoryAnalysis({
+      repo: {
+        name: "campus-api",
+        fullName: "alpha/campus-api",
+        description: null,
+        primaryLanguage: null,
+        languagesJson: {},
+        defaultBranch: "main",
+        stars: 0,
+        htmlUrl: "https://github.com/alpha/campus-api",
+      },
+      owner: "alpha",
+      repoName: "campus-api",
+      octokit: mockOctokit,
+    });
+
+    expect(result.evidenceFiles).toContain("Api/Api.csproj");
+    expect(result.techStack).toEqual(
+      expect.arrayContaining(["C#", ".NET", "ASP.NET Core", "Entity Framework Core"])
+    );
+    expect(result.readmeDraft.prerequisites).toContain(".NET 8+ SDK");
+    expect(result.readmeDraft.installationSteps).toContain("dotnet restore");
+    expect(result.readmeDraft.usageExample).toBe("dotnet run");
   });
 
   it("enforces concise bullets, no acronym expansion, and no fabricated performance claims in prompt", () => {

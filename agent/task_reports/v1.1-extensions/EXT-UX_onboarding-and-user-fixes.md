@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext-ux-onboarding-fixes` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `PENDING` (initial implementation commit on `feature/ext-ux-onboarding-fixes`) |
+| **Commit SHAs** | `d8a3d32`, `262622a`, `cd7a4af` + Update #1 QA fix commit |
 
 ---
 
@@ -170,4 +170,21 @@
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Updates from OpenCode Independent QA or Senior Architect review will be appended below.)*
+
+### Update #1 (2026-12-24) — Resolution of OpenCode QA Run #1 Defects (`BUG-EXT-UX-01..03`)
+* **Branch / PR:** `feature/ext-ux-onboarding-fixes` → Target `develop`
+* **Trigger:** OpenCode Independent QA Run #1 (`agent/test_reports/v1.1-extensions/TEST-EXT-UX_onboarding-and-user-fixes.md`) returned `FAIL (Blocked)` with 3 defects (`BUG-EXT-UX-01` Medium, `BUG-EXT-UX-02` Low, `BUG-EXT-UX-03` Low).
+* **Issues Addressed:**
+  * `BUG-EXT-UX-01` (`src/agent/fallback.ts`): Added fallback tree-based `.csproj` discovery (up to 3 shallowest `.csproj` blobs via `tools.get_repo_tree` + `tools.read_key_files`, wrapped in graceful `try/catch`) whenever no primary/secondary manifest other than `README.md` was read, ensuring `.NET`/`ASP.NET Core`/`Entity Framework Core` grounding and `.NET 8+ SDK`/`dotnet restore`/`dotnet run` setup inference work end-to-end in Tier-3 fallback even when `primaryLanguage` is `null`.
+  * `BUG-EXT-UX-02` (`src/agent/fallback.ts`): Tightened `cleanReadmeSnippet` emoji shortcode regex to require leading boundary + ASCII letter or `±1` + trailing boundary so numeric colon sequences (`12:30:45`, `16:9:4`) are preserved intact while `:coffee:`, `:rocket:`, `:+1:` are stripped.
+  * `BUG-EXT-UX-03` (`src/components/cv/CvBuilderClient.tsx`): Moved `scheduleAutoSave` out of the React `setCvData` updater and guarded `next === prev` no-ops; validated duplicate skills and 30-skill cap BEFORE updating state in `handleAddSkill`, keeping user input intact, rendering inline row feedback, keeping `saveState` unchanged, and preventing redundant `PUT /api/portfolio` calls.
+* **Changes Applied:**
+  * `src/agent/fallback.ts` — Tier-3 `.csproj` discovery + safe emoji regex.
+  * `src/components/cv/CvBuilderClient.tsx` — Pure no-op duplicate/cap quick-add guard + inline row feedback.
+  * `tests/ext-ux.test.ts` — Added regression tests for `BUG-EXT-UX-01` and `BUG-EXT-UX-02`.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0` errors)
+  * `pnpm typecheck`: `PASS` (`0` errors)
+  * `pnpm test:coverage`: `PASS` (`33/33` files, `579/579` tests including `24/24` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.03%` lines; `fallback.ts` `95.31%`)
+  * `gitleaks git . --redact`: `PASS` (`127` commits, `0` leaks)
+

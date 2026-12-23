@@ -171,7 +171,10 @@ export function cleanReadmeSnippet(rawReadme: string): string {
   // Strip remaining raw URLs, HTML tags, emoji shortcodes (:coffee:), and Markdown tokens
   const withoutRawUrls = withoutLinks.replace(/https?:\/\/\S+/gi, " ");
   const withoutHtml = withoutRawUrls.replace(/<[^>]+>/g, " ");
-  const withoutEmojis = withoutHtml.replace(/:[a-z0-9_+-]+:/gi, " ");
+  const withoutEmojis = withoutHtml.replace(
+    /(^|[\s([{"']):(?:[a-z][a-z0-9_+-]*|[+-]1):(?=$|[\s.,;!?)}\]'"])/gi,
+    "$1 "
+  );
   const withoutMarkdownTokens = withoutEmojis.replace(/[#>*_`~|]+/g, " ");
   const collapsed = withoutMarkdownTokens.replace(/\s+/g, " ").trim();
   return truncateOnWordBoundary(collapsed, README_SNIPPET_MAX_CHARS, false);
@@ -356,6 +359,33 @@ export async function parseDeterministicRepositoryAnalysis(
       await tools.read_key_files.execute!({ paths: [...SECONDARY_MANIFEST_FILES] }, execCtx);
     } catch {
       // Graceful degradation when secondary manifest check fails
+    }
+  }
+
+  const afterSecondary = evidence.getSnapshot();
+  const hasAnyManifest = afterSecondary.filesRead.some(
+    (f) => f.path.toLowerCase() !== "readme.md"
+  );
+  if (!hasAnyManifest) {
+    try {
+      const treeResult = await tools.get_repo_tree.execute!(
+        { branch: repo.defaultBranch || "main" },
+        execCtx
+      );
+      const treeEntries =
+        treeResult && typeof treeResult === "object" && "entries" in treeResult
+          ? treeResult.entries
+          : [];
+      const csprojPaths = treeEntries
+        .filter((entry) => entry.type === "blob" && entry.path.toLowerCase().endsWith(".csproj"))
+        .map((entry) => entry.path)
+        .sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))
+        .slice(0, 3);
+      if (csprojPaths.length > 0) {
+        await tools.read_key_files.execute!({ paths: csprojPaths }, execCtx);
+      }
+    } catch {
+      // Graceful degradation when tree/csproj discovery is unavailable during Tier-3 fallback
     }
   }
 
