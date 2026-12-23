@@ -188,3 +188,18 @@
   * `pnpm test:coverage`: `PASS` (`33/33` files, `579/579` tests including `24/24` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.03%` lines; `fallback.ts` `95.31%`)
   * `gitleaks git . --redact`: `PASS` (`127` commits, `0` leaks)
 
+### Update #2 (2026-12-24) — Complete Closure of `BUG-EXT-UX-01` & `BUG-EXT-UX-02` Edge Cases
+* **Branch / PR:** `feature/ext-ux-onboarding-fixes` → Target `develop`
+* **Trigger:** OpenCode Independent QA Retest Update #1 verified `BUG-EXT-UX-03` (`VERIFIED`) and surfaced two residual edge cases (`BUG-EXT-UX-01`: Dockerized/polyglot repos with `Dockerfile` or `package.json` alongside `.csproj`; `BUG-EXT-UX-02`: digit-leading `:100:`/`:8ball:` and Markdown-wrapped `**:rocket:**` shortcodes).
+* **Issues Addressed:**
+  * `BUG-EXT-UX-01` (`src/agent/fallback.ts`): Updated Tier-3 `.csproj` discovery gate from `!hasAnyManifest` to `!hasCsproj && (!hasLanguageManifest || hasDotnetHint)` so Dockerized .NET repos (`Dockerfile` + `.csproj`) and polyglot repos (`package.json` + `.csproj` with C#/.NET language hints) both discover and ground `.csproj` dependencies.
+  * `BUG-EXT-UX-02` (`src/agent/fallback.ts`): Reordered `cleanReadmeSnippet` to strip Markdown punctuation tokens (`[#>*_\`~|]+`) before stripping emoji shortcodes using alphanumeric boundary lookarounds (`(?<![A-Za-z0-9]):[a-z0-9_+-]+:(?![A-Za-z0-9])`), stripping `:100:`, `:8ball:`, `**:rocket:**`, and `:coffee:` while preserving timestamps (`12:30:45`) and numeric ratios (`16:9:4`).
+* **Changes Applied:**
+  * `src/agent/fallback.ts` — Docker/polyglot `.csproj` discovery gate + Markdown-before-emoji lookaround sanitization.
+  * `tests/ext-ux.test.ts` — Expanded regressions for polyglot/Dockerized `.csproj` discovery and digit-leading/Markdown-wrapped emoji shortcodes.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0` errors)
+  * `pnpm typecheck`: `PASS` (`0` errors)
+  * `pnpm test:coverage`: `PASS` (`33/33` files, `583/583` tests including `28/28` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.08%` lines; `fallback.ts` `95.41%`, `schemas.ts` `97.11%`)
+  * `gitleaks git . --redact`: `PASS` (`128` commits, `0` leaks)
+

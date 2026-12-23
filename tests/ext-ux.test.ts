@@ -462,12 +462,15 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(cleaned).toContain("Starter App");
     expect(cleaned).toContain("API Guide");
 
-    // BUG-EXT-UX-02 regression: preserve numeric colon ratios & timestamps
+    // BUG-EXT-UX-02 regression: preserve numeric colon ratios & timestamps while stripping digit-leading & Markdown-wrapped emoji shortcodes
     const withTimestamps = cleanReadmeSnippet(
-      "Pipeline runs at 12:30:45 UTC with 16:9:4 ratio :coffee: :+1:."
+      "Release :100: (:8ball:) **:rocket:** at 12:30:45 UTC with 16:9:4 ratio | :coffee: | :+1:."
     );
     expect(withTimestamps).toContain("12:30:45");
     expect(withTimestamps).toContain("16:9:4");
+    expect(withTimestamps).not.toContain(":100:");
+    expect(withTimestamps).not.toContain(":8ball:");
+    expect(withTimestamps).not.toContain(":rocket:");
     expect(withTimestamps).not.toContain(":coffee:");
     expect(withTimestamps).not.toContain(":+1:");
   });
@@ -527,6 +530,75 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(result.readmeDraft.prerequisites).toContain(".NET 8+ SDK");
     expect(result.readmeDraft.installationSteps).toContain("dotnet restore");
     expect(result.readmeDraft.usageExample).toBe("dotnet run");
+
+    // Also verify polyglot (package.json + .csproj) and Dockerized (Dockerfile + .csproj) repos
+    const polyglotOctokit: RepoInspectorOctokit = {
+      git: {
+        getTree: vi.fn().mockResolvedValue({
+          data: {
+            tree: [
+              { path: "package.json", type: "blob" },
+              { path: "Dockerfile", type: "blob" },
+              { path: "Api/Api.csproj", type: "blob" },
+            ],
+            truncated: false,
+          },
+        }),
+      },
+      repos: {
+        getContent: vi.fn().mockImplementation(async ({ path: reqPath }: { path: string }) => {
+          if (reqPath === "package.json") {
+            return {
+              data: {
+                type: "file",
+                encoding: "base64",
+                content: Buffer.from('{"dependencies":{"next":"15.0.0"}}', "utf8").toString("base64"),
+              },
+            };
+          }
+          if (reqPath === "Dockerfile") {
+            return {
+              data: {
+                type: "file",
+                encoding: "base64",
+                content: Buffer.from("FROM mcr.microsoft.com/dotnet/aspnet:8.0", "utf8").toString("base64"),
+              },
+            };
+          }
+          if (reqPath === "Api/Api.csproj") {
+            return {
+              data: {
+                type: "file",
+                encoding: "base64",
+                content: Buffer.from(csproj, "utf8").toString("base64"),
+              },
+            };
+          }
+          throw Object.assign(new Error("Not Found"), { status: 404 });
+        }),
+        listLanguages: vi.fn().mockResolvedValue({ data: { "C#": 24000, TypeScript: 8000 } }),
+        listCommits: vi.fn().mockResolvedValue({ data: [] }),
+      },
+    };
+    const polyglotResult = await parseDeterministicRepositoryAnalysis({
+      repo: {
+        name: "campus-polyglot",
+        fullName: "alpha/campus-polyglot",
+        description: null,
+        primaryLanguage: "C#",
+        languagesJson: { "C#": 24000, TypeScript: 8000 },
+        defaultBranch: "main",
+        stars: 0,
+        htmlUrl: "https://github.com/alpha/campus-polyglot",
+      },
+      owner: "alpha",
+      repoName: "campus-polyglot",
+      octokit: polyglotOctokit,
+    });
+    expect(polyglotResult.evidenceFiles).toContain("Api/Api.csproj");
+    expect(polyglotResult.techStack).toEqual(
+      expect.arrayContaining(["ASP.NET Core", "Entity Framework Core"])
+    );
   });
 
   it("enforces concise bullets, no acronym expansion, and no fabricated performance claims in prompt", () => {

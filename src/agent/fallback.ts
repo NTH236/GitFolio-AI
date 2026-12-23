@@ -168,15 +168,15 @@ export function cleanReadmeSnippet(rawReadme: string): string {
   const withoutLinks = withoutImages
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1");
-  // Strip remaining raw URLs, HTML tags, emoji shortcodes (:coffee:), and Markdown tokens
+  // Strip remaining raw URLs, HTML tags, Markdown punctuation, then emoji shortcodes (:coffee:, :100:)
   const withoutRawUrls = withoutLinks.replace(/https?:\/\/\S+/gi, " ");
   const withoutHtml = withoutRawUrls.replace(/<[^>]+>/g, " ");
-  const withoutEmojis = withoutHtml.replace(
-    /(^|[\s([{"']):(?:[a-z][a-z0-9_+-]*|[+-]1):(?=$|[\s.,;!?)}\]'"])/gi,
-    "$1 "
+  const withoutMarkdownTokens = withoutHtml.replace(/[#>*_`~|]+/g, " ");
+  const withoutEmojis = withoutMarkdownTokens.replace(
+    /(?<![A-Za-z0-9]):[a-z0-9_+-]+:(?![A-Za-z0-9])/gi,
+    " "
   );
-  const withoutMarkdownTokens = withoutEmojis.replace(/[#>*_`~|]+/g, " ");
-  const collapsed = withoutMarkdownTokens.replace(/\s+/g, " ").trim();
+  const collapsed = withoutEmojis.replace(/\s+/g, " ").trim();
   return truncateOnWordBoundary(collapsed, README_SNIPPET_MAX_CHARS, false);
 }
 
@@ -363,10 +363,25 @@ export async function parseDeterministicRepositoryAnalysis(
   }
 
   const afterSecondary = evidence.getSnapshot();
-  const hasAnyManifest = afterSecondary.filesRead.some(
-    (f) => f.path.toLowerCase() !== "readme.md"
+  const hasCsproj = afterSecondary.filesRead.some((f) =>
+    f.path.toLowerCase().endsWith(".csproj")
   );
-  if (!hasAnyManifest) {
+  const hasLanguageManifest = afterSecondary.filesRead.some((f) => {
+    const lower = f.path.toLowerCase();
+    return (
+      lower !== "readme.md" &&
+      lower !== "dockerfile" &&
+      lower !== "docker-compose.yml" &&
+      lower !== "prisma/schema.prisma"
+    );
+  });
+  const hasDotnetHint =
+    repo.primaryLanguage?.toLowerCase() === "c#" ||
+    Object.keys(normalizedLanguages).some((lang) => {
+      const lower = lang.toLowerCase();
+      return lower === "c#" || lower === ".net";
+    });
+  if (!hasCsproj && (!hasLanguageManifest || hasDotnetHint)) {
     try {
       const treeResult = await tools.get_repo_tree.execute!(
         { branch: repo.defaultBranch || "main" },
