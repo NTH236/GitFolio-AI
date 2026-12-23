@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   ArrowDown,
@@ -23,6 +22,10 @@ import type { AnalysisProvider } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { CvPreviewSheet } from "@/components/cv/CvPreviewSheet";
 import { QUOTA_UPDATED_EVENT } from "@/components/dashboard/SidebarQuotaIndicator";
+import {
+  GuardedDashboardLink,
+  useRegisterUnsavedGuard,
+} from "@/components/dashboard/UnsavedChangesContext";
 import type {
   CvData,
   CvEducationItem,
@@ -190,11 +193,10 @@ export function CvBuilderClient({
     return map;
   });
 
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestCvRef = useRef<CvData>(cvData);
   latestCvRef.current = cvData;
 
-  const persistCv = useCallback(async (payload: CvData) => {
+  const persistCv = useCallback(async (payload: CvData): Promise<boolean> => {
     setSaveState("saving");
     setErrorBanner(null);
     try {
@@ -221,27 +223,6 @@ export function CvBuilderClient({
     }
   }, []);
 
-  const scheduleAutoSave = useCallback(
-    (nextCv: CvData) => {
-      setSaveState("unsaved");
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-      autoSaveTimerRef.current = setTimeout(() => {
-        void persistCv(nextCv);
-      }, 1200);
-    },
-    [persistCv]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, []);
-
   useEffect(() => {
     if (saveState !== "unsaved" || typeof window === "undefined") {
       return;
@@ -256,33 +237,28 @@ export function CvBuilderClient({
     };
   }, [saveState]);
 
-  const applyCvUpdate = useCallback(
-    (updater: (prev: CvData) => CvData) => {
-      const prev = latestCvRef.current;
-      const next = updater(prev);
-      if (next === prev) {
-        return;
-      }
-      latestCvRef.current = next;
-      setCvData(next);
-      scheduleAutoSave(next);
-    },
-    [scheduleAutoSave]
-  );
-
-  const handleManualSave = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
+  const applyCvUpdate = useCallback((updater: (prev: CvData) => CvData) => {
+    const prev = latestCvRef.current;
+    const next = updater(prev);
+    if (next === prev) {
+      return;
     }
-    await persistCv(latestCvRef.current);
-  };
+    latestCvRef.current = next;
+    setCvData(next);
+    setSaveState("unsaved");
+  }, []);
+
+  const handleManualSave = useCallback(async (): Promise<boolean> => {
+    return persistCv(latestCvRef.current);
+  }, [persistCv]);
+
+  useRegisterUnsavedGuard({
+    isDirty: saveState === "unsaved",
+    pageLabel: "CV Builder",
+    onSave: handleManualSave,
+  });
 
   const handleResetFromAi = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
     setIsResetting(true);
     setErrorBanner(null);
     setNoticeBanner(null);
@@ -714,21 +690,13 @@ export function CvBuilderClient({
         <div
           role="status"
           data-testid="cv-unsaved-reminder"
-          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex flex-wrap items-center justify-between gap-sm text-on-warning-container"
+          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex items-center gap-sm text-on-warning-container"
         >
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="font-label text-label-sm">
-            You have unsaved changes — click Save Changes so your edits are not lost.
+            You have unsaved changes — click <strong>Save Changes</strong> above so your edits are
+            not lost.
           </span>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={handleManualSave}
-            disabled={isResetting}
-          >
-            <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Save Changes</span>
-          </Button>
         </div>
       ) : null}
 
@@ -779,12 +747,12 @@ export function CvBuilderClient({
               analyze GitHub repositories first to auto-fill projects and skills.
             </span>
           </div>
-          <Link
+          <GuardedDashboardLink
             href="/dashboard"
             className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-sm"
           >
             Analyze Repositories
-          </Link>
+          </GuardedDashboardLink>
         </div>
       ) : null}
 
@@ -904,9 +872,12 @@ export function CvBuilderClient({
               cvData.skills.devopsAndDb.length === 0 ? (
                 <div className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface-muted">
                   Tip:{" "}
-                  <Link href="/dashboard" className="text-light-primary underline font-medium">
+                  <GuardedDashboardLink
+                    href="/dashboard"
+                    className="text-light-primary underline font-medium"
+                  >
                     Analyze GitHub repositories
-                  </Link>{" "}
+                  </GuardedDashboardLink>{" "}
                   to auto-fill verified skills, or add your own directly in each row below.
                 </div>
               ) : null}
@@ -1025,9 +996,9 @@ export function CvBuilderClient({
               {orderedProjects.length === 0 ? (
                 <p className="font-body text-body-md text-light-on-surface-muted">
                   No analyzed projects linked yet. Visit{" "}
-                  <Link href="/dashboard" className="text-light-primary underline">
+                  <GuardedDashboardLink href="/dashboard" className="text-light-primary underline">
                     Repositories
-                  </Link>{" "}
+                  </GuardedDashboardLink>{" "}
                   to analyze your public GitHub projects.
                 </p>
               ) : (

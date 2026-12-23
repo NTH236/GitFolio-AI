@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useRegisterUnsavedGuard } from "@/components/dashboard/UnsavedChangesContext";
 import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import {
   MAX_README_MARKDOWN_LENGTH,
@@ -166,7 +167,7 @@ export function ReadmeStudioClient({
     }
   };
 
-  const handleSaveDraft = async () => {
+  const handleSaveDraft = useCallback(async (): Promise<boolean> => {
     setSaveStatus("saving");
     setErrorBanner(null);
     setNoticeBanner(null);
@@ -184,17 +185,25 @@ export function ReadmeStudioClient({
       if (!response.ok) {
         setSaveStatus("error");
         setErrorBanner(formatApiError(body, "Unable to save README draft."));
-        return;
+        return false;
       }
 
       setMarkdown(body.draft.markdownContent);
       setSavedMarkdown(body.draft.markdownContent);
       setSaveStatus("saved");
+      return true;
     } catch {
       setSaveStatus("error");
       setErrorBanner("Network error while saving README draft. Please try again.");
+      return false;
     }
-  };
+  }, [currentRepository.id, markdown]);
+
+  useRegisterUnsavedGuard({
+    isDirty: hasUnsavedChanges,
+    pageLabel: "README Studio",
+    onSave: handleSaveDraft,
+  });
 
   const handleRegenerate = async () => {
     if (
@@ -445,21 +454,13 @@ export function ReadmeStudioClient({
         <div
           role="status"
           data-testid="readme-unsaved-reminder"
-          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex flex-wrap items-center justify-between gap-sm text-on-warning-container"
+          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex items-center gap-sm text-on-warning-container"
         >
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="font-label text-label-sm">
-            You have unsaved changes — click Save Changes so your edits are not lost.
+            You have unsaved changes — click <strong>Save Changes</strong> above so your edits are
+            not lost.
           </span>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={handleSaveDraft}
-            disabled={saveStatus === "saving" || isRegenerating}
-          >
-            <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Save Changes</span>
-          </Button>
         </div>
       ) : null}
 

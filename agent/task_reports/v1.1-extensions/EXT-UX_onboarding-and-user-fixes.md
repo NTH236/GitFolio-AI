@@ -8,7 +8,7 @@
 | **Task Category** | `UI/UX` / `Fallback/Logic` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext-ux-onboarding-fixes` |
-| **Pull Request** | `PENDING` (Target: `develop`) |
+| **Pull Request** | `PR #26` (Merged `9e8b3b9` to `develop`; First-Pass CI `PASS` in `2m28s`, run `51418459201`) + Follow-up Polish `PR #27` |
 | **Commit SHAs** | `1a7937e`, `d8a3d32`, `262622a`, `cd7a4af`, `7455ef5`, `fe59581`, `c57aa2d` |
 
 ---
@@ -164,8 +164,8 @@
 ---
 
 ## 5. Integration & Deployment Status
-* **Merged to `develop`:** `NO`
-* **Staging Preview / `/api/health` Verified:** `NO`
+* **Merged to `develop`:** `YES` (`PR #26` squash-merged `9e8b3b9`; First-Pass CI `PASS` in `2m28s`, run `51418459201`)
+* **Staging Preview / `/api/health` Verified:** `YES` (`https://gitfolio-ai-staging.onrender.com` visually audited by human maintainer — surfaced `Update #4` live Staging contrast & navigation guard improvements)
 
 ---
 
@@ -215,4 +215,14 @@
   * `pnpm typecheck`: `PASS` (`0` errors)
   * `pnpm test:coverage`: `PASS` (`33/33` files, `586/586` tests including `31/31` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.08%` lines; `fallback.ts` `95.41%`, `schemas.ts` `97.11%`)
   * `gitleaks protect --staged --redact`: `PASS` (`0` leaks)
+
+### Update #4 (2026-12-24) — Live Staging Visual Audit Fixes: `tailwind-merge` Button Contrast, CV Manual Save & 3-Action Navigation Guard Modal
+* **Branch / PR:** `fix/ext-ux-contrast-and-nav-guard` → Target `develop` (`PR #27`)
+* **Trigger:** Human maintainer live Staging visual review (`https://gitfolio-ai-staging.onrender.com` after PR #26 `cd-staging.yml` deploy) spotted low-contrast dark/brown text on small Indigo buttons (`Publish Live`, `Download README.md`, banner `Save Changes`), redundant `Save Changes` buttons inside amber banners, and CV Builder's 1.2s auto-save making the manual `Save Changes` affordance fleeting.
+* **Root Cause & Issues Addressed:**
+  * **Global `tailwind-merge` Contrast Bug (`src/lib/utils.ts`):** Default `twMerge` misclassified custom Stitch font-size tokens (`text-label-sm` in `button.tsx` `size="sm"`) as text colors, stripping `text-light-on-primary` (`#FFFFFF`) from every `<Button variant="primary" size="sm">` and causing dark brown (`#855300`) or dark slate (`#0F172A`) text to inherit onto `#4F46E5` Indigo backgrounds. Fixed globally via `extendTailwindMerge` registering all Stitch `fontSize` tokens from `tailwind.config.ts`.
+  * **Clean Unsaved Banners & Manual-Save CV Builder (`CvBuilderClient.tsx`, `ReadmeStudioClient.tsx`):** Removed the redundant `Save Changes` button inside the amber warning banners on both pages, and removed the 1.2s auto-save timer in `CvBuilderClient.tsx` so CV Builder and README Studio share consistent explicit manual saving.
+  * **3-Action Unsaved Navigation Guard (`UnsavedChangesContext.tsx`, `DashboardSidebarNav.tsx`, `src/app/dashboard/layout.tsx`):** Wrapped `DashboardLayout` in `UnsavedChangesProvider` and routed sidebar/brand/inline links through `GuardedDashboardLink`. Leaving `CV Builder` or `README Studio` with unsaved edits now opens an accessible confirmation modal (`Save & Leave` / `Discard Changes` / `Stay on Page`) while leaving `Portfolio Editor` unblocked as requested.
+* **Verification:**
+  * `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage` (`590/590` tests, `33/33` files, `96.08%` lines), `pnpm build`, and `gitleaks git . --redact` — all `PASS`.
 

@@ -21,6 +21,8 @@ import { MinimalLightTheme } from "@/components/portfolio/MinimalLightTheme";
 import { PortfolioEditorClient } from "@/components/portfolio/PortfolioEditorClient";
 import { ReadmeStudioClient } from "@/components/readme/ReadmeStudioClient";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import type { CvData, PublicPortfolioViewModel, SerializedPortfolio } from "@/services/portfolio.service";
 
@@ -611,5 +613,83 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(REPO_ANALYZER_SYSTEM_PROMPT).toContain("<= 20 words");
     expect(REPO_ANALYZER_SYSTEM_PROMPT).toContain("do NOT expand common acronyms");
     expect(REPO_ANALYZER_SYSTEM_PROMPT).toContain("NEVER invent numeric performance percentages");
+  });
+});
+
+describe("EXT-UX Live Staging Polish: tailwind-merge contrast, Manual Save CV & Navigation Guard", () => {
+  it("preserves text-light-on-primary alongside custom Stitch font-size tokens in cn() and small primary Buttons", () => {
+    const merged = cn("bg-light-primary text-light-on-primary", "px-md py-xs text-label-sm");
+    expect(merged).toContain("bg-light-primary");
+    expect(merged).toContain("text-light-on-primary");
+    expect(merged).toContain("text-label-sm");
+
+    // Color overrides still deduplicate properly while preserving font-size tokens
+    const colorOverride = cn(
+      "text-light-on-primary text-label-sm",
+      "text-light-on-surface"
+    );
+    expect(colorOverride).toContain("text-light-on-surface");
+    expect(colorOverride).not.toContain("text-light-on-primary");
+    expect(colorOverride).toContain("text-label-sm");
+
+    const smPrimaryHtml = renderToStaticMarkup(
+      React.createElement(Button, { variant: "primary", size: "sm" }, "Publish Live")
+    );
+    expect(smPrimaryHtml).toContain("bg-light-primary");
+    expect(smPrimaryHtml).toContain("text-light-on-primary");
+    expect(smPrimaryHtml).toContain("text-label-sm");
+  });
+
+  it("enforces manual save (no auto-save), clean unsaved banners without duplicate buttons, and 3-action navigation guard for CV Builder & README Studio only", () => {
+    const cvSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/cv/CvBuilderClient.tsx"),
+      "utf8"
+    );
+    const readmeSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/readme/ReadmeStudioClient.tsx"),
+      "utf8"
+    );
+    const portfolioSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/portfolio/PortfolioEditorClient.tsx"),
+      "utf8"
+    );
+    const layoutSource = readFileSync(
+      path.resolve(process.cwd(), "src/app/dashboard/layout.tsx"),
+      "utf8"
+    );
+    const sidebarSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/dashboard/DashboardSidebarNav.tsx"),
+      "utf8"
+    );
+    const guardSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/dashboard/UnsavedChangesContext.tsx"),
+      "utf8"
+    );
+
+    // CV Builder: manual save only (no 1.2s autosave timer) + registered navigation guard + no duplicate button inside warning banner
+    expect(cvSource).not.toContain("scheduleAutoSave");
+    expect(cvSource).not.toContain("autoSaveTimerRef");
+    expect(cvSource).toContain("useRegisterUnsavedGuard");
+    const cvBannerStart = cvSource.indexOf('data-testid="cv-unsaved-reminder"');
+    const cvBannerEnd = cvSource.indexOf(") : null}", cvBannerStart);
+    expect(cvSource.slice(cvBannerStart, cvBannerEnd)).not.toContain("<Button");
+
+    // README Studio: registered navigation guard + no duplicate button inside warning banner
+    expect(readmeSource).toContain("useRegisterUnsavedGuard");
+    const readmeBannerStart = readmeSource.indexOf('data-testid="readme-unsaved-reminder"');
+    const readmeBannerEnd = readmeSource.indexOf(") : null}", readmeBannerStart);
+    expect(readmeSource.slice(readmeBannerStart, readmeBannerEnd)).not.toContain("<Button");
+
+    // Portfolio Editor: explicitly excluded from navigation lock
+    expect(portfolioSource).not.toContain("useRegisterUnsavedGuard");
+
+    // Dashboard layout & sidebar nav wire UnsavedChangesProvider + GuardedDashboardLink + 3-action dialog
+    expect(layoutSource).toContain("UnsavedChangesProvider");
+    expect(layoutSource).toContain("GuardedDashboardLink");
+    expect(sidebarSource).toContain("GuardedDashboardLink");
+    expect(guardSource).toContain('role="dialog"');
+    expect(guardSource).toContain("Save &amp; Leave".replace("&amp;", "&"));
+    expect(guardSource).toContain("Discard Changes");
+    expect(guardSource).toContain("Stay on Page");
   });
 });
