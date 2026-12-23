@@ -4,8 +4,8 @@
 | Metadata Field | Details |
 | :--- | :--- |
 | **Document ID** | `BACKLOG-GITFOLIO-EN-001` |
-| **Version** | `1.1.0` |
-| **Created Date** | `2026-12-06` (Last Updated: `2026-12-17`) |
+| **Version** | `1.2.0` (`v1.0.0` MVP Frozen + `v1.1.0` User-Driven Extensions) |
+| **Created Date** | `2026-12-06` (Last Updated: `2026-12-24`) |
 | **Sprint Window** | `2026-12-06` – `2026-12-19` |
 | **Audience** | Coding Agents & Human Maintainers |
 | **Related Documents** | [AGENTS.md](./AGENTS.md), [SRS.md](../doc/en/SRS.md), [DIAGRAM.md](../doc/en/DIAGRAM.md), [GIT_WORK_FLOW.md](../doc/en/GIT_WORK_FLOW.md) |
@@ -26,7 +26,7 @@
 | `TASK-06` | `feature/fr06-readme-studio` | `2026-12-09` | — | **DONE (PR #16 Merged, CI PASS `2m13s`, QA PASS 2/2 VERIFIED, 0 OPEN, 386/386)** |
 | `TASK-07` | `feature/fr07-public-portfolio` | `2026-12-09` | **`v0.9.0`** (Tagged `a7d497b`) | **DONE (PR #17 Merged, CI PASS `2m16s`, QA PASS 3/3 VERIFIED, 0 OPEN, 441/441)** |
 | `TASK-08` | `ci/cd-deploy-observability` | `2026-12-09` – `2026-12-12` | **`v1.0.0-rc1`** (Tagged `ae183df` + PR #23 `6573161`) | **DONE (PR #18–#23 Merged, Live Render Prod `2ms` health, Sentry + UptimeRobot + 11/11 Strict Prod E2E PASS)** |
-| `TASK-09` | `docs/eval-benchmark-release` | `2026-12-15` – `2026-12-17` | **`v1.0.0`** *(Tag on `main` promote)* | **DONE (15-Repo Benchmark + Human Rubric + `n=8` User Trial + A/B Exp + EN/VI `EVALUATION_REPORT.md`, 539/539, QA PASS)** |
+| `TASK-09` | `docs/eval-benchmark-release` | `2026-12-15` – `2026-12-17` | **`v1.0.0`** (Tagged `9682772`) | **DONE (PR #24–#25 Merged, GitHub Release `v1.0.0` LIVE, 539/539, QA PASS)** |
 
 ---
 
@@ -151,3 +151,30 @@
   * CV/README overall accuracy **70%–85% (rubric ≥ 3.8/5.0)**; `README.md` completeness **≥ 80%**.
   * End-to-end student completion time **≤ 5 min**, satisfaction **≥ 4.0/5.0** (`NFR-05`).
   * Core backend line coverage **≥ 75%** (`NFR-06`).
+
+---
+
+## 3. Post-MVP User-Driven Extensions (`v1.1.0` — Separated from Frozen `v1.0.0` MVP)
+
+> Driven directly by live Production user trials (`n=9+` real users, including senior engineer feedback) and 15-repo benchmark qualitative findings ahead of mid-January defense. All reports live under `agent/task_reports/v1.1-extensions/` and `agent/test_reports/v1.1-extensions/` without modifying frozen `v1.0.0` files.
+
+| Extension ID | GitFlow Branch | Source / Motivation | Target Release | Status |
+| :--- | :--- | :--- | :---: | :---: |
+| `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **IN PROGRESS** |
+| `EXT-03` | `feature/ext03-github-profile-readme` | `FUTURE_EXTENSIONS.md` `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator | `v1.1.0` | Pending |
+| `EXT-04` | `feature/ext04-bilingual-vi-en` | `FUTURE_EXTENSIONS.md` `EXT-04` — Bilingual UI & Output (`EN \| VI`, User #9 feedback) | **`v1.1.0`** | Pending |
+
+### `EXT-UX` — User-Driven UX Polish, Onboarding Stepper & Live Feedback Bugfixes
+* **Scope:**
+  * **Dashboard Onboarding & Batch Error Fix:** Add 4-step `WorkflowStepper` on `/dashboard`; fix `RepoCard` stuck `"Queued for AI"` state on partial batch failures with per-card `Analysis failed` badge + `Retry` button (User #5).
+  * **Sidebar & Unified Brand Logo:** Make desktop sidebar sticky viewport-height (`lg:sticky lg:top-0 lg:h-screen`) so user card + quota stay anchored bottom-left; unify `BrandLogo.tsx` & `src/app/icon.svg` with meaningful Git + Folio icon.
+  * **Portfolio Editor & Public Page UX:** Add explicit `Draft` / `Published` callout banner + prominent `Publish Live` / `Open Live ↗` buttons; remove redundant `~/u/<slug>` from public theme header; replace cryptic `</>` icon with clear GitHub SVG + `"GitHub"` label + full URL hover tooltip for non-tech HR viewers.
+  * **CV Skills & Unsaved-Changes Affordance:** Keep backward-compatible 3-key schema (`{ languages, frameworks, devopsAndDb }`) while relabeling clearly to **`Programming Languages`**, **`Frameworks & Libraries`**, **`Databases, Infrastructure & Tools`**; add per-row quick-add input with auto-hiding examples (10-yr senior engineer feedback); highlight `Save` button dynamically on unsaved edits + unsaved reminder banner / `beforeunload` guard on CV Builder & README Studio.
+  * **Agent & Fallback Quality Polish:** Add `.NET` (`*.csproj` / `C#`) detection & eliminate duplicate `git clone` between `Installation` and `Usage` in `src/agent/fallback.ts`; strip raw Markdown badge links & emoji shortcodes in `cleanReadmeSnippet`; tighten `REPO_ANALYZER_SYSTEM_PROMPT` against parenthetical acronym expansion and fabricated `%` metrics.
+* **Report Paths:** `agent/task_reports/v1.1-extensions/EXT-UX_onboarding-and-user-fixes.md`, `agent/test_reports/v1.1-extensions/TEST-EXT-UX_onboarding-and-user-fixes.md`, `tests/qa/v1.1/ext-ux.qa.test.ts`, `BUG_TRACKER.csv` (`task_id=Ext-UX`).
+
+### `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator
+* **Scope:** Add a dedicated `"Profile README (username/username)"` tab in `/dashboard/readme` reusing existing synced/analyzed repos, verified tech badges, language distribution, featured projects, and XSS-safe `ReadmePreview` + Copy/Download + 1-minute GitHub setup instructions. Zero Prisma schema changes.
+
+### `EXT-04` — Bilingual UI (`EN | VI`) & Post-Release Addendum (`v1.1.0`)
+* **Scope:** Add lightweight client-side `EN | VI` dictionary toggle (`src/lib/i18n.ts`, `localStorage`, zero URL breaking changes) across Landing, Dashboard, CV Builder, README Studio, and Portfolio Editor; aggregate final `n >= 9+` user trial survey + 3-week UptimeRobot uptime proof into `doc/en/V1.1_POST_RELEASE_ADDENDUM.md` & `doc/vi/V1.1_POST_RELEASE_ADDENDUM.md`; release **`v1.1.0`** on `main`.
