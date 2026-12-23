@@ -168,15 +168,15 @@ export function cleanReadmeSnippet(rawReadme: string): string {
   const withoutLinks = withoutImages
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1");
-  // Strip remaining raw URLs, HTML tags, Markdown punctuation, then emoji shortcodes (:coffee:, :100:)
+  // Strip remaining raw URLs, HTML tags, emoji shortcodes (:white_check_mark:, :100:), then Markdown punctuation
   const withoutRawUrls = withoutLinks.replace(/https?:\/\/\S+/gi, " ");
   const withoutHtml = withoutRawUrls.replace(/<[^>]+>/g, " ");
-  const withoutMarkdownTokens = withoutHtml.replace(/[#>*_`~|]+/g, " ");
-  const withoutEmojis = withoutMarkdownTokens.replace(
+  const withoutEmojis = withoutHtml.replace(
     /(?<![A-Za-z0-9]):[a-z0-9_+-]+:(?![A-Za-z0-9])/gi,
     " "
   );
-  const collapsed = withoutEmojis.replace(/\s+/g, " ").trim();
+  const withoutMarkdownTokens = withoutEmojis.replace(/[#>*_`~|]+/g, " ");
+  const collapsed = withoutMarkdownTokens.replace(/\s+/g, " ").trim();
   return truncateOnWordBoundary(collapsed, README_SNIPPET_MAX_CHARS, false);
 }
 

@@ -462,9 +462,9 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(cleaned).toContain("Starter App");
     expect(cleaned).toContain("API Guide");
 
-    // BUG-EXT-UX-02 regression: preserve numeric colon ratios & timestamps while stripping digit-leading & Markdown-wrapped emoji shortcodes
+    // BUG-EXT-UX-02 regression: preserve numeric colon ratios & timestamps while stripping digit-leading, underscore, & Markdown-wrapped emoji shortcodes
     const withTimestamps = cleanReadmeSnippet(
-      "Release :100: (:8ball:) **:rocket:** at 12:30:45 UTC with 16:9:4 ratio | :coffee: | :+1:."
+      "Release :100: (:8ball:) **:rocket:** __:white_check_mark:__ :test_tube: :heavy_plus_sign: at 12:30:45 UTC with 16:9:4 ratio | :coffee: | :+1:."
     );
     expect(withTimestamps).toContain("12:30:45");
     expect(withTimestamps).toContain("16:9:4");
@@ -473,6 +473,12 @@ describe("EXT-UX Deliverable 6: Agent .csproj grounding, fallback cleanliness & 
     expect(withTimestamps).not.toContain(":rocket:");
     expect(withTimestamps).not.toContain(":coffee:");
     expect(withTimestamps).not.toContain(":+1:");
+    expect(withTimestamps).not.toContain("white_check_mark");
+    expect(withTimestamps).not.toContain("white check mark");
+    expect(withTimestamps).not.toContain("test_tube");
+    expect(withTimestamps).not.toContain("test tube");
+    expect(withTimestamps).not.toContain("heavy_plus_sign");
+    expect(withTimestamps).not.toContain("heavy plus sign");
   });
 
   it("discovers and reads .csproj in Tier-3 deterministic fallback even when primaryLanguage is null (BUG-EXT-UX-01 regression)", async () => {
