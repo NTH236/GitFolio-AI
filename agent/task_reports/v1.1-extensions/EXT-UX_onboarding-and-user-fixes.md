@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext-ux-onboarding-fixes` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `d8a3d32`, `262622a`, `cd7a4af` + Update #1 QA fix commit |
+| **Commit SHAs** | `1a7937e`, `d8a3d32`, `262622a`, `cd7a4af`, `7455ef5`, `fe59581`, `c57aa2d` |
 
 ---
 
@@ -146,11 +146,11 @@
 | :--- | :---: | :---: | :--- |
 | `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
 | `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `554/554` tests (`32` files), Coverage: `96.01%` lines (`>= 75%` gate) |
+| `pnpm test:coverage` | `PASS` | `PENDING` | `588/588` tests (`33` files, incl. `33/33` in `tests/qa/v1.1/ext-ux.qa.test.ts`), Coverage: `96.08%` lines (`>= 75%` gate) |
 | `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`17` routes) |
-| `gitleaks git . --redact` | `PASS` | `PENDING` | `124` commits scanned, `0` secrets |
+| `gitleaks git . --redact` | `PASS` | `PENDING` | `130` commits scanned, `0` secrets |
 
-* **First-Pass CI Status:** `PENDING` *(PR not yet opened; awaiting OpenCode Independent QA gate)*
+* **First-Pass CI Status:** `PENDING` *(OpenCode Independent QA Retest #3 `PASS (Ready for PR)` — `3/3` defects `VERIFIED`, `0 OPEN`; awaiting PR CI run)*
 
 ---
 
@@ -158,7 +158,7 @@
 * **Defects Caught by Automated Tools (Lint / Typecheck / Test / CI):**
   * Initial `tsc --noEmit` caught 1 test-fixture property typo (`languagesJson` → `languages`) in `tests/ext-ux.test.ts`.
   * Initial `vitest` caught 2 MVP regression checks (`TC-02-38` zero-repo wording matching `"Analyze Selected with AI"`, and `TC-04-36` static check for `requestRepoAnalysis(repositoryId, true)`); both fixed cleanly in `WorkflowStepper.tsx` and `RepoDashboardClient.tsx` without weakening MVP QA tests.
-* **Human Intervention Severity:** `None`
+* **Human Intervention Severity:** `Minor tweak` *(Human-in-the-Loop circuit-breaker resolution `c57aa2d` for `BUG-EXT-UX-02` after 2 automated QA fix loops per `AGENTS.md` §5.6)*
 * **Notes for Final Capstone Evaluation:** All 6 user-trial & 15-repo benchmark UX/quality improvements landed with zero schema/dependency drift and increased overall backend line coverage from `95.98%` to `96.01%`.
 
 ---
@@ -202,4 +202,17 @@
   * `pnpm typecheck`: `PASS` (`0` errors)
   * `pnpm test:coverage`: `PASS` (`33/33` files, `583/583` tests including `28/28` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.08%` lines; `fallback.ts` `95.41%`, `schemas.ts` `97.11%`)
   * `gitleaks git . --redact`: `PASS` (`128` commits, `0` leaks)
+
+### Update #3 (2026-12-24) — Human-in-the-Loop Circuit-Breaker Fix for `BUG-EXT-UX-02`
+* **Branch / PR:** `feature/ext-ux-onboarding-fixes` → Target `develop`
+* **Trigger:** OpenCode Independent QA Retest Update #2 verified `BUG-EXT-UX-01` (`VERIFIED`) and reached the 2-loop circuit breaker (`AGENTS.md` §5.6) on `BUG-EXT-UX-02` (`Low`, `TC-EXTUX-29`): stripping Markdown punctuation (`/[#>*_\`~|]+/g`) before emoji shortcodes broke underscore-bearing shortcodes (`:white_check_mark:` → `:white check mark:`).
+* **Issues Addressed:**
+  * `BUG-EXT-UX-02` (`src/agent/fallback.ts`): Reordered `cleanReadmeSnippet` to run the alphanumeric-lookaround emoji shortcode sanitizer (`/(?<![A-Za-z0-9]):[a-z0-9_+-]+:(?![A-Za-z0-9])/gi`) **before** stripping Markdown punctuation tokens (`/[#>*_\`~|]+/g`). This strips letter-leading (`:rocket:`, `:coffee:`), underscore-bearing (`:white_check_mark:`, `:test_tube:`, `:heavy_plus_sign:`), digit-leading (`:100:`, `:8ball:`), and Markdown-wrapped (`**:rocket:**`, `__:white_check_mark:__`) shortcodes while preserving numeric timestamps (`12:30:45`) and ratios (`16:9:4`).
+* **Changes Applied:**
+  * `c57aa2d` (`fix(ext-ux): strip emoji shortcodes before Markdown punctuation tokens (BUG-EXT-UX-02)`): updated `src/agent/fallback.ts` and expanded regression assertions in `tests/ext-ux.test.ts`.
+* **Re-Verification Results (Pre-Retest #3):**
+  * `pnpm lint`: `PASS` (`0` errors)
+  * `pnpm typecheck`: `PASS` (`0` errors)
+  * `pnpm test:coverage`: `PASS` (`33/33` files, `586/586` tests including `31/31` in `tests/qa/v1.1/ext-ux.qa.test.ts`, `96.08%` lines; `fallback.ts` `95.41%`, `schemas.ts` `97.11%`)
+  * `gitleaks protect --staged --redact`: `PASS` (`0` leaks)
 

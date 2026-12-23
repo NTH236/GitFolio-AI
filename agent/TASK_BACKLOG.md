@@ -160,7 +160,7 @@
 
 | Extension ID | GitFlow Branch | Source / Motivation | Target Release | Status |
 | :--- | :--- | :--- | :---: | :---: |
-| `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **IN PROGRESS** |
+| `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **DONE (PR Ready — QA PASS 33/33, 3/3 VERIFIED, 588/588)** |
 | `EXT-03` | `feature/ext03-github-profile-readme` | `FUTURE_EXTENSIONS.md` `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator | `v1.1.0` | Pending |
 | `EXT-04` | `feature/ext04-bilingual-vi-en` | `FUTURE_EXTENSIONS.md` `EXT-04` — Bilingual UI & Output (`EN \| VI`, User #9 feedback) | **`v1.1.0`** | Pending |
 

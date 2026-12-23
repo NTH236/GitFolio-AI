@@ -3,7 +3,7 @@
 
 | Thông tin tài liệu | Chi tiết |
 | :--- | :--- |
-| **Mục đích** | Tài liệu tổng hợp toàn bộ **số liệu có kiểm chứng, sự cố thực tế trên Cloud/Docker, góc nhìn kỹ thuật, câu chuyện người dùng thật và bộ hỏi đáp Q&A** để tác giả sử dụng khi viết luận văn, làm slide và bảo vệ trước Hội đồng (dự kiến giữa tháng 01/2027). |
+| **Mục đích** | Tài liệu tổng hợp toàn bộ **số liệu có kiểm chứng, sự cố thực tế trên Cloud/Docker, góc nhìn kỹ thuật và câu chuyện người dùng thật** để tác giả sử dụng khi viết luận văn, làm slide và trình bày trước Hội đồng (dự kiến giữa tháng 01/2027). |
 | **Phạm vi dữ liệu** | Toàn bộ vòng đời dự án từ `05/12/2026` đến `24/12/2026` (gồm mốc MVP chính thức `v1.0.0` và vòng lặp cải tiến thực tế `v1.1.0`). |
 | **Nguyên tắc dữ liệu** | **100% số liệu thật** trích từ lịch sử Git, GitHub Actions CI/CD, `BUG_TRACKER.xlsx`, Render Logs, Sentry, UptimeRobot, 15-repo Benchmark và khảo sát người dùng thực tế — **không giả lập**. |
 
@@ -111,22 +111,3 @@ Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **nhữn
 3. **Phản hồi của Người dùng #5 (`16/12/2026` — test nặng batch 6 repo & `.NET 8+`):** Bắt trúng 3 lỗi thực tế: (a) chọn 6 repo lỗi một phần khiến card bị kẹt chữ `"Queued for AI"`; (b) thiếu hỗ trợ `.csproj` của `.NET 8+` trong `Prerequisites`; (c) lặp lệnh `git clone` giữa `Installation` và `Usage` ở tầng fallback.
 4. **Phản hồi của Người dùng #9 (`18/12/2026`, `5/5` toàn bộ tiêu chí, `/u/kyly-74`):** Chia sẻ riêng rằng giao diện 100% tiếng Anh khiến sinh viên yếu tiếng Anh mất nhiều thời gian mày mò → động lực trực tiếp triển khai **`EXT-04` (Song ngữ `EN | VI`)**.
 5. **Góp ý từ góc nhìn người tuyển dụng (Non-tech HR) & trải nghiệm thị giác:** Nút icon `</>` trên Portfolio không rõ là link GitHub (HR dễ ngại bấm vì tưởng link lạ); khung User Account + Quota bị trôi xuống đáy trang dài; 2 logo favicon vs sidebar không đồng nhất; nút `Save` chìm màu dễ quên lưu; nhu cầu tạo luôn **GitHub Profile README (`username/username` — `EXT-03`)**.
-
----
-
-## 5. Bộ Câu hỏi Phản biện Dự kiến của Hội đồng & Cách Trả lời Chắc nịch
-
-1. **Hội đồng: *"Tại sao em chọn Render Docker thay vì Vercel cho Next.js?"***
-   * **Trả lời:** Ba lý do kỹ thuật thực tế: (1) **12-Factor Staging–Production Parity** — cùng 1 Docker image chạy qua CI, Staging và Production (đặc biệt khi dùng `@react-pdf/renderer` + font tiếng Việt `Liberation TTF`); (2) **Giới hạn timeout 10 giây của Vercel Hobby** sẽ làm đứt luồng gọi AI Agent (`5–15s`), còn Render Web Service xử lý mượt; (3) Rate-limit ledger trên single-container (`WEB_CONCURRENCY=1`) hoạt động nhất quán mà chưa cần trả phí Redis. Sau này mở rộng quy mô lớn, chỉ cần thay tầng rate-limit sang Upstash Redis là có thể chuyển sang multi-replica hoặc Vercel mà không đổi business logic.
-
-2. **Hội đồng: *"Làm sao em chứng minh AI không tự bịa ra công nghệ không có trong repo?"***
-   * **Trả lời:** Em không chỉ dựa vào prompt, mà xây dựng **lớp Deterministic Grounding (`src/agent/schemas.ts`)**: mọi công nghệ AI đề xuất trong `techStack[]` và `readmeDraft.badges[]` đều bị đối chiếu chéo với bằng chứng thật đã đọc từ manifest (`package.json`, `pom.xml`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Dockerfile`, GitHub `/languages`). Thực nghiệm trên 15 repo chứng minh lớp này đã **tự động bắt và xóa `38` công nghệ AI bịa thêm**, giúp tỷ lệ bịa đặt công nghệ thực tế giảm về **`0%`** (Precision `96,67%`).
-
-3. **Hội đồng: *"Tại sao số token trung bình là `7.261` > `3.000` như NFR-01 đề ra? Có phải thất bại không?"***
-   * **Trả lời:** Đây là **đánh đổi kỹ thuật có chủ đích** giữa độ chính xác chống bịa đặt và chi phí token: để AI đọc được cây thư mục + nội dung file manifest/mã nguồn thật (như `NTH236/alphabot` không có README vẫn đạt `5/5` Rubric), cần ~6,4K prompt token cho lần phân tích đầu tiên. Em giải quyết chi phí dài hạn bằng **Tier-1 Commit-SHA Cache (`FR-04`)** — mọi lần phân tích lại cùng commit tốn **`0` token** và chỉ mất `≤ 20 ms`, kết hợp quota `10 lượt/24h` chống lạm dụng.
-
-4. **Hội đồng: *"Làm sao chứng minh quy trình Spec-Driven + Dual-Agent QA tốt hơn dùng AI code thông thường?"***
-   * **Trả lời:** Nhóm đã chạy **Thí nghiệm đối chứng A/B cách ly** trên cùng model LLM (`exp/ab-baseline-control`). Kết quả cực rõ: prompt tự do vẫn tạo ra code có **`0` lỗi ESLint/TypeScript**, nhưng lại phình to **2,28×**, **`0%` test coverage**, và để lọt **`11` lỗi thật** — trong đó có **2 lỗ hổng mức `High` làm lộ Groq Key và Gemini Key**. Ngược lại, quy trình Spec-Driven + OpenCode QA độc lập đạt **`0` lỗi lọt**, **`96,54%` coverage** và **`100%` First-Pass CI**.
-
-5. **Hội đồng: *"Cỡ mẫu khảo sát người dùng thực tế ở `v1.0.0` chỉ có 8–9 người, hơi ít so với kế hoạch 10–15?"***
-   * **Trả lời:** Em đã mời 13 sinh viên và kỹ sư dùng thử; đến mốc chốt `v1.0.0` có `8` người (và hiện tại là `9` người, gồm cả sinh viên năm 4 lẫn kỹ sư gần 10 năm kinh nghiệm) thực sự đăng nhập GitHub trải nghiệm thật và góp ý chi tiết. Em kiên quyết **không tạo dữ liệu giả** để làm đẹp con số, mà ghi trung thực vào mục *Threats to Validity* — và chính những góp ý sâu sắc từ nhóm người dùng thật này (như anh kỹ sư 10 năm, User #5, User #9) đã trực tiếp định hình bản cải tiến **`v1.1.0`** (`EXT-UX`, `EXT-03`, `EXT-04`).
