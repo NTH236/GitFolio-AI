@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { Code2, Download, ExternalLink, Link2, Mail } from "lucide-react";
+import { Download, ExternalLink, Link2, Mail } from "lucide-react";
+import { GithubMark } from "@/components/ui/GithubMark";
 import {
   getDisplayInitials,
   sanitizePublicAvatarUrl,
@@ -20,9 +21,9 @@ export function DeveloperDarkTheme({
   const initials = getDisplayInitials(portfolio.displayName, portfolio.username);
 
   const skillBuckets = [
-    { label: "Languages", items: portfolio.skills.languages },
-    { label: "Frameworks", items: portfolio.skills.frameworks },
-    { label: "DevOps & DB", items: portfolio.skills.devopsAndDb },
+    { label: "Programming Languages", items: portfolio.skills.languages },
+    { label: "Frameworks & Libraries", items: portfolio.skills.frameworks },
+    { label: "Databases, Infrastructure & Tools", items: portfolio.skills.devopsAndDb },
   ];
   const hasAnySkills = skillBuckets.some((bucket) => bucket.items.length > 0);
 
@@ -49,13 +50,10 @@ export function DeveloperDarkTheme({
         embedded ? "rounded-lg w-full" : "min-h-screen"
       }`}
     >
-      {/* 1. Terminal-Inspired Top Header Bar */}
-      <header className="border-b border-dark-outline bg-dark-background">
-        <div className="max-w-[1000px] mx-auto px-lg sm:px-xl min-h-16 py-sm flex flex-wrap items-center justify-between gap-md">
-          <span className="font-code text-code-md text-dark-on-surface-muted break-all">
-            ~/u/{portfolio.slug}
-          </span>
-          {portfolio.showCvDownload ? (
+      {/* 1. Clean Top Header Bar (right-aligned Download CV CTA only) */}
+      {portfolio.showCvDownload ? (
+        <header className="border-b border-dark-outline bg-dark-background">
+          <div className="max-w-[1000px] mx-auto px-lg sm:px-xl min-h-16 py-sm flex flex-wrap items-center justify-end gap-md">
             <a
               href={portfolio.cvPdfUrl}
               className="inline-flex items-center gap-sm px-md sm:px-lg py-sm rounded border border-electric-indigo text-dark-on-surface hover:bg-dark-surface transition-colors duration-state-change font-label text-label-lg shrink-0"
@@ -63,9 +61,9 @@ export function DeveloperDarkTheme({
               <Download className="w-[18px] h-[18px] text-dark-secondary shrink-0" aria-hidden="true" />
               <span>Download CV (PDF)</span>
             </a>
-          ) : null}
-        </div>
-      </header>
+          </div>
+        </header>
+      ) : null}
 
       <main
         className={`flex-1 w-full mx-auto flex flex-col ${
@@ -128,9 +126,11 @@ export function DeveloperDarkTheme({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change"
+                title={safeGithubUrl}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change font-label text-label-sm"
               >
-                <Code2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                <GithubMark className="w-4 h-4 shrink-0" />
+                <span>GitHub</span>
               </a>
             ) : null}
             {safeLinkedinUrl ? (
@@ -139,18 +139,22 @@ export function DeveloperDarkTheme({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change"
+                title={safeLinkedinUrl}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change font-label text-label-sm"
               >
-                <Link2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>LinkedIn</span>
               </a>
             ) : null}
             {safeEmail ? (
               <a
                 href={`mailto:${safeEmail}`}
                 aria-label="Email"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change"
+                title={safeEmail}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-dark-background border border-dark-outline text-dark-on-surface hover:border-electric-indigo transition-colors duration-state-change font-label text-label-sm"
               >
-                <Mail className="w-[18px] h-[18px]" aria-hidden="true" />
+                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Email</span>
               </a>
             ) : null}
           </div>

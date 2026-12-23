@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { PortfolioStatus, PortfolioTheme } from "@prisma/client";
 import {
@@ -8,9 +8,11 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   FolderGit2,
+  Globe,
   Loader2,
   Monitor,
   Save,
@@ -117,6 +119,7 @@ export function PortfolioEditorClient({
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const publishSwitchRef = useRef<HTMLButtonElement | null>(null);
 
   const { publicPath, fullUrl, displayLabel } = useMemo(
     () => formatPublicUrlDisplay(appBaseUrl, slug),
@@ -330,6 +333,14 @@ export function PortfolioEditorClient({
     }
   };
 
+  const handleDraftOpenHint = () => {
+    setErrorMessage(null);
+    setStatusNotice(
+      "Your portfolio is still a Draft. Click Publish Live or toggle Publish first to open your public page."
+    );
+    publishSwitchRef.current?.focus();
+  };
+
   const isPublished = status === "PUBLISHED";
 
   return (
@@ -358,27 +369,29 @@ export function PortfolioEditorClient({
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
-            {isPublished ? (
-              <a
-                href={publicPath}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open public portfolio in new tab"
-                title="Open public portfolio in new tab"
-                className="text-light-on-surface-muted hover:text-light-primary p-0.5 transition-colors duration-state-change shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-            ) : (
-              <span
-                aria-disabled="true"
-                title="Publish your portfolio first to open the public page"
-                className="text-light-outline-strong p-0.5 cursor-not-allowed shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
-            )}
           </div>
+
+          {isPublished ? (
+            <a
+              href={publicPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open public portfolio in new tab"
+              title="Open public portfolio in new tab"
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-sm transition-colors duration-state-change shrink-0"
+            >
+              <span>Open Live ↗</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDraftOpenHint}
+              title="Publish your portfolio first to open the public page"
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface-subtle text-light-on-surface-muted border border-light-outline hover:border-light-outline-strong hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change shrink-0"
+            >
+              <span>Publish to Open ↗</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-md">
@@ -401,21 +414,25 @@ export function PortfolioEditorClient({
             <span>{isPublished ? "Published" : "Draft"}</span>
           </span>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isPublished}
-            aria-label="Publish public portfolio"
-            disabled={isTogglingStatus || saveState === "saving"}
-            onClick={handleTogglePublish}
-            className={`inline-flex items-center w-10 h-5 rounded-full p-0.5 transition-colors duration-state-change focus:outline-none focus:ring-2 focus:ring-light-primary focus:ring-offset-1 disabled:opacity-60 ${
-              isPublished
-                ? "bg-light-primary justify-end"
-                : "bg-light-outline-strong justify-start"
-            }`}
-          >
-            <span className="w-4 h-4 rounded-full bg-light-surface shadow-sm" />
-          </button>
+          <div className="inline-flex items-center gap-xs">
+            <span className="font-label text-label-sm text-light-on-surface">Publish</span>
+            <button
+              ref={publishSwitchRef}
+              type="button"
+              role="switch"
+              aria-checked={isPublished}
+              aria-label="Publish public portfolio"
+              disabled={isTogglingStatus || saveState === "saving"}
+              onClick={handleTogglePublish}
+              className={`inline-flex items-center w-10 h-5 rounded-full p-0.5 transition-colors duration-state-change focus:outline-none focus:ring-2 focus:ring-light-primary focus:ring-offset-1 disabled:opacity-60 ${
+                isPublished
+                  ? "bg-light-primary justify-end"
+                  : "bg-light-outline-strong justify-start"
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-light-surface shadow-sm" />
+            </button>
+          </div>
 
           <span className="font-label text-label-sm text-light-on-surface-muted hidden sm:inline">
             {saveState === "saving"
@@ -443,6 +460,73 @@ export function PortfolioEditorClient({
           </Button>
         </div>
       </header>
+
+      {/* Contextual Draft / Published Status Callout Banner */}
+      {isPublished ? (
+        <div
+          data-testid="portfolio-live-callout"
+          className="bg-success-container/50 text-on-success-container border-b border-emerald-success/30 px-lg sm:px-xl py-sm flex flex-wrap items-center justify-between gap-sm"
+        >
+          <div className="flex items-center gap-sm font-body text-body-md min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-success shrink-0" aria-hidden="true" />
+            <span>
+              Your portfolio is <strong>Published</strong> and live at{" "}
+              <span className="font-code text-code-sm">{displayLabel}</span>.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-sm shrink-0">
+            <a
+              href={publicPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
+            >
+              <span>Open Live Portfolio ↗</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyUrl}
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
+            >
+              {copiedUrl ? (
+                <Check className="w-3.5 h-3.5 text-emerald-success" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedUrl ? "Copied!" : "Copy Public URL"}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          data-testid="portfolio-draft-callout"
+          className="bg-warning-container/60 text-on-warning-container border-b border-amber-warning/40 px-lg sm:px-xl py-sm flex flex-wrap items-center justify-between gap-sm"
+        >
+          <div className="flex items-center gap-sm font-body text-body-md min-w-0">
+            <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              Your portfolio is currently a private <strong>Draft</strong> (the public link returns
+              404). Publish it to generate your shareable page.
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={isTogglingStatus || saveState === "saving"}
+            onClick={handleTogglePublish}
+            className="shrink-0"
+          >
+            {isTogglingStatus ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>Publish Live</span>
+          </Button>
+        </div>
+      )}
 
       {/* Feedback Banners */}
       {errorMessage ? (

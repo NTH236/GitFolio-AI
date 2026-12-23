@@ -163,3 +163,24 @@ Coding Agents MUST account for these verified environment, DevOps, and dependenc
    * When running `pnpm prisma validate` without a `.env` file, supply a dummy connection string (e.g., `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/gitfolio?schema=public"`).
 7. **Pin Major Dependency Versions During Sprint:**
    * Do NOT upgrade `next` (stay on `15.5.x`), `prisma` (`6.19.x`), `tailwindcss` (`3.4.x`), or `node` (`24 LTS`) mid-sprint. Keep `pnpm-workspace.yaml` `allowBuilds` & security `overrides` intact. The `next lint` deprecation notice on Next.js 15.5 is expected and non-blocking.
+
+---
+
+## 7. Post-MVP `v1.1.0` Extension Operating Rules (Appended 2026-12-24)
+
+The MVP baseline (**`TASK-00`–`TASK-09`**, released as **`v1.0.0`** on `2026-12-17`) is **frozen** for historical capstone auditability. Post-release improvements driven by real Production user trials are tracked separately as **`v1.1.0` Extensions**:
+
+1. **Explicitly Approved `v1.1.0` Scope ONLY:**
+   * `EXT-UX` — User-driven UX polish, 4-step Onboarding Stepper, Portfolio Draft/Publish affordance, CV Skills terminology & per-row input, brand logo unification, and live User #5 / Benchmark bugfixes.
+   * `EXT-03` (promoted from `doc/en/FUTURE_EXTENSIONS.md`) — GitHub Profile `README.md` (`username/username`) Generator.
+   * `EXT-04` (promoted from `doc/en/FUTURE_EXTENSIONS.md`) — Bilingual UI & Output Localization (`EN | VI`).
+   * All other `FUTURE_EXTENSIONS.md` items (`EXT-01`, `EXT-02`, `EXT-05`–`EXT-08`) remain **FORBIDDEN** unless explicitly promoted by the human maintainer.
+2. **Strict Separation of `v1.1.0` Reports & Artifacts:**
+   * **NEVER** edit or overwrite frozen `v1.0.0` reports (`agent/task_reports/TASK-00..09*.md`, `agent/test_reports/TEST-TASK-01..09*.md`, `doc/en/EVALUATION_REPORT.md`, `doc/vi/EVALUATION_REPORT.md`).
+   * Write Coding Agent extension reports under **`agent/task_reports/v1.1-extensions/EXT-<ID>_<short-slug>.md`**.
+   * Append `EXT-UX`, `EXT-03`, `EXT-04` rows to `agent/AGENT_METRICS.csv` and update Section 3 of `agent/TASK_BACKLOG.md`.
+   * Post-MVP evaluation updates belong in **`doc/en/V1.1_POST_RELEASE_ADDENDUM.md`** and **`doc/vi/V1.1_POST_RELEASE_ADDENDUM.md`**.
+3. **Zero Breaking Changes & Same Quality Gates:**
+   * Preserve 100% backward compatibility with existing Neon Production `cvDataJson` records and all `539` MVP Vitest tests + `22` System E2E checks.
+   * Keep `prisma/schema.prisma`, `.github/workflows/*` job names, Vitest `lines >= 75%` threshold, `0` lint/TS/gitleaks errors, and the **0 OPEN defects (including `Low`)** OpenCode QA gate strictly enforced.
+   * GitFlow branch naming: `feature/ext-ux-...`, `feature/ext03-...`, `feature/ext04-...` branched from `develop`, targeting `develop`, then promoted to `main` for release tag **`v1.1.0`**.

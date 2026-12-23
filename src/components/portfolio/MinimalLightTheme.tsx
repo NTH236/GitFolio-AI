@@ -1,8 +1,8 @@
 import Image from "next/image";
-import { Code2, Download, ExternalLink, Link2, Mail } from "lucide-react";
+import { Download, ExternalLink, Link2, Mail } from "lucide-react";
+import { GithubMark } from "@/components/ui/GithubMark";
 import {
   getDisplayInitials,
-  getFlatVerifiedSkills,
   sanitizePublicAvatarUrl,
   sanitizePublicEmail,
   sanitizePublicHttpUrl,
@@ -25,7 +25,11 @@ export function MinimalLightTheme({
   const safeLinkedinUrl = sanitizePublicHttpUrl(portfolio.linkedinUrl);
   const safeEmail = sanitizePublicEmail(portfolio.email);
   const initials = getDisplayInitials(portfolio.displayName, portfolio.username);
-  const verifiedSkills = getFlatVerifiedSkills(portfolio.skills);
+  const skillBuckets = [
+    { label: "Programming Languages", items: portfolio.skills.languages },
+    { label: "Frameworks & Libraries", items: portfolio.skills.frameworks },
+    { label: "Databases, Infrastructure & Tools", items: portfolio.skills.devopsAndDb },
+  ].filter((bucket) => bucket.items.length > 0);
 
   const headerLayoutClass = forceSingleColumn
     ? "flex flex-col justify-between gap-lg pb-xl border-b border-light-outline"
@@ -100,9 +104,11 @@ export function MinimalLightTheme({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub profile"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change"
+                title={safeGithubUrl}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle hover:border-light-primary transition-colors duration-state-change font-label text-label-sm"
               >
-                <Code2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                <GithubMark className="w-4 h-4 shrink-0" />
+                <span>GitHub</span>
               </a>
             ) : null}
             {safeLinkedinUrl ? (
@@ -111,18 +117,22 @@ export function MinimalLightTheme({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn profile"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change"
+                title={safeLinkedinUrl}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle hover:border-light-primary transition-colors duration-state-change font-label text-label-sm"
               >
-                <Link2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>LinkedIn</span>
               </a>
             ) : null}
             {safeEmail ? (
               <a
                 href={`mailto:${safeEmail}`}
                 aria-label="Send email"
-                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle transition-colors duration-state-change"
+                title={safeEmail}
+                className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-light-background border border-light-outline text-light-on-surface hover:bg-light-surface-subtle hover:border-light-primary transition-colors duration-state-change font-label text-label-sm"
               >
-                <Mail className="w-[18px] h-[18px]" aria-hidden="true" />
+                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Email</span>
               </a>
             ) : null}
             {portfolio.showCvDownload ? (
@@ -138,19 +148,28 @@ export function MinimalLightTheme({
         </header>
 
         {/* 2. Verified Tech Stack Bar */}
-        {verifiedSkills.length > 0 ? (
+        {skillBuckets.length > 0 ? (
           <section aria-label="Verified Tech Stack" className="flex flex-col gap-md min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-muted uppercase tracking-wider">
               Verified from GitHub Repositories
             </span>
-            <div className="flex flex-wrap gap-sm">
-              {verifiedSkills.map((skill) => (
-                <span
-                  key={skill}
-                  className="font-code text-code-md px-md py-xs rounded-xs bg-light-background border border-light-outline text-light-on-surface break-words"
-                >
-                  {skill}
-                </span>
+            <div className="flex flex-col gap-md">
+              {skillBuckets.map((bucket) => (
+                <div key={bucket.label} className="flex flex-col gap-xs min-w-0">
+                  <span className="font-label text-label-sm text-light-on-surface-muted">
+                    {bucket.label}
+                  </span>
+                  <div className="flex flex-wrap gap-sm">
+                    {bucket.items.map((skill) => (
+                      <span
+                        key={`${bucket.label}-${skill}`}
+                        className="font-code text-code-md px-md py-xs rounded-xs bg-light-background border border-light-outline text-light-on-surface break-words"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </section>

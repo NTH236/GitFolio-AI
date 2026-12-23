@@ -123,19 +123,19 @@ export function CvPreviewSheet({ cvData }: CvPreviewSheetProps) {
             <div className="flex flex-col gap-xs font-body text-body-md text-light-on-surface">
               {cvData.skills.languages.length > 0 ? (
                 <p>
-                  <strong className="font-semibold">Languages:</strong>{" "}
+                  <strong className="font-semibold">Programming Languages:</strong>{" "}
                   {cvData.skills.languages.join(", ")}
                 </p>
               ) : null}
               {cvData.skills.frameworks.length > 0 ? (
                 <p>
-                  <strong className="font-semibold">Frameworks:</strong>{" "}
+                  <strong className="font-semibold">Frameworks &amp; Libraries:</strong>{" "}
                   {cvData.skills.frameworks.join(", ")}
                 </p>
               ) : null}
               {cvData.skills.devopsAndDb.length > 0 ? (
                 <p>
-                  <strong className="font-semibold">DevOps &amp; Databases:</strong>{" "}
+                  <strong className="font-semibold">Databases, Infrastructure &amp; Tools:</strong>{" "}
                   {cvData.skills.devopsAndDb.join(", ")}
                 </p>
               ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { PortfolioStatus } from "@prisma/client";
 import {
   AlertTriangle,
   FolderGit2,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import { RepoCard } from "@/components/dashboard/RepoCard";
+import { WorkflowStepper } from "@/components/dashboard/WorkflowStepper";
 import { formatRelativeTime } from "@/components/dashboard/format-relative-time";
 import {
   QUOTA_UPDATED_EVENT,
@@ -30,6 +32,7 @@ export interface RepoDashboardClientProps {
   initialRepositories: DashboardRepository[];
   initialLastSyncedAt: string | null;
   username: string;
+  initialPortfolioStatus?: PortfolioStatus;
 }
 
 interface SyncErrorPayload {
@@ -69,6 +72,7 @@ export function RepoDashboardClient({
   initialRepositories,
   initialLastSyncedAt,
   username,
+  initialPortfolioStatus = "DRAFT",
 }: RepoDashboardClientProps) {
   const [repositories, setRepositories] = useState<DashboardRepository[]>(initialRepositories);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialLastSyncedAt);
@@ -80,6 +84,7 @@ export function RepoDashboardClient({
     current: number;
     total: number;
   } | null>(null);
+  const [failedRepoErrors, setFailedRepoErrors] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fallbackWarning, setFallbackWarning] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -93,6 +98,21 @@ export function RepoDashboardClient({
   const isBusyAnalyzing = isAnalyzingBatch || analyzingRepoId !== null;
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const isLimitReached = selectedIds.length >= MAX_SELECTED_REPOS;
+  const analyzedRepoCount = useMemo(
+    () => repositories.filter((repo) => isRepoAnalyzed(repo)).length,
+    [repositories]
+  );
+
+  function clearRepoError(repositoryId: string) {
+    setFailedRepoErrors((prev) => {
+      if (!(repositoryId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[repositoryId];
+      return next;
+    });
+  }
 
   const visibleRepositories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -266,6 +286,7 @@ export function RepoDashboardClient({
       }
       return [...prev, repositoryId];
     });
+    clearRepoError(repositoryId);
   }
 
   function handleClearSelection() {
@@ -365,6 +386,13 @@ export function RepoDashboardClient({
     setErrorMessage(null);
     setFallbackWarning(null);
     setStatusNotice(null);
+    setFailedRepoErrors((prev) => {
+      const next = { ...prev };
+      for (const id of targets) {
+        delete next[id];
+      }
+      return next;
+    });
 
     let completedCount = 0;
     let cachedCount = 0;
@@ -382,15 +410,22 @@ export function RepoDashboardClient({
 
         const outcome = await requestRepoAnalysis(repoId, false);
         if (!outcome.ok) {
+          setFailedRepoErrors((prev) => ({ ...prev, [repoId]: outcome.error }));
           if (outcome.rateLimited) {
             hitRateLimit = true;
             setErrorMessage(outcome.error);
+            // Clear failed and remaining unexecuted items from selection so none stay stuck "Queued for AI"
+            const remainingSet = new Set(targets.slice(index));
+            setSelectedIds((prev) => prev.filter((id) => !remainingSet.has(id)));
             break;
           }
+          setSelectedIds((prev) => prev.filter((id) => id !== repoId));
           failedMessages.push(`${repoMeta?.name ?? repoId}: ${outcome.error}`);
           continue;
         }
 
+        clearRepoError(repoId);
+        setSelectedIds((prev) => prev.filter((id) => id !== repoId));
         completedCount += 1;
         if (outcome.data.cached) {
           cachedCount += 1;
@@ -423,39 +458,73 @@ export function RepoDashboardClient({
     }
   }
 
+  function applySingleAnalysisOutcome(
+    repositoryId: string,
+    outcome:
+      | { ok: true; data: AnalyzeSuccessPayload }
+      | { ok: false; rateLimited: boolean; error: string },
+    verb: "Re-analyzed" | "Analyzed"
+  ) {
+    const repoMeta = repositories.find((r) => r.id === repositoryId);
+    if (!outcome.ok) {
+      setFailedRepoErrors((prev) => ({ ...prev, [repositoryId]: outcome.error }));
+      setSelectedIds((prev) => prev.filter((id) => id !== repositoryId));
+      setErrorMessage(outcome.error);
+      return;
+    }
+
+    clearRepoError(repositoryId);
+    setSelectedIds((prev) => prev.filter((id) => id !== repositoryId));
+    if (outcome.data.providerUsed === "RULE_FALLBACK") {
+      setFallbackWarning(
+        `Rule Fallback used for ${repoMeta?.fullName ?? repositoryId}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+      );
+    }
+
+    setStatusNotice(
+      `${verb} ${repoMeta?.fullName ?? "repository"} via ${
+        outcome.data.providerUsed === "GEMINI"
+          ? "Gemini"
+          : outcome.data.providerUsed === "GROQ"
+            ? "Groq (Tier-2 fallback)"
+            : "Rule Fallback"
+      }.`
+    );
+  }
+
   async function handleReanalyzeRepo(repositoryId: string) {
     if (isBusyAnalyzing || isSyncing) {
       return;
     }
 
-    const repoMeta = repositories.find((r) => r.id === repositoryId);
     setAnalyzingRepoId(repositoryId);
+    clearRepoError(repositoryId);
     setErrorMessage(null);
     setFallbackWarning(null);
     setStatusNotice(null);
 
     try {
       const outcome = await requestRepoAnalysis(repositoryId, true);
-      if (!outcome.ok) {
-        setErrorMessage(outcome.error);
-        return;
-      }
+      applySingleAnalysisOutcome(repositoryId, outcome, "Re-analyzed");
+    } finally {
+      setAnalyzingRepoId(null);
+    }
+  }
 
-      if (outcome.data.providerUsed === "RULE_FALLBACK") {
-        setFallbackWarning(
-          `Rule Fallback used for ${repoMeta?.fullName ?? repositoryId}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
-        );
-      }
+  async function handleRetryRepo(repositoryId: string) {
+    if (isBusyAnalyzing || isSyncing) {
+      return;
+    }
 
-      setStatusNotice(
-        `Re-analyzed ${repoMeta?.fullName ?? "repository"} via ${
-          outcome.data.providerUsed === "GEMINI"
-            ? "Gemini"
-            : outcome.data.providerUsed === "GROQ"
-              ? "Groq (Tier-2 fallback)"
-              : "Rule Fallback"
-        }.`
-      );
+    setAnalyzingRepoId(repositoryId);
+    clearRepoError(repositoryId);
+    setErrorMessage(null);
+    setFallbackWarning(null);
+    setStatusNotice(null);
+
+    try {
+      const outcome = await requestRepoAnalysis(repositoryId, false);
+      applySingleAnalysisOutcome(repositoryId, outcome, "Analyzed");
     } finally {
       setAnalyzingRepoId(null);
     }
@@ -504,6 +573,12 @@ export function RepoDashboardClient({
           </Button>
         </div>
       </header>
+
+      {/* 4-Step Onboarding Stepper */}
+      <WorkflowStepper
+        analyzedRepoCount={analyzedRepoCount}
+        portfolioStatus={initialPortfolioStatus}
+      />
 
       {/* Error / Rate-Limit Alert */}
       {errorMessage && (
@@ -725,9 +800,11 @@ export function RepoDashboardClient({
               isSelected={selectedSet.has(repo.id)}
               isLimitReached={isLimitReached}
               isAnalyzing={analyzingRepoId === repo.id}
+              analysisError={failedRepoErrors[repo.id] ?? null}
               disableActions={isBusyAnalyzing || isSyncing}
               onToggleSelect={handleToggleSelect}
               onReanalyze={handleReanalyzeRepo}
+              onRetry={handleRetryRepo}
             />
           ))}
         </section>
