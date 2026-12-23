@@ -537,7 +537,7 @@ describe("TASK-07 QA: OpenGraph metadata (TC-07-06..08)", () => {
     const darkHtml = renderToStaticMarkup(darkEl);
     expect(darkHtml).toContain('data-portfolio-theme="developer-dark"');
     expect(darkHtml).toContain("Verified Tech Stack Matrix");
-    expect(darkHtml).toContain(`~/u/${QA_SLUG}`);
+    expect(darkHtml).not.toContain(`~/u/${QA_SLUG}`);
     expect(darkHtml).not.toContain(HIDDEN_TITLE);
   });
 });
@@ -880,9 +880,9 @@ describe("TASK-07 QA: dual themes & responsive contract (TC-07-15..17)", () => {
     const darkVm: PublicPortfolioViewModel = { ...vm, theme: "DEVELOPER_DARK" };
     const dark = renderToStaticMarkup(React.createElement(DeveloperDarkTheme, { portfolio: darkVm }));
     expect(dark).toContain("Verified Tech Stack Matrix");
-    expect(dark).toContain("Languages");
-    expect(dark).toContain("Frameworks");
-    expect(dark).toContain("DevOps &amp; DB");
+    expect(dark).toContain("Programming Languages");
+    expect(dark).toContain("Frameworks &amp; Libraries");
+    expect(dark).toContain("Databases, Infrastructure &amp; Tools");
     expect(dark).toContain("Open to Internship / Fresher Roles");
     expect(dark).toContain("Featured Projects Showcase");
     expect(dark).toContain("Source Code");

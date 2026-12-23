@@ -543,7 +543,7 @@ describe("TASK-07: Public visibility state machine (DRAFT -> 404, PUBLISHED -> 2
     });
     const darkHtml = renderToStaticMarkup(darkEl);
     expect(darkHtml).toContain('data-portfolio-theme="developer-dark"');
-    expect(darkHtml).toContain("~/u/nth236");
+    expect(darkHtml).not.toContain("~/u/nth236");
     expect(darkHtml).toContain("Verified Tech Stack Matrix");
     expect(darkHtml).not.toContain("HIDDEN_SECRET_PROJECT_DO_NOT_LEAK");
   });
