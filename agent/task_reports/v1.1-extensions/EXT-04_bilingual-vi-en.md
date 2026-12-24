@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext04-bilingual-vi-en` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `5a14db7`, `4eb9e03`, `c334e7c` *(plus `BUG-EXT-04-01..04` localization fix commit)* |
+| **Commit SHAs** | `5a14db7`, `4eb9e03`, `c334e7c`, `750e167` |
 
 ---
 
@@ -147,7 +147,7 @@
 | `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`Compiled successfully in 13.4s`) |
 | `gitleaks git . --redact` | `PASS` | `PENDING` | `142` commits scanned, `0` secrets |
 
-* **First-Pass CI Status:** `PENDING` *(awaiting OpenCode Independent QA run and PR CI check)*
+* **First-Pass CI Status:** `PENDING` *(QA Retest Update #1 `PASS (Ready for PR)` — `20/20` OpenCode-authored QA tests & `4/4` defects `VERIFIED`, `0 OPEN`; awaiting PR CI run)*
 
 ---
 
