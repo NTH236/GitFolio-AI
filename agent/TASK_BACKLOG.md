@@ -160,8 +160,8 @@
 
 | Extension ID | GitFlow Branch | Source / Motivation | Target Release | Status |
 | :--- | :--- | :--- | :---: | :---: |
-| `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **DONE (PR Ready — QA PASS 33/33, 3/3 VERIFIED, 588/588)** |
-| `EXT-03` | `feature/ext03-github-profile-readme` | `FUTURE_EXTENSIONS.md` `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator | `v1.1.0` | Pending |
+| `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **DONE (PR #26–#27 Merged, QA PASS 33/33, 590/590)** |
+| `EXT-03` | `feature/ext03-github-profile-readme` | `FUTURE_EXTENSIONS.md` `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator | `v1.1.0` | **DONE (PR #28 Ready to Merge — CI PASS `2m20s`, QA PASS 24/24, 630/630)** |
 | `EXT-04` | `feature/ext04-bilingual-vi-en` | `FUTURE_EXTENSIONS.md` `EXT-04` — Bilingual UI & Output (`EN \| VI`, User #9 feedback) | **`v1.1.0`** | Pending |
 
 ### `EXT-UX` — User-Driven UX Polish, Onboarding Stepper & Live Feedback Bugfixes

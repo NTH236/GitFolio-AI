@@ -43,6 +43,7 @@ export default async function ReadmeStudioRepoPage({ params }: ReadmeStudioRepoP
       currentRepository={draftResult.repository}
       initialDraft={draftResult.draft}
       sourceAnalysis={draftResult.sourceAnalysis}
+      username={session.user.username}
     />
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FolderOpen, Terminal } from "lucide-react";
+import { FolderOpen, Terminal, UserRound } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { listUserReadmeRepositories } from "@/services/readme.service";
 
@@ -32,13 +32,22 @@ export default async function ReadmeStudioIndexPage() {
             generate a polished, grounded GitHub-Flavored Markdown README.md for you.
           </p>
         </div>
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-sm px-lg py-sm rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-lg transition-colors duration-state-change"
-        >
-          <FolderOpen className="w-4 h-4" aria-hidden="true" />
-          <span>Sync &amp; Analyze Repositories</span>
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-sm">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-sm px-lg py-sm rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-lg transition-colors duration-state-change"
+          >
+            <FolderOpen className="w-4 h-4" aria-hidden="true" />
+            <span>Sync &amp; Analyze Repositories</span>
+          </Link>
+          <Link
+            href="/dashboard/readme/profile"
+            className="inline-flex items-center gap-sm px-lg py-sm rounded bg-light-background text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-lg transition-colors duration-state-change"
+          >
+            <UserRound className="w-4 h-4" aria-hidden="true" />
+            <span>Create Profile README</span>
+          </Link>
+        </div>
       </div>
     </div>
   );

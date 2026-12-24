@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  BookOpen,
   Check,
   Circle,
   Copy,
@@ -10,10 +11,14 @@ import {
   Loader2,
   RefreshCw,
   Save,
+  UserRound,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useRegisterUnsavedGuard } from "@/components/dashboard/UnsavedChangesContext";
+import {
+  GuardedDashboardLink,
+  useRegisterUnsavedGuard,
+} from "@/components/dashboard/UnsavedChangesContext";
 import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import {
   MAX_README_MARKDOWN_LENGTH,
@@ -38,6 +43,7 @@ export interface ReadmeStudioClientProps {
   };
   initialDraft: SerializedReadmeDraft;
   sourceAnalysis: ReadmeSourceAnalysisSummary | null;
+  username?: string;
 }
 
 type SaveStatus = "saved" | "unsaved" | "saving" | "error";
@@ -116,6 +122,7 @@ export function ReadmeStudioClient({
   currentRepository,
   initialDraft,
   sourceAnalysis,
+  username,
 }: ReadmeStudioClientProps) {
   const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
   const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
@@ -296,10 +303,35 @@ export function ReadmeStudioClient({
         ...repositories,
       ];
 
+  const profileTabLabel = username?.trim()
+    ? `Profile README (@${username.trim()})`
+    : "Profile README";
+
   return (
     <div className="flex flex-col min-h-full">
       {/* Top Toolbar */}
       <header className="bg-light-surface border-b border-light-outline px-lg sm:px-xl py-md flex flex-col gap-md">
+        {/* 2-Tab Mode Switcher */}
+        <nav
+          aria-label="README Studio modes"
+          className="inline-flex flex-wrap items-center gap-xs p-xs rounded bg-light-background border border-light-outline self-start"
+        >
+          <span
+            aria-current="page"
+            className="inline-flex items-center gap-xs px-md py-xs rounded-xs bg-light-surface text-light-on-surface border border-light-outline shadow-sm font-label text-label-sm"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-light-primary shrink-0" aria-hidden="true" />
+            <span>Repository README</span>
+          </span>
+          <GuardedDashboardLink
+            href="/dashboard/readme/profile"
+            className="inline-flex items-center gap-xs px-md py-xs rounded-xs font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
+          >
+            <UserRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{profileTabLabel}</span>
+          </GuardedDashboardLink>
+        </nav>
+
         <div className="flex flex-wrap items-center justify-between gap-md">
           <div className="flex flex-wrap items-center gap-md min-w-0">
             <h1 className="sr-only">README Studio — {currentRepository.fullName}</h1>
