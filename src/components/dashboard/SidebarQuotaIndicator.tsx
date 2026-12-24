@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import { cn } from "@/lib/utils";
 
 export const QUOTA_UPDATED_EVENT = "gitfolio:quota-updated";
@@ -19,6 +20,7 @@ export function SidebarQuotaIndicator({
   initialRemaining,
   initialLimit,
 }: SidebarQuotaIndicatorProps) {
+  const { locale, t } = useLocale();
   const [remaining, setRemaining] = useState(initialRemaining);
   const [limit, setLimit] = useState(initialLimit);
 
@@ -49,12 +51,16 @@ export function SidebarQuotaIndicator({
   const safeLimit = Math.max(1, limit);
   const clampedRemaining = Math.max(0, Math.min(safeLimit, remaining));
   const percentage = Math.round((clampedRemaining / safeLimit) * 100);
+  const quotaText =
+    locale === "en"
+      ? `${clampedRemaining} / ${safeLimit} AI analyses left today`
+      : t("nav.quotaLeft", { remaining: clampedRemaining, limit: safeLimit });
 
   return (
     <div className="flex flex-col gap-xs">
       <div className="flex items-center justify-between">
         <span className="font-label text-label-sm text-light-on-surface-muted tabular-nums">
-          {clampedRemaining} / {safeLimit} AI analyses left today
+          {quotaText}
         </span>
       </div>
       <div className="w-full h-1.5 rounded-full bg-light-outline overflow-hidden">

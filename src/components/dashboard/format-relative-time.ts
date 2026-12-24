@@ -1,46 +1,54 @@
-export function formatRelativeTime(isoDate: string | null, now: Date = new Date()): string {
+import { DEFAULT_LOCALE, t, type Locale } from "@/lib/i18n";
+
+export function formatRelativeTime(
+  isoDate: string | null,
+  now: Date = new Date(),
+  locale: Locale = DEFAULT_LOCALE
+): string {
   if (!isoDate) {
-    return "Never";
+    return t(locale, "time.never");
   }
 
   const parsedMs = Date.parse(isoDate);
   if (Number.isNaN(parsedMs)) {
-    return "Unknown";
+    return t(locale, "time.unknown");
   }
 
   const diffSeconds = Math.max(0, Math.floor((now.getTime() - parsedMs) / 1000));
 
   if (diffSeconds < 60) {
-    return "just now";
+    return t(locale, "time.justNow");
   }
 
   const diffMinutes = Math.floor(diffSeconds / 60);
   if (diffMinutes < 60) {
-    return diffMinutes === 1 ? "1 min ago" : `${diffMinutes} mins ago`;
+    return diffMinutes === 1
+      ? t(locale, "time.minAgo")
+      : t(locale, "time.minsAgo", { count: diffMinutes });
   }
 
   const diffHours = Math.floor(diffMinutes / 60);
   if (diffHours < 24) {
-    return `${diffHours}h ago`;
+    return t(locale, "time.hoursAgo", { count: diffHours });
   }
 
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) {
-    return `${diffDays}d ago`;
+    return t(locale, "time.daysAgo", { count: diffDays });
   }
 
   const diffWeeks = Math.floor(diffDays / 7);
   if (diffDays < 30) {
-    return `${diffWeeks}w ago`;
+    return t(locale, "time.weeksAgo", { count: diffWeeks });
   }
 
   const diffMonths = Math.floor(diffDays / 30);
   if (diffDays < 365) {
-    return `${diffMonths}mo ago`;
+    return t(locale, "time.monthsAgo", { count: diffMonths });
   }
 
   const diffYears = Math.floor(diffDays / 365);
-  return `${diffYears}y ago`;
+  return t(locale, "time.yearsAgo", { count: diffYears });
 }
 
 export function getShortSha(commitSha: string): string {
@@ -71,4 +79,3 @@ export function getLanguageDotClass(language: string | null): string {
   }
   return "bg-electric-indigo";
 }
-

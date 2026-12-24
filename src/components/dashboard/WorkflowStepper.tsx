@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { PortfolioStatus } from "@prisma/client";
 import { ArrowRight, Check, FileText, Globe, Sparkles, Terminal } from "lucide-react";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import { cn } from "@/lib/utils";
 
 export interface WorkflowStepperProps {
@@ -22,24 +25,28 @@ export function WorkflowStepper({
   analyzedRepoCount,
   portfolioStatus = "DRAFT",
 }: WorkflowStepperProps) {
+  const { t } = useLocale();
   const hasAnalyzedRepos = analyzedRepoCount > 0;
   const isPublished = portfolioStatus === "PUBLISHED";
 
   const steps: StepItem[] = [
     {
       number: 1,
-      title: "Sync & Analyze Repos",
+      title: t("stepper.step1.title"),
       description: hasAnalyzedRepos
-        ? `${analyzedRepoCount} ${analyzedRepoCount === 1 ? "repo" : "repos"} analyzed`
-        : "Pick up to 6 repos below",
+        ? t(
+            analyzedRepoCount === 1 ? "stepper.step1.doneSingle" : "stepper.step1.donePlural",
+            { count: analyzedRepoCount }
+          )
+        : t("stepper.step1.pending"),
       completed: hasAnalyzedRepos,
       current: !hasAnalyzedRepos,
       icon: Sparkles,
     },
     {
       number: 2,
-      title: "Build & Export CV",
-      description: "Customize & download ATS PDF",
+      title: t("stepper.step2.title"),
+      description: t("stepper.step2.desc"),
       href: "/dashboard/cv",
       completed: false,
       current: hasAnalyzedRepos && !isPublished,
@@ -47,8 +54,8 @@ export function WorkflowStepper({
     },
     {
       number: 3,
-      title: "Polish README.md",
-      description: "Live GFM badges & setup docs",
+      title: t("stepper.step3.title"),
+      description: t("stepper.step3.desc"),
       href: "/dashboard/readme",
       completed: false,
       current: false,
@@ -56,8 +63,8 @@ export function WorkflowStepper({
     },
     {
       number: 4,
-      title: "Publish Portfolio",
-      description: isPublished ? "Live public page active" : "Toggle live at /u/username",
+      title: t("stepper.step4.title"),
+      description: isPublished ? t("stepper.step4.done") : t("stepper.step4.pending"),
       href: "/dashboard/portfolio",
       completed: isPublished,
       current: false,
@@ -67,20 +74,20 @@ export function WorkflowStepper({
 
   const nextAction = !hasAnalyzedRepos
     ? {
-        label: "Sync your GitHub repositories and select up to 6 projects to analyze with AI.",
+        label: t("stepper.next.noRepos"),
         href: null as string | null,
         ctaLabel: null as string | null,
       }
     : !isPublished
       ? {
-          label: "Your repositories are ready — generate your ATS CV or publish your live portfolio.",
+          label: t("stepper.next.readyToBuild"),
           href: "/dashboard/cv",
-          ctaLabel: "Open CV Builder",
+          ctaLabel: t("stepper.next.openCv"),
         }
       : {
-          label: "Your portfolio is live! You can update your CV, READMEs, or portfolio anytime.",
+          label: t("stepper.next.published"),
           href: "/dashboard/portfolio",
-          ctaLabel: "Manage Portfolio",
+          ctaLabel: t("stepper.next.managePortfolio"),
         };
 
   return (
@@ -91,7 +98,7 @@ export function WorkflowStepper({
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <div className="flex flex-col gap-xs min-w-0">
           <span className="font-label text-label-sm text-light-primary uppercase tracking-wider">
-            4-Step Workflow
+            {t("stepper.label")}
           </span>
           <p className="font-body text-body-md text-light-on-surface-muted">{nextAction.label}</p>
         </div>
@@ -178,4 +185,3 @@ export function WorkflowStepper({
     </section>
   );
 }
-
