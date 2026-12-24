@@ -8,8 +8,8 @@
 | **Task Category** | `UI/CRUD` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext03-github-profile-readme` |
-| **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `ae0ce9c`, `37b7fc3`, `19864dc`, `7fe661d` |
+| **Pull Request** | `PR #28` (Target: `develop`; First-Pass CI `PASS` in `2m20s`, run `51548684668`) |
+| **Commit SHAs** | `ae0ce9c`, `37b7fc3`, `19864dc`, `7fe661d`, `54f0fa4` |
 
 ---
 
@@ -155,13 +155,14 @@
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
-| `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `630/630` tests (`35` files, incl. `24/24` in `tests/qa/v1.1/ext-03.qa.test.ts`), Coverage: `96.22%` overall lines (`profile-readme-template.ts`: `99.36%`, `profile-readme.service.ts`: `95.72%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
-| `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`ƒ /api/readme/profile`, `ƒ /dashboard/readme/profile`) |
-| `gitleaks git . --redact` | `PASS` | `PENDING` | `139` commits scanned, `0` secrets |
+| `pnpm lint` | `PASS` | `PASS` | `0` errors, `0` warnings |
+| `pnpm typecheck` | `PASS` | `PASS` | `TypeScript strict` (`0` errors) |
+| `pnpm test:coverage` | `PASS` | `PASS` | `630/630` tests (`35` files, incl. `24/24` in `tests/qa/v1.1/ext-03.qa.test.ts`), Coverage: `96.22%` overall lines (`profile-readme-template.ts`: `99.36%`, `profile-readme.service.ts`: `95.72%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
+| `pnpm build` | `PASS` | `PASS` | Production Next.js build succeeded (`ƒ /api/readme/profile`, `ƒ /dashboard/readme/profile`) |
+| `gitleaks git . --redact` | `PASS` | `PASS` | `140` commits scanned, `0` secrets |
+| `docker build` | `PASS` | `PASS` | Verified on PR #28 CI (`Lint, Typecheck, Tests, Security & Docker Build` in `2m20s`, run `51548684668`) |
 
-* **First-Pass CI Status:** `PENDING` *(OpenCode Independent QA Retest #1 `PASS (Ready to PR)` — `1/1` defect `VERIFIED`, `0 OPEN`; awaiting PR CI run)*
+* **First-Pass CI Status:** `PASS` *(PR #28 passed all CI gates on first run in `2m20s`, run `51548684668`; OpenCode Independent QA Retest #1 `PASS` — `1/1` defect `VERIFIED`, `0 OPEN`)*
 
 ---
 
