@@ -30,6 +30,7 @@ import {
 import { MinimalLightTheme } from "@/components/portfolio/MinimalLightTheme";
 import { DeveloperDarkTheme } from "@/components/portfolio/DeveloperDarkTheme";
 import { useLocale } from "@/components/i18n/LocaleProvider";
+import { DEFAULT_LOCALE, t as translate, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
 export interface PortfolioEditorClientProps {
@@ -53,12 +54,15 @@ export function formatPortfolioSaveError(
   payload: {
     error?: string;
     issues?: PortfolioErrorIssue[];
-  } | null
+  } | null,
+  locale: Locale = DEFAULT_LOCALE
 ): string {
   const baseMessage =
     typeof payload?.error === "string" && payload.error.trim().length > 0
       ? payload.error.trim()
-      : "Could not save portfolio settings. Please verify your inputs.";
+      : locale === "en"
+        ? "Could not save portfolio settings. Please verify your inputs."
+        : translate(locale, "portfolio.error.saveFailed");
 
   if (!Array.isArray(payload?.issues) || payload.issues.length === 0) {
     return baseMessage;
@@ -107,7 +111,7 @@ export function PortfolioEditorClient({
   analyzedRepoCount,
   appBaseUrl = "",
 }: PortfolioEditorClientProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [slug] = useState(initialPortfolio.slug);
   const [theme, setTheme] = useState<PortfolioTheme>(initialPortfolio.theme);
   const [status, setStatus] = useState<PortfolioStatus>(initialPortfolio.status);
@@ -257,7 +261,11 @@ export function PortfolioEditorClient({
 
       if (!response.ok) {
         setSaveState("error");
-        setErrorMessage(formatPortfolioSaveError(payload));
+        setErrorMessage(
+          locale === "en"
+            ? formatPortfolioSaveError(payload)
+            : formatPortfolioSaveError(payload, locale)
+        );
         return false;
       }
 
@@ -280,7 +288,7 @@ export function PortfolioEditorClient({
       return true;
     } catch {
       setSaveState("error");
-      setErrorMessage("Network error while saving portfolio. Please try again.");
+      setErrorMessage(t("portfolio.error.saveNetwork"));
       return false;
     }
   };

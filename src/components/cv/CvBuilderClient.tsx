@@ -96,6 +96,7 @@ function formatHighlightsTextarea(highlights: readonly string[]): string {
 }
 
 function getProviderBadgeMeta(
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
   providerUsed?: AnalysisProvider,
   confidenceScore?: number
 ): { label: string; className: string } | null {
@@ -111,8 +112,8 @@ function getProviderBadgeMeta(
     return {
       label:
         groundedPct !== null
-          ? `Analyzed via Gemini · ${groundedPct}% grounded`
-          : "Analyzed via Gemini",
+          ? t("cv.badge.geminiGrounded", { pct: groundedPct })
+          : t("cv.badge.gemini"),
       className: "bg-success-container text-on-success-container",
     };
   }
@@ -120,13 +121,13 @@ function getProviderBadgeMeta(
     return {
       label:
         groundedPct !== null
-          ? `Analyzed via Groq · ${groundedPct}% grounded`
-          : "Analyzed via Groq",
+          ? t("cv.badge.groqGrounded", { pct: groundedPct })
+          : t("cv.badge.groq"),
       className: "bg-light-primary-container text-light-on-primary-container",
     };
   }
   return {
-    label: "Rule Fallback",
+    label: t("dashboard.badge.ruleFallback"),
     className: "bg-warning-container text-on-warning-container",
   };
 }
@@ -212,7 +213,7 @@ export function CvBuilderClient({
       const body = (await response.json()) as PortfolioPutResponse;
       if (!response.ok) {
         setSaveState("error");
-        setErrorBanner(formatApiError(body, "Unable to save CV changes right now."));
+        setErrorBanner(formatApiError(body, t("cv.error.saveFailed")));
         return false;
       }
 
@@ -221,10 +222,10 @@ export function CvBuilderClient({
       return true;
     } catch {
       setSaveState("error");
-      setErrorBanner("Network error while saving CV changes. Please retry.");
+      setErrorBanner(t("cv.error.saveNetwork"));
       return false;
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (saveState !== "unsaved" || typeof window === "undefined") {
@@ -274,7 +275,7 @@ export function CvBuilderClient({
 
       const body = (await response.json()) as PortfolioPutResponse;
       if (!response.ok) {
-        setErrorBanner(body.error ?? "Failed to reset CV from AI analyses.");
+        setErrorBanner(body.error ?? t("cv.error.resetFailed"));
         return;
       }
 
@@ -291,7 +292,7 @@ export function CvBuilderClient({
       setSaveState("saved");
       setNoticeBanner(t("cv.notice.resetDone"));
     } catch {
-      setErrorBanner("Network error while resetting CV from AI analyses.");
+      setErrorBanner(t("cv.error.resetNetwork"));
     } finally {
       setIsResetting(false);
     }
@@ -308,7 +309,7 @@ export function CvBuilderClient({
       });
 
       if (!response.ok) {
-        let message = "Failed to export ATS PDF.";
+        let message = t("cv.error.exportFailed");
         try {
           const errBody = (await response.json()) as {
             error?: string;
@@ -333,7 +334,7 @@ export function CvBuilderClient({
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
     } catch {
-      setErrorBanner("Network error while generating ATS PDF. Please try again.");
+      setErrorBanner(t("cv.error.exportNetwork"));
     } finally {
       setIsExporting(false);
     }
@@ -481,7 +482,7 @@ export function CvBuilderClient({
 
       const body = (await response.json()) as AnalyzeApiResponse;
       if (!response.ok) {
-        setErrorBanner(body.error ?? "Failed to re-analyze repository.");
+        setErrorBanner(body.error ?? t("cv.error.reanalyzeFailed"));
         return;
       }
 
@@ -531,7 +532,7 @@ export function CvBuilderClient({
         setNoticeBanner(t("cv.notice.ruleFallback"));
       }
     } catch {
-      setErrorBanner("Network error while re-analyzing repository.");
+      setErrorBanner(t("cv.error.reanalyzeNetwork"));
     } finally {
       setReanalyzingRepoId(null);
     }
@@ -1021,7 +1022,11 @@ export function CvBuilderClient({
                 </p>
               ) : (
                 orderedProjects.map((project, index) => {
-                  const badge = getProviderBadgeMeta(project.providerUsed, project.confidenceScore);
+                  const badge = getProviderBadgeMeta(
+                    t,
+                    project.providerUsed,
+                    project.confidenceScore
+                  );
                   const isReanalyzing = reanalyzingRepoId === project.repositoryId;
                   const draftText =
                     highlightDrafts[project.repositoryId] ??

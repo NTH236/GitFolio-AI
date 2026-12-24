@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext04-bilingual-vi-en` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `PENDING` *(updated upon commit & OpenCode QA completion)* |
+| **Commit SHAs** | `5a14db7`, `4eb9e03`, `c334e7c` *(plus `BUG-EXT-04-01..04` localization fix commit)* |
 
 ---
 
@@ -143,7 +143,7 @@
 | :--- | :---: | :---: | :--- |
 | `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
 | `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `639/639` tests (`36` files), Coverage: `96.27%` overall lines (`src/lib/i18n.ts`: `100%` lines, `100%` statements, `100%` functions) |
+| `pnpm test:coverage` | `PASS` | `PENDING` | `660/660` tests (`37` files, incl. `20/20` in `tests/qa/v1.1/ext-04.qa.test.ts`), Coverage: `96.27%` overall lines (`src/lib/i18n.ts`: `100%` lines, `100%` statements, `100%` functions) |
 | `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`Compiled successfully in 13.4s`) |
 | `gitleaks git . --redact` | `PASS` | `PENDING` | `142` commits scanned, `0` secrets |
 
@@ -167,4 +167,21 @@
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Updates from OpenCode Independent QA or PR review will be appended here.)*
+
+### Update #1 (2026-12-24) — Resolution of OpenCode QA Probes (`BUG-EXT-04-01..04`)
+* **Branch / PR:** `feature/ext04-bilingual-vi-en` → Target `develop`
+* **Trigger:** OpenCode Independent QA Run #1 wrote `tests/qa/v1.1/ext-04.qa.test.ts` (`20` tests, `15/20` passed, `5` probe failures across `BUG-EXT-04-01..04`) before hitting `deepseek-v4.1-flash-free` free-tier limit prior to writing `TEST-EXT-04_bilingual-vi-en.md`.
+* **Issues Addressed:**
+  * `BUG-EXT-04-01` (`src/components/dashboard/RepoDashboardClient.tsx`, `src/lib/i18n.ts`): Localized remaining 429 rate-limit/quota reset messages, analysis error fallbacks, and `"Groq (Tier-2 fallback)"` label, eliminating all dead/unused translation keys (`collectUnusedTranslationKeys() === []`).
+  * `BUG-EXT-04-02` (`src/components/cv/CvBuilderClient.tsx`, `src/lib/i18n.ts`): Localized `getProviderBadgeMeta` (`Analyzed via Gemini/Groq · {pct}% grounded`, `Rule Fallback`) and all 8 client save/reset/export/re-analyze error fallback strings.
+  * `BUG-EXT-04-03` (`src/components/readme/ReadmeStudioClient.tsx`, `ProfileReadmeStudioClient.tsx`, `PortfolioEditorClient.tsx`, `src/lib/i18n.ts`): Localized all save/regenerate/clipboard error fallbacks while preserving `formatPortfolioSaveError(payload)` and `"Please verify your inputs"` compatibility for `TASK-07` QA tests.
+  * `BUG-EXT-04-04` (`src/components/dashboard/format-relative-time.ts`, `RepoCard.tsx`, `RepoDashboardClient.tsx`, `src/lib/i18n.ts`): Added backward-compatible optional `locale: Locale = DEFAULT_LOCALE` parameter to `formatRelativeTime` backed by `time.*` EN/VI keys (`vừa xong`, `{count} giờ trước`, `Chưa bao giờ`, `Không rõ`) and wired `locale` from `RepoCard` and `RepoDashboardClient`.
+* **Changes Applied:**
+  * `src/lib/i18n.ts` — Added symmetric `time.*`, `common.error.*`, `dashboard.error.*`, `dashboard.provider.groqFallback`, `cv.badge.*`, `cv.error.*`, `readme.error.*`, `profileReadme.error.*`, and `portfolio.error.*` EN/VI keys (100% line coverage, 0 unused keys).
+  * `src/components/dashboard/format-relative-time.ts`, `RepoCard.tsx`, `RepoDashboardClient.tsx`, `src/components/cv/CvBuilderClient.tsx`, `src/components/readme/ReadmeStudioClient.tsx`, `ProfileReadmeStudioClient.tsx`, `src/components/portfolio/PortfolioEditorClient.tsx` — Wired localized error fallbacks, badges, and relative timestamps.
+  * `tests/i18n.test.ts` — Added regression test covering EN/VI `formatRelativeTime` and Vietnamese CV provider badges.
+* **Re-Verification Results:**
+  * `pnpm lint`: `PASS` (`0` errors, `0` warnings)
+  * `pnpm typecheck`: `PASS` (`0` errors)
+  * `pnpm test:coverage`: `PASS` (`37/37` files, `660/660` tests incl. `20/20` in `tests/qa/v1.1/ext-04.qa.test.ts`, `96.27%` overall lines, `src/lib/i18n.ts` `100%` lines)
+  * `pnpm build`: `PASS` (`Compiled successfully in 13.0s`)

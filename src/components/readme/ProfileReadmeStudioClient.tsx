@@ -170,7 +170,7 @@ export function ProfileReadmeStudioClient({
       const body = (await response.json()) as ProfileReadmePutResponse;
       if (!response.ok) {
         setSaveStatus("error");
-        setErrorBanner(formatApiError(body, "Unable to save Profile README draft."));
+        setErrorBanner(formatApiError(body, t("profileReadme.error.saveFailed")));
         return false;
       }
 
@@ -183,10 +183,10 @@ export function ProfileReadmeStudioClient({
       return true;
     } catch {
       setSaveStatus("error");
-      setErrorBanner("Network error while saving Profile README draft. Please try again.");
+      setErrorBanner(t("profileReadme.error.saveNetwork"));
       return false;
     }
-  }, [markdown]);
+  }, [markdown, t]);
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
@@ -215,7 +215,7 @@ export function ProfileReadmeStudioClient({
 
       const body = (await response.json()) as ProfileReadmePutResponse;
       if (!response.ok) {
-        setErrorBanner(formatApiError(body, "Unable to regenerate Profile README.md."));
+        setErrorBanner(formatApiError(body, t("profileReadme.error.regenerateFailed")));
         return;
       }
 
@@ -227,7 +227,7 @@ export function ProfileReadmeStudioClient({
       setSaveStatus("saved");
       setNoticeBanner(t("profileReadme.notice.regenerated"));
     } catch {
-      setErrorBanner("Network error while regenerating Profile README.md. Please try again.");
+      setErrorBanner(t("profileReadme.error.regenerateNetwork"));
     } finally {
       setIsRegenerating(false);
     }
@@ -236,7 +236,7 @@ export function ProfileReadmeStudioClient({
   const handleCopyMarkdown = async () => {
     setErrorBanner(null);
     if (typeof navigator === "undefined" || !navigator.clipboard) {
-      setErrorBanner("Clipboard access is unavailable in this browser context.");
+      setErrorBanner(t("common.error.clipboardUnavailable"));
       return;
     }
     try {
@@ -244,7 +244,7 @@ export function ProfileReadmeStudioClient({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErrorBanner("Failed to copy Markdown to clipboard. Please copy manually.");
+      setErrorBanner(t("common.error.clipboardFailed"));
     }
   };
 

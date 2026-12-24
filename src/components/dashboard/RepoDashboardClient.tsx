@@ -196,10 +196,12 @@ export function RepoDashboardClient({
 
         if (response.status === 429) {
           const resetLabel = payload.resetAt
-            ? ` Rate limit resets at ${new Date(payload.resetAt).toLocaleTimeString()}.`
+            ? t("dashboard.error.rateLimitReset", {
+                time: new Date(payload.resetAt).toLocaleTimeString(),
+              })
             : "";
           setErrorMessage(
-            `${payload.error ?? "GitHub API rate limit exceeded."}${resetLabel}`
+            `${payload.error ?? t("dashboard.error.githubRateLimit")}${resetLabel}`
           );
           return;
         }
@@ -334,19 +336,21 @@ export function RepoDashboardClient({
 
         if (response.status === 429) {
           const resetLabel = payload.resetAt
-            ? ` Quota resets at ${new Date(payload.resetAt).toLocaleTimeString()}.`
+            ? t("dashboard.error.quotaReset", {
+                time: new Date(payload.resetAt).toLocaleTimeString(),
+              })
             : "";
           return {
             ok: false,
             rateLimited: true,
-            error: `${payload.error ?? "Daily AI analysis limit reached (10/10 used in 24h)."}${resetLabel}`,
+            error: `${payload.error ?? t("dashboard.error.dailyLimitReached")}${resetLabel}`,
           };
         }
 
         return {
           ok: false,
           rateLimited: false,
-          error: payload.error ?? "Unable to analyze repository right now. Please try again.",
+          error: payload.error ?? t("dashboard.error.analyzeFailed"),
         };
       }
 
@@ -376,7 +380,7 @@ export function RepoDashboardClient({
       return {
         ok: false,
         rateLimited: false,
-        error: "Network error while analyzing repository. Please check your connection.",
+        error: t("dashboard.error.analyzeNetwork"),
       };
     }
   }
@@ -504,7 +508,7 @@ export function RepoDashboardClient({
       outcome.data.providerUsed === "GEMINI"
         ? "Gemini"
         : outcome.data.providerUsed === "GROQ"
-          ? "Groq (Tier-2 fallback)"
+          ? t("dashboard.provider.groqFallback")
           : t("dashboard.badge.ruleFallback");
     const localizedVerb =
       locale === "en"
@@ -567,7 +571,7 @@ export function RepoDashboardClient({
   }
 
   const lastSyncedLabel = lastSyncedAt
-    ? t("dashboard.lastSynced", { time: formatRelativeTime(lastSyncedAt) })
+    ? t("dashboard.lastSynced", { time: formatRelativeTime(lastSyncedAt, undefined, locale) })
     : t("dashboard.notSynced");
 
   return (

@@ -27,6 +27,7 @@ import { LandingPageContent } from "@/components/landing/LandingPageContent";
 import { DashboardSidebarNav } from "@/components/dashboard/DashboardSidebarNav";
 import { SidebarQuotaIndicator } from "@/components/dashboard/SidebarQuotaIndicator";
 import { WorkflowStepper } from "@/components/dashboard/WorkflowStepper";
+import { formatRelativeTime } from "@/components/dashboard/format-relative-time";
 import { RepoCard } from "@/components/dashboard/RepoCard";
 import { CvBuilderClient } from "@/components/cv/CvBuilderClient";
 import { CvPreviewSheet } from "@/components/cv/CvPreviewSheet";
@@ -484,6 +485,28 @@ describe("EXT-04: LanguageToggle and bilingual SSR rendering across all 6 screen
     );
     expect(pdfSource).not.toContain("useLocale");
     expect(pdfSource).not.toContain("@/lib/i18n");
+  });
+
+  it("formats relative timestamps and CV provider badges cleanly in both EN and VI", () => {
+    const now = new Date("2026-12-24T12:00:00.000Z");
+    expect(formatRelativeTime(null, now, "en")).toBe("Never");
+    expect(formatRelativeTime(null, now, "vi")).toBe("Chưa bao giờ");
+    expect(formatRelativeTime("invalid", now, "vi")).toBe("Không rõ");
+    expect(formatRelativeTime("2026-12-24T11:59:45.000Z", now, "vi")).toBe("vừa xong");
+    expect(formatRelativeTime("2026-12-24T09:00:00.000Z", now, "en")).toBe("3h ago");
+    expect(formatRelativeTime("2026-12-24T09:00:00.000Z", now, "vi")).toBe("3 giờ trước");
+    expect(formatRelativeTime("2026-12-21T12:00:00.000Z", now, "vi")).toBe("3 ngày trước");
+
+    const cvVi = renderWithLocale(
+      "vi",
+      React.createElement(CvBuilderClient, {
+        initialCvData: SAMPLE_CV,
+        initialAnalyzedRepoCount: 1,
+        username: "alpha",
+      })
+    );
+    expect(cvVi).toContain("Phân tích qua Gemini · 94% kiểm chứng");
+    expect(cvVi).not.toContain("Analyzed via Gemini");
   });
 });
 

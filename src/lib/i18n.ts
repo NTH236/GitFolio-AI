@@ -52,6 +52,22 @@ const EN_TRANSLATIONS = {
   "common.languageSwitcher": "Language switcher",
   "common.switchToEnglish": "Switch language to English",
   "common.switchToVietnamese": "Switch language to Vietnamese",
+  "common.error.clipboardUnavailable":
+    "Clipboard access is unavailable in this browser context.",
+  "common.error.clipboardFailed":
+    "Failed to copy Markdown to clipboard. Please copy manually.",
+
+  // Relative Time Formatting
+  "time.never": "Never",
+  "time.unknown": "Unknown",
+  "time.justNow": "just now",
+  "time.minAgo": "1 min ago",
+  "time.minsAgo": "{count} mins ago",
+  "time.hoursAgo": "{count}h ago",
+  "time.daysAgo": "{count}d ago",
+  "time.weeksAgo": "{count}w ago",
+  "time.monthsAgo": "{count}mo ago",
+  "time.yearsAgo": "{count}y ago",
 
   // Navigation & Sidebar
   "nav.repositories": "Repositories",
@@ -209,6 +225,12 @@ const EN_TRANSLATIONS = {
   "dashboard.error.analyzeNetwork":
     "Network error while analyzing repository. Please check your connection.",
   "dashboard.error.partialFailed": "Some repositories failed analysis: {details}",
+  "dashboard.error.githubRateLimit": "GitHub API rate limit exceeded.",
+  "dashboard.error.rateLimitReset": " Rate limit resets at {time}.",
+  "dashboard.error.dailyLimitReached":
+    "Daily AI analysis limit reached (10/10 used in 24h).",
+  "dashboard.error.quotaReset": " Quota resets at {time}.",
+  "dashboard.provider.groqFallback": "Groq (Tier-2 fallback)",
 
   // CV Builder (/dashboard/cv)
   "cv.title": "Technical CV Builder",
@@ -263,6 +285,19 @@ const EN_TRANSLATIONS = {
     "CV refreshed from your latest AI repository analyses while keeping Education and Experience.",
   "cv.notice.ruleFallback":
     "Re-analysis completed using deterministic Rule Fallback while cloud AI providers were unavailable.",
+  "cv.badge.geminiGrounded": "Analyzed via Gemini · {pct}% grounded",
+  "cv.badge.gemini": "Analyzed via Gemini",
+  "cv.badge.groqGrounded": "Analyzed via Groq · {pct}% grounded",
+  "cv.badge.groq": "Analyzed via Groq",
+  "cv.error.saveFailed": "Unable to save CV changes right now.",
+  "cv.error.saveNetwork": "Network error while saving CV changes. Please retry.",
+  "cv.error.resetFailed": "Failed to reset CV from AI analyses.",
+  "cv.error.resetNetwork": "Network error while resetting CV from AI analyses.",
+  "cv.error.exportFailed": "Failed to export ATS PDF.",
+  "cv.error.exportNetwork":
+    "Network error while generating ATS PDF. Please try again.",
+  "cv.error.reanalyzeFailed": "Failed to re-analyze repository.",
+  "cv.error.reanalyzeNetwork": "Network error while re-analyzing repository.",
 
   // README Studio (/dashboard/readme & /dashboard/readme/[repoId])
   "readme.tab.repository": "Repository README",
@@ -298,6 +333,12 @@ const EN_TRANSLATIONS = {
   "readme.confirm.regenerate":
     "Regenerating will replace your current README content with a fresh template from the latest analysis. Continue?",
   "readme.notice.regenerated": "README.md regenerated from your latest repository analysis.",
+  "readme.error.saveFailed": "Unable to save README draft.",
+  "readme.error.saveNetwork":
+    "Network error while saving README draft. Please try again.",
+  "readme.error.regenerateFailed": "Unable to regenerate README.md.",
+  "readme.error.regenerateNetwork":
+    "Network error while regenerating README.md. Please try again.",
 
   // Profile README Studio (/dashboard/readme/profile)
   "profileReadme.hydration.aiSingle": "Grounded in {count} analyzed repo",
@@ -334,6 +375,12 @@ const EN_TRANSLATIONS = {
     "Regenerating will replace your current Profile README content with a fresh grounded draft from your repositories, CV skills, and portfolio. Continue?",
   "profileReadme.notice.regenerated":
     "Profile README.md regenerated from your latest synced repositories, CV skills, and portfolio.",
+  "profileReadme.error.saveFailed": "Unable to save Profile README draft.",
+  "profileReadme.error.saveNetwork":
+    "Network error while saving Profile README draft. Please try again.",
+  "profileReadme.error.regenerateFailed": "Unable to regenerate Profile README.md.",
+  "profileReadme.error.regenerateNetwork":
+    "Network error while regenerating Profile README.md. Please try again.",
 
   // Portfolio Editor (/dashboard/portfolio)
   "portfolio.title": "Public Portfolio Editor",
@@ -374,6 +421,10 @@ const EN_TRANSLATIONS = {
   "portfolio.notice.saved": "Portfolio changes saved.",
   "portfolio.notice.draftOpenHint":
     "Your portfolio is still a Draft. Click Publish Live or toggle Publish first to open your public page.",
+  "portfolio.error.saveFailed":
+    "Could not save portfolio settings. Please verify your inputs.",
+  "portfolio.error.saveNetwork":
+    "Network error while saving portfolio. Please try again.",
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
@@ -399,6 +450,22 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   "common.languageSwitcher": "Chuyển đổi ngôn ngữ",
   "common.switchToEnglish": "Chuyển ngôn ngữ sang Tiếng Anh",
   "common.switchToVietnamese": "Chuyển ngôn ngữ sang Tiếng Việt",
+  "common.error.clipboardUnavailable":
+    "Trình duyệt hiện không hỗ trợ truy cập bộ nhớ tạm (clipboard).",
+  "common.error.clipboardFailed":
+    "Không thể sao chép Markdown vào bộ nhớ tạm. Vui lòng sao chép thủ công.",
+
+  // Relative Time Formatting
+  "time.never": "Chưa bao giờ",
+  "time.unknown": "Không rõ",
+  "time.justNow": "vừa xong",
+  "time.minAgo": "1 phút trước",
+  "time.minsAgo": "{count} phút trước",
+  "time.hoursAgo": "{count} giờ trước",
+  "time.daysAgo": "{count} ngày trước",
+  "time.weeksAgo": "{count} tuần trước",
+  "time.monthsAgo": "{count} tháng trước",
+  "time.yearsAgo": "{count} năm trước",
 
   // Navigation & Sidebar
   "nav.repositories": "Kho lưu trữ",
@@ -556,6 +623,12 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   "dashboard.error.analyzeNetwork":
     "Lỗi mạng khi phân tích kho lưu trữ. Vui lòng kiểm tra kết nối.",
   "dashboard.error.partialFailed": "Một số kho phân tích thất bại: {details}",
+  "dashboard.error.githubRateLimit": "Đã vượt giới hạn gọi GitHub API.",
+  "dashboard.error.rateLimitReset": " Giới hạn sẽ đặt lại lúc {time}.",
+  "dashboard.error.dailyLimitReached":
+    "Đã hết lượt phân tích AI trong ngày (đã dùng 10/10 trong 24 giờ).",
+  "dashboard.error.quotaReset": " Lượt phân tích sẽ đặt lại lúc {time}.",
+  "dashboard.provider.groqFallback": "Groq (Dự phòng tầng 2)",
 
   // CV Builder (/dashboard/cv)
   "cv.title": "Trình Tạo CV Kỹ Thuật",
@@ -610,6 +683,18 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     "Đã làm mới CV từ kết quả phân tích AI mới nhất nhưng vẫn giữ nguyên Học vấn và Kinh nghiệm.",
   "cv.notice.ruleFallback":
     "Đã phân tích lại bằng chế độ dự phòng quy tắc do nhà cung cấp AI tạm thời gián đoạn.",
+  "cv.badge.geminiGrounded": "Phân tích qua Gemini · {pct}% kiểm chứng",
+  "cv.badge.gemini": "Phân tích qua Gemini",
+  "cv.badge.groqGrounded": "Phân tích qua Groq · {pct}% kiểm chứng",
+  "cv.badge.groq": "Phân tích qua Groq",
+  "cv.error.saveFailed": "Không thể lưu thay đổi CV lúc này.",
+  "cv.error.saveNetwork": "Lỗi mạng khi lưu thay đổi CV. Vui lòng thử lại.",
+  "cv.error.resetFailed": "Không thể đặt lại CV từ kết quả phân tích AI.",
+  "cv.error.resetNetwork": "Lỗi mạng khi đặt lại CV từ kết quả phân tích AI.",
+  "cv.error.exportFailed": "Không thể xuất tệp ATS PDF.",
+  "cv.error.exportNetwork": "Lỗi mạng khi tạo tệp ATS PDF. Vui lòng thử lại.",
+  "cv.error.reanalyzeFailed": "Không thể phân tích lại kho lưu trữ.",
+  "cv.error.reanalyzeNetwork": "Lỗi mạng khi phân tích lại kho lưu trữ.",
 
   // README Studio (/dashboard/readme & /dashboard/readme/[repoId])
   "readme.tab.repository": "README Kho mã nguồn",
@@ -645,6 +730,10 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   "readme.confirm.regenerate":
     "Tạo lại sẽ thay thế nội dung README hiện tại bằng mẫu mới từ bản phân tích gần nhất. Tiếp tục?",
   "readme.notice.regenerated": "Đã tạo lại README.md từ kết quả phân tích mới nhất.",
+  "readme.error.saveFailed": "Không thể lưu bản nháp README.",
+  "readme.error.saveNetwork": "Lỗi mạng khi lưu bản nháp README. Vui lòng thử lại.",
+  "readme.error.regenerateFailed": "Không thể tạo lại README.md.",
+  "readme.error.regenerateNetwork": "Lỗi mạng khi tạo lại README.md. Vui lòng thử lại.",
 
   // Profile README Studio (/dashboard/readme/profile)
   "profileReadme.hydration.aiSingle": "Kiểm chứng từ {count} kho đã phân tích",
@@ -681,6 +770,12 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     "Tạo lại sẽ thay thế nội dung README Hồ sơ hiện tại bằng bản nháp mới từ kho mã nguồn, kỹ năng CV và Portfolio của bạn. Tiếp tục?",
   "profileReadme.notice.regenerated":
     "Đã tạo lại README Hồ sơ từ các kho đã đồng bộ, kỹ năng CV và Portfolio mới nhất.",
+  "profileReadme.error.saveFailed": "Không thể lưu bản nháp README Hồ sơ.",
+  "profileReadme.error.saveNetwork":
+    "Lỗi mạng khi lưu bản nháp README Hồ sơ. Vui lòng thử lại.",
+  "profileReadme.error.regenerateFailed": "Không thể tạo lại README Hồ sơ.",
+  "profileReadme.error.regenerateNetwork":
+    "Lỗi mạng khi tạo lại README Hồ sơ. Vui lòng thử lại.",
 
   // Portfolio Editor (/dashboard/portfolio)
   "portfolio.title": "Trình Chỉnh Sửa Portfolio Công Khai",
@@ -721,6 +816,9 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   "portfolio.notice.saved": "Đã lưu thay đổi Portfolio.",
   "portfolio.notice.draftOpenHint":
     "Portfolio của bạn vẫn đang là Bản nháp. Hãy nhấn Công khai ngay hoặc bật nút Công khai trước để mở trang.",
+  "portfolio.error.saveFailed":
+    "Không thể lưu cài đặt Portfolio. Vui lòng kiểm tra lại thông tin đã nhập.",
+  "portfolio.error.saveNetwork": "Lỗi mạng khi lưu Portfolio. Vui lòng thử lại.",
 };
 
 export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {

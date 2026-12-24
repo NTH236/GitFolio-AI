@@ -199,7 +199,7 @@ export function ReadmeStudioClient({
       const body = (await response.json()) as ReadmePutResponse;
       if (!response.ok) {
         setSaveStatus("error");
-        setErrorBanner(formatApiError(body, "Unable to save README draft."));
+        setErrorBanner(formatApiError(body, t("readme.error.saveFailed")));
         return false;
       }
 
@@ -209,10 +209,10 @@ export function ReadmeStudioClient({
       return true;
     } catch {
       setSaveStatus("error");
-      setErrorBanner("Network error while saving README draft. Please try again.");
+      setErrorBanner(t("readme.error.saveNetwork"));
       return false;
     }
-  }, [currentRepository.id, markdown]);
+  }, [currentRepository.id, markdown, t]);
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
@@ -244,7 +244,7 @@ export function ReadmeStudioClient({
 
       const body = (await response.json()) as ReadmePutResponse;
       if (!response.ok) {
-        setErrorBanner(formatApiError(body, "Unable to regenerate README.md."));
+        setErrorBanner(formatApiError(body, t("readme.error.regenerateFailed")));
         return;
       }
 
@@ -253,7 +253,7 @@ export function ReadmeStudioClient({
       setSaveStatus("saved");
       setNoticeBanner(t("readme.notice.regenerated"));
     } catch {
-      setErrorBanner("Network error while regenerating README.md. Please try again.");
+      setErrorBanner(t("readme.error.regenerateNetwork"));
     } finally {
       setIsRegenerating(false);
     }
@@ -262,7 +262,7 @@ export function ReadmeStudioClient({
   const handleCopyMarkdown = async () => {
     setErrorBanner(null);
     if (typeof navigator === "undefined" || !navigator.clipboard) {
-      setErrorBanner("Clipboard access is unavailable in this browser context.");
+      setErrorBanner(t("common.error.clipboardUnavailable"));
       return;
     }
     try {
@@ -270,7 +270,7 @@ export function ReadmeStudioClient({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setErrorBanner("Failed to copy Markdown to clipboard. Please copy manually.");
+      setErrorBanner(t("common.error.clipboardFailed"));
     }
   };
 

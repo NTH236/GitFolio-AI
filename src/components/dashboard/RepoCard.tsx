@@ -201,7 +201,7 @@ export function RepoCard({
           {shortSha && <span className="font-code text-code-sm">{shortSha}</span>}
 
           <span className="font-label text-label-sm">
-            {formatRelativeTime(repository.pushedAt)}
+            {formatRelativeTime(repository.pushedAt, undefined, locale)}
           </span>
 
           {repository.isFork && (
