@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext03-github-profile-readme` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `ae0ce9c`, `37b7fc3`, `19864dc` *(plus `BUG-EXT-03-01` fix commit)* |
+| **Commit SHAs** | `ae0ce9c`, `37b7fc3`, `19864dc`, `7fe661d` |
 
 ---
 
@@ -157,11 +157,11 @@
 | :--- | :---: | :---: | :--- |
 | `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
 | `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `628/628` tests (`35` files, incl. `22/22` in `tests/qa/v1.1/ext-03.qa.test.ts`), Coverage: `96.22%` overall lines (`profile-readme-template.ts`: `99.36%`, `profile-readme.service.ts`: `95.72%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
+| `pnpm test:coverage` | `PASS` | `PENDING` | `630/630` tests (`35` files, incl. `24/24` in `tests/qa/v1.1/ext-03.qa.test.ts`), Coverage: `96.22%` overall lines (`profile-readme-template.ts`: `99.36%`, `profile-readme.service.ts`: `95.72%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
 | `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`ƒ /api/readme/profile`, `ƒ /dashboard/readme/profile`) |
-| `gitleaks git . --redact` | `PASS` | `PENDING` | `135` commits scanned, `0` secrets |
+| `gitleaks git . --redact` | `PASS` | `PENDING` | `139` commits scanned, `0` secrets |
 
-* **First-Pass CI Status:** `PENDING` *(awaiting OpenCode Independent QA run and PR CI check)*
+* **First-Pass CI Status:** `PENDING` *(OpenCode Independent QA Retest #1 `PASS (Ready to PR)` — `1/1` defect `VERIFIED`, `0 OPEN`; awaiting PR CI run)*
 
 ---
 
