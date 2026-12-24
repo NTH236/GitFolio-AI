@@ -9,7 +9,7 @@
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext03-github-profile-readme` |
 | **Pull Request** | `PENDING` (Target: `develop`) |
-| **Commit SHAs** | `PENDING` *(updated upon commit & OpenCode QA completion)* |
+| **Commit SHAs** | `ae0ce9c`, `37b7fc3`, `19864dc` *(plus `BUG-EXT-03-01` fix commit)* |
 
 ---
 
@@ -157,7 +157,7 @@
 | :--- | :---: | :---: | :--- |
 | `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
 | `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `605/605` tests (`34` files), Coverage: `96.03%` overall lines (`profile-readme-template.ts`: `97.26%`, `profile-readme.service.ts`: `94.01%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
+| `pnpm test:coverage` | `PASS` | `PENDING` | `628/628` tests (`35` files, incl. `22/22` in `tests/qa/v1.1/ext-03.qa.test.ts`), Coverage: `96.22%` overall lines (`profile-readme-template.ts`: `99.36%`, `profile-readme.service.ts`: `95.72%`, `api/readme/profile/route.ts`: `93.93%`, `readme-template.ts`: `98.69%`) |
 | `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`ƒ /api/readme/profile`, `ƒ /dashboard/readme/profile`) |
 | `gitleaks git . --redact` | `PASS` | `PENDING` | `135` commits scanned, `0` secrets |
 
@@ -179,4 +179,17 @@
 ---
 
 ## 6. Post-Review Updates & Incident Log (Append-Only)
-*(Updates from OpenCode Independent QA or PR review will be appended here.)*
+
+### Update #1 (2026-12-24) — Resolution of OpenCode QA Run #1 Defect (`BUG-EXT-03-01`)
+* **Branch / PR:** `feature/ext03-github-profile-readme` → Target `develop`
+* **Trigger:** OpenCode Independent QA Run #1 (`agent/test_reports/v1.1-extensions/TEST-EXT-03_github-profile-readme.md`) returned `FAIL (Blocked)` with 1 Low defect (`BUG-EXT-03-01`): unescaped `)` and `|` in Profile README Markdown link destinations truncated rendered `<a href>` links and broke GFM Featured Projects table column parity (`TC-EXT03-21`, `TC-EXT03-22`).
+* **Issues Addressed:**
+  * `BUG-EXT-03-01` (`src/services/profile-readme-template.ts`): Added exported `escapeMarkdownLinkDestination(href)` percent-encoding `(`, `)`, `|`, `<`, `>`, `\`, `"`, `'`, and whitespace in Markdown link destinations, and applied it across `formatLinkedBadge` (GitHub, LinkedIn, Email `mailto:`, and Live Portfolio badges), Featured Projects table row links, and the 0-project fallback link.
+* **Changes Applied:**
+  * `src/services/profile-readme-template.ts` — Exported `escapeMarkdownLinkDestination` and escaped all rendered Markdown link destinations without altering display labels or existing URL sanitization.
+  * `tests/profile-readme.test.ts` — Added dedicated `BUG-EXT-03-01` regression test verifying `escapeMarkdownLinkDestination`, GFM table validity (`hasValidGfmTables === true`), and intact `ReadmePreview` `<a href>` destinations for `mailto:` and `https:` URLs containing `)` and `|`.
+* **Re-Verification Results (Pre-Retest #1):**
+  * `pnpm lint`: `PASS` (`0` errors, `0` warnings)
+  * `pnpm typecheck`: `PASS` (`0` errors)
+  * `pnpm test:coverage`: `PASS` (`35/35` files, `628/628` tests incl. `22/22` in `tests/qa/v1.1/ext-03.qa.test.ts`, `96.22%` overall lines; `profile-readme-template.ts` `99.36%`, `profile-readme.service.ts` `95.72%`, `api/readme/profile/route.ts` `93.93%`)
+  * `pnpm build`: `PASS` (`Compiled successfully in 10.7s`)

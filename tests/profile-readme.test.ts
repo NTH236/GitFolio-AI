@@ -40,10 +40,12 @@ vi.mock("@/lib/logger", () => ({
 
 import { GET, PUT } from "@/app/api/readme/profile/route";
 import { ProfileReadmeStudioClient } from "@/components/readme/ProfileReadmeStudioClient";
+import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import { ReadmeStudioClient } from "@/components/readme/ReadmeStudioClient";
 import {
   MAX_README_MARKDOWN_LENGTH,
   aggregateLanguageBreakdown,
+  escapeMarkdownLinkDestination,
   evaluateProfileReadmeCompleteness,
   profileReadmeUpdateInputSchema,
   renderGitHubProfileReadme,
@@ -786,6 +788,56 @@ describe("EXT-03: ProfileReadmeStudioClient & ReadmeStudioClient SSR contracts",
     expect(repoStudioHtml).toContain("Repository README");
     expect(repoStudioHtml).toContain("Profile README (@alpha)");
     expect(repoStudioHtml).toContain('href="/dashboard/readme/profile"');
+  });
+
+  it("BUG-EXT-03-01 regression: percent-encodes Markdown link destinations so ) and | never truncate links or break GFM tables", () => {
+    expect(escapeMarkdownLinkDestination("https://example.com/a(b)c|d<e>\"'\\ f")).toBe(
+      "https://example.com/a%28b%29c%7Cd%3Ce%3E%22%27%5C%20f"
+    );
+
+    const md = renderGitHubProfileReadme({
+      profile: {
+        username: "alpha(dev)",
+        displayName: "Alpha Dev",
+        email: "dev)ops@example.org",
+        githubUrl: "https://example.com/alpha)profile",
+        linkedinUrl: "https://example.com/in/alpha|dev",
+      },
+      portfolio: {
+        slug: "alpha(dev)",
+        status: "PUBLISHED",
+        publicUrl: "https://example.com/u/alpha)dev",
+      },
+      skills: { languages: ["TypeScript"], frameworks: [], devopsAndDb: [] },
+      languageStats: [],
+      projects: [
+        {
+          name: "pipe-repo",
+          fullName: "alpha/pipe-repo",
+          title: "Pipe Repo",
+          htmlUrl: "https://example.com/repo)v1|v2",
+          summary: "Handles edge URLs safely",
+          techStack: ["TypeScript"],
+          primaryLanguage: "TypeScript",
+          stars: 5,
+        },
+      ],
+      stats: { totalPublicRepos: 1, totalStars: 5, analyzedRepoCount: 0 },
+      hydrationLevel: "metadata",
+    });
+
+    const completeness = evaluateProfileReadmeCompleteness(md);
+    expect(completeness.hasValidGfmTables).toBe(true);
+    expect(completeness.completedCount).toBe(5);
+
+    const html = renderToStaticMarkup(React.createElement(ReadmePreview, { markdown: md }));
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
+
+    expect(hrefs.some((href) => href === "mailto:dev%29ops@example.org")).toBe(true);
+    expect(hrefs.some((href) => href === "https://example.com/alpha%29profile")).toBe(true);
+    expect(hrefs.some((href) => href === "https://example.com/in/alpha%7Cdev")).toBe(true);
+    expect(hrefs.some((href) => href === "https://example.com/u/alpha%29dev")).toBe(true);
+    expect(hrefs.some((href) => href === "https://example.com/repo%29v1%7Cv2")).toBe(true);
   });
 });
 

@@ -167,10 +167,36 @@ function dedupeBadges(items: readonly string[]): string[] {
   return out;
 }
 
+export function escapeMarkdownLinkDestination(href: string): string {
+  return href.replace(/[()|<>\\"' \t\r\n]/g, (char) => {
+    switch (char) {
+      case "(":
+        return "%28";
+      case ")":
+        return "%29";
+      case "|":
+        return "%7C";
+      case "<":
+        return "%3C";
+      case ">":
+        return "%3E";
+      case "\\":
+        return "%5C";
+      case '"':
+        return "%22";
+      case "'":
+        return "%27";
+      default:
+        return "%20";
+    }
+  });
+}
+
 function formatLinkedBadge(label: string, color: string, safeHref: string): string {
   const alt = sanitizeInlineMarkdownText(label).replace(/[[\]\\]/g, " ").trim() || "Link";
-  const badgeUrl = buildShieldsBadgeUrl(label, color);
-  return `[![${alt}](${badgeUrl})](${safeHref})`;
+  const badgeUrl = escapeMarkdownLinkDestination(buildShieldsBadgeUrl(label, color));
+  const escapedHref = escapeMarkdownLinkDestination(safeHref);
+  return `[![${alt}](${badgeUrl})](${escapedHref})`;
 }
 
 /**
@@ -380,7 +406,9 @@ export function renderGitHubProfileReadme(input: RenderGitHubProfileReadmeInput)
     for (const project of featured) {
       const displayLabel = sanitizeMarkdownLinkLabel(project.title || project.name);
       const safeUrl = sanitizePublicHttpUrl(project.htmlUrl);
-      const projectCell = safeUrl ? `[${displayLabel}](${safeUrl})` : displayLabel;
+      const projectCell = safeUrl
+        ? `[${displayLabel}](${escapeMarkdownLinkDestination(safeUrl)})`
+        : displayLabel;
 
       const summaryCell = escapeMarkdownTableCell(
         project.summary ||
@@ -405,8 +433,8 @@ export function renderGitHubProfileReadme(input: RenderGitHubProfileReadmeInput)
   } else {
     lines.push(
       "<!-- Analyze repositories on GitFolio AI and click Regenerate to showcase your top verified projects -->",
-      "- **[Your Featured Project](https://github.com/" +
-        encodeURIComponent(safeUsername) +
+      "- **[Your Featured Project](" +
+        escapeMarkdownLinkDestination(`https://github.com/${encodeURIComponent(safeUsername)}`) +
         ")** — Sync and analyze your repositories in GitFolio AI to auto-fill grounded project highlights.",
       ""
     );
