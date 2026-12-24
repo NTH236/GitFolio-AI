@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n";
 import {
   GuardedDashboardLink,
   useRegisterUnsavedGuard,
@@ -74,28 +76,35 @@ function countLinesAndWords(text: string): { lines: number; words: number } {
   return { lines, words };
 }
 
-function getHydrationBadge(summary: ProfileReadmeSourceSummary): {
+function getHydrationBadge(
+  summary: ProfileReadmeSourceSummary,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+): {
   label: string;
   dotClass: string;
   badgeClass: string;
 } {
   if (summary.hydrationLevel === "ai-grounded") {
-    const noun = summary.analyzedRepoCount === 1 ? "analyzed repo" : "analyzed repos";
     return {
-      label: `Grounded in ${summary.analyzedRepoCount} ${noun}`,
+      label: t(
+        summary.analyzedRepoCount === 1
+          ? "profileReadme.hydration.aiSingle"
+          : "profileReadme.hydration.aiPlural",
+        { count: summary.analyzedRepoCount }
+      ),
       dotClass: "bg-emerald-success",
       badgeClass: "bg-success-container text-on-success-container",
     };
   }
   if (summary.hydrationLevel === "metadata") {
     return {
-      label: "Metadata & CV draft",
+      label: t("profileReadme.hydration.metadata"),
       dotClass: "bg-light-primary",
       badgeClass: "bg-light-primary-container text-light-on-primary-container",
     };
   }
   return {
-    label: "Starter profile draft",
+    label: t("profileReadme.hydration.starter"),
     dotClass: "bg-slate-muted",
     badgeClass: "bg-light-surface-subtle text-light-on-surface-muted border border-light-outline",
   };
@@ -107,6 +116,7 @@ export function ProfileReadmeStudioClient({
   profile,
   firstRepositoryId,
 }: ProfileReadmeStudioClientProps) {
+  const { t } = useLocale();
   const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
   const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
   const [sourceSummary, setSourceSummary] =
@@ -119,7 +129,7 @@ export function ProfileReadmeStudioClient({
 
   const completeness = useMemo(() => evaluateProfileReadmeCompleteness(markdown), [markdown]);
   const { lines, words } = useMemo(() => countLinesAndWords(markdown), [markdown]);
-  const hydrationBadge = useMemo(() => getHydrationBadge(sourceSummary), [sourceSummary]);
+  const hydrationBadge = useMemo(() => getHydrationBadge(sourceSummary, t), [sourceSummary, t]);
 
   const hasUnsavedChanges = markdown !== savedMarkdown;
   const repoReadmeHref = firstRepositoryId
@@ -180,7 +190,7 @@ export function ProfileReadmeStudioClient({
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
-    pageLabel: "Profile README",
+    pageLabel: t("modal.page.profileReadme"),
     onSave: handleSaveDraft,
   });
 
@@ -188,9 +198,7 @@ export function ProfileReadmeStudioClient({
     if (
       hasUnsavedChanges &&
       typeof window !== "undefined" &&
-      !window.confirm(
-        "Regenerating will replace your current Profile README content with a fresh grounded draft from your repositories, CV skills, and portfolio. Continue?"
-      )
+      !window.confirm(t("profileReadme.confirm.regenerate"))
     ) {
       return;
     }
@@ -217,9 +225,7 @@ export function ProfileReadmeStudioClient({
         setSourceSummary(body.sourceSummary);
       }
       setSaveStatus("saved");
-      setNoticeBanner(
-        "Profile README.md regenerated from your latest synced repositories, CV skills, and portfolio."
-      );
+      setNoticeBanner(t("profileReadme.notice.regenerated"));
     } catch {
       setErrorBanner("Network error while regenerating Profile README.md. Please try again.");
     } finally {
@@ -258,11 +264,23 @@ export function ProfileReadmeStudioClient({
   };
 
   const completenessPills: Array<{ key: string; label: string; present: boolean }> = [
-    { key: "intro", label: "Intro & Bio", present: completeness.intro },
-    { key: "socialLinks", label: "Social Links", present: completeness.socialLinks },
-    { key: "techStack", label: "Tech Stack", present: completeness.techStack },
-    { key: "languageStats", label: "Language Stats", present: completeness.languageStats },
-    { key: "featuredProjects", label: "Featured Projects", present: completeness.featuredProjects },
+    { key: "intro", label: t("profileReadme.pill.intro"), present: completeness.intro },
+    {
+      key: "socialLinks",
+      label: t("profileReadme.pill.socialLinks"),
+      present: completeness.socialLinks,
+    },
+    { key: "techStack", label: t("profileReadme.pill.techStack"), present: completeness.techStack },
+    {
+      key: "languageStats",
+      label: t("profileReadme.pill.languageStats"),
+      present: completeness.languageStats,
+    },
+    {
+      key: "featuredProjects",
+      label: t("profileReadme.pill.featuredProjects"),
+      present: completeness.featuredProjects,
+    },
   ];
 
   const profileRepoSlug = `${profile.username}/${profile.username}`;
@@ -281,14 +299,14 @@ export function ProfileReadmeStudioClient({
             className="inline-flex items-center gap-xs px-md py-xs rounded-xs font-label text-label-sm text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Repository README</span>
+            <span>{t("readme.tab.repository")}</span>
           </GuardedDashboardLink>
           <span
             aria-current="page"
             className="inline-flex items-center gap-xs px-md py-xs rounded-xs bg-light-surface text-light-on-surface border border-light-outline shadow-sm font-label text-label-sm"
           >
             <UserRound className="w-3.5 h-3.5 text-light-primary shrink-0" aria-hidden="true" />
-            <span>Profile README (@{profile.username})</span>
+            <span>{t("readme.tab.profileWithUser", { username: profile.username })}</span>
           </span>
         </nav>
 
@@ -336,10 +354,10 @@ export function ProfileReadmeStudioClient({
                 )}
                 aria-hidden="true"
               />
-              {saveStatus === "saved" && "Saved"}
-              {saveStatus === "saving" && "Saving..."}
-              {saveStatus === "unsaved" && "Unsaved changes"}
-              {saveStatus === "error" && "Save failed"}
+              {saveStatus === "saved" && t("common.saved")}
+              {saveStatus === "saving" && t("common.saving")}
+              {saveStatus === "unsaved" && t("common.unsavedChanges")}
+              {saveStatus === "error" && t("common.saveFailed")}
             </span>
 
             <Button
@@ -353,7 +371,7 @@ export function ProfileReadmeStudioClient({
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>Regenerate</span>
+              <span>{t("readme.regenerate")}</span>
             </Button>
 
             <Button variant="secondary" size="sm" onClick={handleCopyMarkdown}>
@@ -362,7 +380,7 @@ export function ProfileReadmeStudioClient({
               ) : (
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{copied ? "Copied!" : "Copy Markdown"}</span>
+              <span>{copied ? t("common.copied") : t("readme.copyMarkdown")}</span>
             </Button>
 
             <Button
@@ -383,12 +401,12 @@ export function ProfileReadmeStudioClient({
                 />
               ) : null}
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{hasUnsavedChanges ? "Save Changes" : "Save Draft"}</span>
+              <span>{hasUnsavedChanges ? t("common.saveChanges") : t("readme.saveDraft")}</span>
             </Button>
 
             <Button variant="primary" size="sm" onClick={handleDownloadReadme}>
               <Download className="w-4 h-4" aria-hidden="true" />
-              <span>Download README.md</span>
+              <span>{t("readme.download")}</span>
             </Button>
           </div>
         </div>
@@ -417,16 +435,19 @@ export function ProfileReadmeStudioClient({
             </span>
           ))}
           <span className="ml-xs font-code text-code-sm text-light-on-surface-muted tabular-nums">
-            {completeness.completedCount}/{completeness.totalCount} sections
+            {t("readme.sectionsCount", {
+              completed: completeness.completedCount,
+              total: completeness.totalCount,
+            })}
           </span>
           {!completeness.hasBalancedCodeFences ? (
             <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-              Unclosed code fence
+              {t("readme.warn.unclosedFence")}
             </span>
           ) : null}
           {!completeness.hasValidGfmTables ? (
             <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-              Check GFM table columns
+              {t("readme.warn.invalidTable")}
             </span>
           ) : null}
         </div>
@@ -441,8 +462,8 @@ export function ProfileReadmeStudioClient({
         >
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="font-label text-label-sm">
-            You have unsaved changes — click <strong>Save Changes</strong> above so your edits are
-            not lost.
+            {t("cv.unsavedPrefix")} <strong>{t("common.saveChanges")}</strong>{" "}
+            {t("cv.unsavedSuffix")}
           </span>
         </div>
       ) : null}
@@ -456,9 +477,7 @@ export function ProfileReadmeStudioClient({
           <div className="flex items-start gap-sm text-light-on-primary-container font-body text-body-md min-w-0">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Want richer, AI-grounded project highlights and tech badges? Sync &amp; analyze your
-              repositories or fill out your skills in CV Builder, then click{" "}
-              <strong>Regenerate</strong>.
+              {t("profileReadme.guidance.prefix")} <strong>{t("readme.regenerate")}</strong>.
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-sm shrink-0">
@@ -467,13 +486,13 @@ export function ProfileReadmeStudioClient({
               className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-sm transition-colors duration-state-change"
             >
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sync &amp; Analyze Repositories</span>
+              <span>{t("profileReadme.guidance.syncCta")}</span>
             </GuardedDashboardLink>
             <GuardedDashboardLink
               href="/dashboard/cv"
               className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
             >
-              <span>CV Builder</span>
+              <span>{t("profileReadme.guidance.cvCta")}</span>
             </GuardedDashboardLink>
           </div>
         </div>
@@ -487,8 +506,9 @@ export function ProfileReadmeStudioClient({
         >
           <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-sm font-label text-label-sm text-light-on-surface">
             <span>
-              How to publish <span className="font-code">{profileRepoSlug}/README.md</span> on
-              GitHub (1-minute guide)
+              {t("profileReadme.guide.summaryPrefix")}{" "}
+              <span className="font-code">{profileRepoSlug}/README.md</span>{" "}
+              {t("profileReadme.guide.summarySuffix")}
             </span>
             <ChevronDown
               className="w-4 h-4 text-light-on-surface-muted shrink-0"
@@ -497,33 +517,39 @@ export function ProfileReadmeStudioClient({
           </summary>
           <ol className="list-decimal pl-lg pt-sm pb-xs flex flex-col gap-xs font-body text-body-md text-light-on-surface-muted">
             <li>
-              Create a new <strong>public</strong> GitHub repository named exactly{" "}
+              {t("profileReadme.guide.step1Prefix")}{" "}
+              <strong>{t("profileReadme.guide.step1Public")}</strong>{" "}
+              {t("profileReadme.guide.step1Mid")}{" "}
               <code className="font-code text-code-sm text-light-on-surface bg-light-background px-xs py-0.5 rounded-xs">
                 {profile.username}
               </code>{" "}
-              (so its path is{" "}
+              {t("profileReadme.guide.step1PathPrefix")}{" "}
               <code className="font-code text-code-sm text-light-on-surface bg-light-background px-xs py-0.5 rounded-xs">
                 {profileRepoSlug}
               </code>
-              ) and initialize it with a README.{" "}
+              {t("profileReadme.guide.step1PathSuffix")}{" "}
               <a
                 href="https://github.com/new"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-xs text-light-primary underline hover:text-indigo-hover font-label text-label-sm"
               >
-                <span>Open github.com/new</span>
+                <span>{t("profileReadme.guide.openGithubNew")}</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
             </li>
             <li>
-              Click <strong>Copy Markdown</strong> or <strong>Download README.md</strong> above and
-              replace the contents of <code className="font-code text-code-sm">README.md</code> in{" "}
+              {t("profileReadme.guide.step2Prefix")}{" "}
+              <strong>{t("readme.copyMarkdown")}</strong> {t("profileReadme.guide.step2Or")}{" "}
+              <strong>{t("readme.download")}</strong> {t("profileReadme.guide.step2Mid")}{" "}
+              <code className="font-code text-code-sm">README.md</code>{" "}
+              {t("profileReadme.guide.step2In")}{" "}
               <code className="font-code text-code-sm">{profileRepoSlug}</code>.
             </li>
             <li>
-              Commit directly to <code className="font-code text-code-sm">main</code> — GitHub will
-              immediately display this README at the top of your profile page.
+              {t("profileReadme.guide.step3Prefix")}{" "}
+              <code className="font-code text-code-sm">main</code>{" "}
+              {t("profileReadme.guide.step3Suffix")}
             </li>
           </ol>
         </details>
@@ -541,7 +567,7 @@ export function ProfileReadmeStudioClient({
           </div>
           <button
             type="button"
-            aria-label="Dismiss error"
+            aria-label={t("common.dismissError")}
             onClick={() => setErrorBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -558,7 +584,7 @@ export function ProfileReadmeStudioClient({
           <span className="font-body text-body-md">{noticeBanner}</span>
           <button
             type="button"
-            aria-label="Dismiss notice"
+            aria-label={t("common.dismissNotice")}
             onClick={() => setNoticeBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -576,10 +602,10 @@ export function ProfileReadmeStudioClient({
         >
           <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
             <span className="font-code text-code-sm text-light-on-surface truncate">
-              {profileRepoSlug}/README.md (Raw Markdown)
+              {t("profileReadme.editor.rawHeader", { slug: profileRepoSlug })}
             </span>
             <span className="font-code text-code-sm text-light-on-surface-muted tabular-nums shrink-0">
-              {lines} lines · {words} words
+              {t("readme.editor.stats", { lines, words })}
             </span>
           </div>
           <textarea
@@ -600,10 +626,10 @@ export function ProfileReadmeStudioClient({
         >
           <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
             <span className="font-code text-code-sm text-light-on-surface">
-              GitHub Profile Preview (GFM)
+              {t("profileReadme.editor.previewHeader")}
             </span>
             <span className="font-label text-label-sm text-light-on-surface-muted">
-              Live rendered
+              {t("readme.editor.liveRendered")}
             </span>
           </div>
           <div className="flex-1 overflow-x-auto">

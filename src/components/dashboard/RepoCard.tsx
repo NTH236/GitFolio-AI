@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertCircle, ExternalLink, GitFork, Loader2, RefreshCw, RotateCw, Star } from "lucide-react";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import type { Locale, TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import {
@@ -21,7 +23,11 @@ export interface RepoCardProps {
   onRetry?: (repositoryId: string) => void;
 }
 
-function renderAnalysisBadge(repository: DashboardRepository) {
+function renderAnalysisBadge(
+  repository: DashboardRepository,
+  locale: Locale,
+  t: (key: TranslationKey) => string
+) {
   const analysis = repository.latestAnalysis;
 
   if (analysis && analysis.status === "COMPLETED") {
@@ -29,7 +35,9 @@ function renderAnalysisBadge(repository: DashboardRepository) {
       return (
         <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true" />
-          <span className="font-label text-label-sm">Cached · Gemini</span>
+          <span className="font-label text-label-sm">
+            {locale === "en" ? "Cached · Gemini" : t("dashboard.badge.cachedGemini")}
+          </span>
         </span>
       );
     }
@@ -38,7 +46,9 @@ function renderAnalysisBadge(repository: DashboardRepository) {
       return (
         <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-success" aria-hidden="true" />
-          <span className="font-label text-label-sm">Groq</span>
+          <span className="font-label text-label-sm">
+            {locale === "en" ? "Groq" : t("dashboard.badge.groq")}
+          </span>
         </span>
       );
     }
@@ -46,14 +56,16 @@ function renderAnalysisBadge(repository: DashboardRepository) {
     return (
       <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-warning-container text-on-warning-container">
         <span className="w-1.5 h-1.5 rounded-full bg-amber-warning" aria-hidden="true" />
-        <span className="font-label text-label-sm">Rule Fallback</span>
+        <span className="font-label text-label-sm">
+          {locale === "en" ? "Rule Fallback" : t("dashboard.badge.ruleFallback")}
+        </span>
       </span>
     );
   }
 
   return (
     <span className="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface-muted border border-light-outline">
-      <span className="font-label text-label-sm">Not Analyzed</span>
+      <span className="font-label text-label-sm">{t("dashboard.badge.notAnalyzed")}</span>
     </span>
   );
 }
@@ -69,6 +81,7 @@ export function RepoCard({
   onReanalyze,
   onRetry,
 }: RepoCardProps) {
+  const { locale, t } = useLocale();
   const isEmpty = repository.isEmpty || repository.lastCommitSha === "";
 
   if (isEmpty) {
@@ -92,16 +105,18 @@ export function RepoCard({
               </h2>
             </div>
             <span className="font-label text-label-sm px-sm py-xs rounded-full bg-light-surface text-light-on-surface-muted border border-light-outline shrink-0">
-              Empty repository
+              {locale === "en" ? "Empty repository" : t("dashboard.badge.emptyRepo")}
             </span>
           </header>
           <p className="font-body text-body-md text-light-on-surface-muted">
-            No source files or package manifests detected. Excluded from AI analysis.
+            {t("dashboard.card.emptyDesc")}
           </p>
         </div>
 
         <footer className="flex items-center justify-between pt-sm border-t border-light-outline">
-          <span className="font-label text-label-sm text-light-on-surface-muted">Disabled</span>
+          <span className="font-label text-label-sm text-light-on-surface-muted">
+            {t("common.disabled")}
+          </span>
           <a
             href={repository.htmlUrl}
             target="_blank"
@@ -163,7 +178,7 @@ export function RepoCard({
                 : "bg-light-surface border border-light-outline text-light-on-surface-muted"
             )}
           >
-            Score {roundedScore}
+            {t("dashboard.card.score", { score: roundedScore })}
           </span>
         </header>
 
@@ -198,7 +213,7 @@ export function RepoCard({
         </div>
 
         <p className="font-body text-body-md text-light-on-surface-muted line-clamp-2">
-          {repository.description ?? "No description provided."}
+          {repository.description ?? t("dashboard.card.noDescription")}
         </p>
       </div>
 
@@ -206,7 +221,9 @@ export function RepoCard({
         {isAnalyzing ? (
           <span className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container">
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            <span className="font-label text-label-sm">Analyzing...</span>
+            <span className="font-label text-label-sm">
+              {locale === "en" ? "Analyzing..." : t("dashboard.badge.analyzing")}
+            </span>
           </span>
         ) : analysisError ? (
           <span
@@ -214,10 +231,10 @@ export function RepoCard({
             className="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-error-container text-on-error-container"
           >
             <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-label text-label-sm">Analysis failed</span>
+            <span className="font-label text-label-sm">{t("dashboard.badge.failed")}</span>
           </span>
         ) : (
-          renderAnalysisBadge(repository)
+          renderAnalysisBadge(repository, locale, t)
         )}
 
         <div className="flex items-center gap-md">
@@ -230,7 +247,7 @@ export function RepoCard({
               className="inline-flex items-center gap-xs font-label text-label-sm text-light-error hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
             >
               <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Retry</span>
+              <span>{t("common.retry")}</span>
             </button>
           ) : null}
           {!analysisError && isAnalyzed && onReanalyze && (
@@ -245,12 +262,12 @@ export function RepoCard({
                 className={cn("w-3.5 h-3.5", isAnalyzing && "animate-spin")}
                 aria-hidden="true"
               />
-              <span>Re-analyze</span>
+              <span>{locale === "en" ? "Re-analyze" : t("dashboard.card.reanalyze")}</span>
             </button>
           )}
           {isSelected && !isAnalyzed && !isAnalyzing && !analysisError && (
             <span className="font-label text-label-sm text-light-on-surface-muted">
-              Queued for AI
+              {t("dashboard.badge.queued")}
             </span>
           )}
           <a
@@ -267,4 +284,3 @@ export function RepoCard({
     </article>
   );
 }
-

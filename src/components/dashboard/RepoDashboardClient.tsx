@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import { cn } from "@/lib/utils";
 import type { DashboardRepository } from "@/services/github.service";
 import { RepoCard } from "@/components/dashboard/RepoCard";
@@ -74,6 +75,7 @@ export function RepoDashboardClient({
   username,
   initialPortfolioStatus = "DRAFT",
 }: RepoDashboardClientProps) {
+  const { locale, t } = useLocale();
   const [repositories, setRepositories] = useState<DashboardRepository[]>(initialRepositories);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialLastSyncedAt);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -202,9 +204,7 @@ export function RepoDashboardClient({
           return;
         }
 
-        setErrorMessage(
-          payload.error ?? "Unable to sync repositories from GitHub right now. Please try again."
-        );
+        setErrorMessage(payload.error ?? t("dashboard.error.syncFailed"));
         return;
       }
 
@@ -219,10 +219,15 @@ export function RepoDashboardClient({
       );
       setSelectedIds((prev) => prev.filter((id) => validSelectableIds.has(id)));
       setStatusNotice(
-        `Synced ${data.syncedCount} public ${data.syncedCount === 1 ? "repository" : "repositories"} from @${username}.`
+        t(
+          data.syncedCount === 1
+            ? "dashboard.notice.syncedSingle"
+            : "dashboard.notice.syncedPlural",
+          { count: data.syncedCount, username }
+        )
       );
     } catch {
-      setErrorMessage("Network error while syncing with GitHub. Please check your connection.");
+      setErrorMessage(t("dashboard.error.syncNetwork"));
     } finally {
       setIsSyncing(false);
     }
@@ -245,7 +250,7 @@ export function RepoDashboardClient({
 
       if (!response.ok) {
         setShowForks(previousShowForks);
-        setErrorMessage("Failed to refresh repository list.");
+        setErrorMessage(t("dashboard.error.refreshFailed"));
         return;
       }
 
@@ -262,7 +267,7 @@ export function RepoDashboardClient({
       }
     } catch {
       setShowForks(previousShowForks);
-      setErrorMessage("Network error while updating fork filter.");
+      setErrorMessage(t("dashboard.error.forkNetwork"));
     } finally {
       setIsLoadingForks(false);
     }
@@ -436,19 +441,30 @@ export function RepoDashboardClient({
       }
 
       if (ruleFallbackNames.length > 0) {
+        const joinedNames = ruleFallbackNames.join(", ");
         setFallbackWarning(
-          `Rule Fallback used for ${ruleFallbackNames.join(", ")}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+          locale === "en"
+            ? `Rule Fallback used for ${joinedNames}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+            : t("dashboard.notice.fallbackWarning", { names: joinedNames })
         );
       }
 
       if (!hitRateLimit && failedMessages.length > 0) {
-        setErrorMessage(`Some repositories failed analysis: ${failedMessages.join(" · ")}`);
+        setErrorMessage(
+          t("dashboard.error.partialFailed", { details: failedMessages.join(" · ") })
+        );
       }
 
       if (completedCount > 0) {
-        const cacheSummary = cachedCount > 0 ? ` (${cachedCount} served from commit-SHA cache)` : "";
+        const cacheSummary =
+          cachedCount > 0 ? t("dashboard.notice.cacheSuffix", { cached: cachedCount }) : "";
         setStatusNotice(
-          `Analyzed ${completedCount} of ${targets.length} ${targets.length === 1 ? "repository" : "repositories"}${cacheSummary}.`
+          t(
+            targets.length === 1
+              ? "dashboard.notice.analyzedSummarySingle"
+              : "dashboard.notice.analyzedSummary",
+            { completed: completedCount, total: targets.length, cacheSuffix: cacheSummary }
+          )
         );
       }
     } finally {
@@ -476,19 +492,33 @@ export function RepoDashboardClient({
     clearRepoError(repositoryId);
     setSelectedIds((prev) => prev.filter((id) => id !== repositoryId));
     if (outcome.data.providerUsed === "RULE_FALLBACK") {
+      const repoLabel = repoMeta?.fullName ?? repositoryId;
       setFallbackWarning(
-        `Rule Fallback used for ${repoMeta?.fullName ?? repositoryId}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+        locale === "en"
+          ? `Rule Fallback used for ${repoLabel}: AI providers were temporarily unavailable, so a deterministic draft was generated from repository metadata and manifests. You can still edit every field.`
+          : t("dashboard.notice.fallbackWarning", { names: repoLabel })
       );
     }
 
+    const providerLabel =
+      outcome.data.providerUsed === "GEMINI"
+        ? "Gemini"
+        : outcome.data.providerUsed === "GROQ"
+          ? "Groq (Tier-2 fallback)"
+          : t("dashboard.badge.ruleFallback");
+    const localizedVerb =
+      locale === "en"
+        ? verb
+        : verb === "Re-analyzed"
+          ? "Đã phân tích lại"
+          : "Đã phân tích";
+
     setStatusNotice(
-      `${verb} ${repoMeta?.fullName ?? "repository"} via ${
-        outcome.data.providerUsed === "GEMINI"
-          ? "Gemini"
-          : outcome.data.providerUsed === "GROQ"
-            ? "Groq (Tier-2 fallback)"
-            : "Rule Fallback"
-      }.`
+      t("dashboard.notice.singleOutcome", {
+        verb: localizedVerb,
+        repo: repoMeta?.fullName ?? "repository",
+        provider: providerLabel,
+      })
     );
   }
 
@@ -537,8 +567,8 @@ export function RepoDashboardClient({
   }
 
   const lastSyncedLabel = lastSyncedAt
-    ? `Last synced ${formatRelativeTime(lastSyncedAt)}`
-    : "Not synced yet";
+    ? t("dashboard.lastSynced", { time: formatRelativeTime(lastSyncedAt) })
+    : t("dashboard.notSynced");
 
   return (
     <div className="max-w-6xl mx-auto px-lg sm:px-xl py-2xl flex flex-col gap-xl">
@@ -546,11 +576,10 @@ export function RepoDashboardClient({
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-lg">
         <div>
           <h1 className="font-headline text-headline-lg text-light-on-surface mb-xs">
-            Your GitHub Repositories
+            {t("dashboard.title")}
           </h1>
           <p className="font-body text-body-md text-light-on-surface-muted">
-            Select up to {MAX_SELECTED_REPOS} repositories to analyze for your CV, Portfolio, and
-            README.md.
+            {t("dashboard.subtitle", { max: MAX_SELECTED_REPOS })}
           </p>
         </div>
 
@@ -569,7 +598,7 @@ export function RepoDashboardClient({
               className={cn("w-[18px] h-[18px]", isSyncing && "animate-spin")}
               aria-hidden="true"
             />
-            <span>{isSyncing ? "Syncing..." : "Sync GitHub"}</span>
+            <span>{isSyncing ? t("dashboard.syncing") : t("dashboard.syncGithub")}</span>
           </Button>
         </div>
       </header>
@@ -593,7 +622,7 @@ export function RepoDashboardClient({
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            aria-label="Dismiss error"
+            aria-label={t("common.dismissError")}
             className="p-xs rounded-xs hover:bg-light-surface/40 shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -614,7 +643,7 @@ export function RepoDashboardClient({
           <button
             type="button"
             onClick={() => setFallbackWarning(null)}
-            aria-label="Dismiss fallback warning"
+            aria-label={t("common.dismissWarning")}
             className="p-xs rounded-xs hover:bg-light-surface/40 shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -635,7 +664,7 @@ export function RepoDashboardClient({
           <button
             type="button"
             onClick={() => setStatusNotice(null)}
-            aria-label="Dismiss notice"
+            aria-label={t("common.dismissNotice")}
             className="p-xs rounded-xs hover:bg-light-surface/40 shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -659,7 +688,7 @@ export function RepoDashboardClient({
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               aria-label="Search repositories"
-              placeholder="Search repositories..."
+              placeholder={t("dashboard.searchPlaceholder")}
               className="w-full rounded-sm border border-light-outline bg-light-background pl-2xl pr-md py-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
             />
           </div>
@@ -682,7 +711,7 @@ export function RepoDashboardClient({
               <span className="w-4 h-4 rounded-full bg-light-surface shadow-sm" />
             </span>
             <span className="font-label text-label-sm text-light-on-surface-muted">
-              Show forked repos
+              {t("dashboard.showForks")}
             </span>
           </button>
         </div>
@@ -694,9 +723,9 @@ export function RepoDashboardClient({
             onChange={(event) => setSortBy(event.target.value as SortOption)}
             className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-label text-label-sm text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
           >
-            <option value="relevance">Sort by: Relevance Score</option>
-            <option value="updated">Sort by: Recently Updated</option>
-            <option value="stars">Sort by: Stars</option>
+            <option value="relevance">{t("dashboard.sort.relevance")}</option>
+            <option value="updated">{t("dashboard.sort.updated")}</option>
+            <option value="stars">{t("dashboard.sort.stars")}</option>
           </select>
 
           <div
@@ -706,9 +735,9 @@ export function RepoDashboardClient({
           >
             {(
               [
-                { value: "all", label: "All" },
-                { value: "analyzed", label: "Analyzed" },
-                { value: "not_analyzed", label: "Not Analyzed" },
+                { value: "all", label: t("dashboard.filter.all") },
+                { value: "analyzed", label: t("dashboard.filter.analyzed") },
+                { value: "not_analyzed", label: t("dashboard.filter.notAnalyzed") },
               ] as const
             ).map((pill) => {
               const active = statusFilter === pill.value;
@@ -739,8 +768,7 @@ export function RepoDashboardClient({
           role="status"
           className="bg-warning-container text-on-warning-container rounded px-lg py-sm font-label text-label-sm"
         >
-          Maximum of {MAX_SELECTED_REPOS} repositories selected. Uncheck a selected repository to
-          pick another.
+          {t("dashboard.maxSelected", { max: MAX_SELECTED_REPOS })}
         </div>
       )}
 
@@ -755,12 +783,12 @@ export function RepoDashboardClient({
           </span>
           <div className="flex flex-col gap-xs max-w-md">
             <h2 className="font-headline text-headline-md text-light-on-surface">
-              No repositories synced yet
+              {t("dashboard.empty.title")}
             </h2>
             <p className="font-body text-body-md text-light-on-surface-muted">
-              Fetch your public GitHub repositories for{" "}
-              <span className="font-code text-code-sm text-light-on-surface">@{username}</span> to
-              rank your strongest projects and prepare them for AI analysis.
+              {t("dashboard.empty.descPrefix")}{" "}
+              <span className="font-code text-code-sm text-light-on-surface">@{username}</span>{" "}
+              {t("dashboard.empty.descSuffix")}
             </p>
           </div>
           <Button
@@ -773,7 +801,7 @@ export function RepoDashboardClient({
               className={cn("w-[18px] h-[18px]", isSyncing && "animate-spin")}
               aria-hidden="true"
             />
-            <span>{isSyncing ? "Syncing Repositories..." : "Sync GitHub Repositories"}</span>
+            <span>{isSyncing ? t("dashboard.empty.ctaSyncing") : t("dashboard.empty.cta")}</span>
           </Button>
         </section>
       ) : visibleRepositories.length === 0 ? (
@@ -782,10 +810,10 @@ export function RepoDashboardClient({
           className="bg-light-surface border border-light-outline rounded p-2xl text-center flex flex-col items-center gap-md"
         >
           <p className="font-body text-body-md text-light-on-surface-muted">
-            No repositories match your current search or filter criteria.
+            {t("dashboard.noMatch")}
           </p>
           <Button type="button" variant="secondary" size="sm" onClick={handleResetFilters}>
-            Reset Filters
+            {t("dashboard.resetFilters")}
           </Button>
         </section>
       ) : (
@@ -817,8 +845,18 @@ export function RepoDashboardClient({
             <div className="flex items-center gap-md">
               <span className="font-label text-label-lg tabular-nums">
                 {analysisProgress
-                  ? `Analyzing ${analysisProgress.current} of ${analysisProgress.total} ${analysisProgress.total === 1 ? "repository" : "repositories"}...`
-                  : `${selectedIds.length} of ${MAX_SELECTED_REPOS} repositories selected`}
+                  ? locale === "en"
+                    ? `Analyzing ${analysisProgress.current} of ${analysisProgress.total} ${analysisProgress.total === 1 ? "repository" : "repositories"}...`
+                    : t(
+                        analysisProgress.total === 1
+                          ? "dashboard.selection.analyzingSingle"
+                          : "dashboard.selection.analyzing",
+                        { current: analysisProgress.current, total: analysisProgress.total }
+                      )
+                  : t("dashboard.selection.count", {
+                      count: selectedIds.length,
+                      max: MAX_SELECTED_REPOS,
+                    })}
               </span>
               <button
                 type="button"
@@ -826,7 +864,7 @@ export function RepoDashboardClient({
                 onClick={handleClearSelection}
                 className="font-label text-label-sm text-dark-on-surface-muted hover:text-light-on-secondary underline disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Clear
+                {t("common.clear")}
               </button>
             </div>
 
@@ -843,7 +881,9 @@ export function RepoDashboardClient({
                 <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
               )}
               <span>
-                {isAnalyzingBatch ? "Analyzing..." : "Analyze Selected with AI"}
+                {isAnalyzingBatch
+                  ? t("dashboard.selection.ctaAnalyzing")
+                  : t("dashboard.selection.cta")}
               </span>
             </Button>
           </div>

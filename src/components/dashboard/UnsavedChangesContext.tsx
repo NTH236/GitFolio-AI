@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 export interface UnsavedGuardConfig {
   isDirty: boolean;
@@ -39,6 +40,7 @@ const UnsavedChangesContext = createContext<UnsavedChangesContextValue>(DEFAULT_
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { locale, t } = useLocale();
   const guardRef = useRef<UnsavedGuardConfig | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -116,6 +118,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     }
   }, [isSavingBeforeLeave, pendingHref, router]);
 
+  const stayLabel = locale === "en" ? "Stay on Page" : t("modal.stayOnPage");
+  const discardLabel = locale === "en" ? "Discard Changes" : t("modal.discardChanges");
+  const saveAndLeaveLabel = locale === "en" ? "Save & Leave" : t("modal.saveAndLeave");
+
   return (
     <UnsavedChangesContext.Provider value={{ isDirty, setGuard, interceptNavigation }}>
       {children}
@@ -138,11 +144,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                   id="unsaved-nav-modal-title"
                   className="font-title text-title-md text-light-on-surface"
                 >
-                  Unsaved changes in {pendingPageLabel}
+                  {t("modal.unsavedTitle", { page: pendingPageLabel })}
                 </h2>
                 <p className="font-body text-body-md text-light-on-surface-muted">
-                  You have unsaved edits that will be lost if you leave this page. Save your
-                  changes before navigating away?
+                  {t("modal.unsavedBody")}
                 </p>
               </div>
             </div>
@@ -155,7 +160,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                 onClick={handleStay}
                 disabled={isSavingBeforeLeave}
               >
-                Stay on Page
+                {stayLabel}
               </Button>
               <Button
                 type="button"
@@ -164,7 +169,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                 onClick={handleDiscardAndLeave}
                 disabled={isSavingBeforeLeave}
               >
-                Discard Changes
+                {discardLabel}
               </Button>
               <Button
                 type="button"
@@ -178,7 +183,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                 ) : (
                   <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{isSavingBeforeLeave ? "Saving..." : "Save & Leave"}</span>
+                <span>{isSavingBeforeLeave ? t("common.saving") : saveAndLeaveLabel}</span>
               </Button>
             </div>
           </div>

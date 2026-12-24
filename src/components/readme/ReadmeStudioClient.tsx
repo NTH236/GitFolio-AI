@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n";
 import {
   GuardedDashboardLink,
   useRegisterUnsavedGuard,
@@ -68,14 +70,17 @@ function formatApiError(
   return body.error ?? fallback;
 }
 
-function getSourceBadge(sourceAnalysis: ReadmeSourceAnalysisSummary | null): {
+function getSourceBadge(
+  sourceAnalysis: ReadmeSourceAnalysisSummary | null,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+): {
   label: string;
   dotClass: string;
   badgeClass: string;
 } {
   if (!sourceAnalysis) {
     return {
-      label: "Metadata Draft · Run AI analysis for deeper docs",
+      label: t("readme.source.metadata"),
       dotClass: "bg-slate-muted",
       badgeClass: "bg-light-surface-subtle text-light-on-surface-muted border border-light-outline",
     };
@@ -84,24 +89,26 @@ function getSourceBadge(sourceAnalysis: ReadmeSourceAnalysisSummary | null): {
   const primaryEvidence = sourceAnalysis.evidenceFiles.find(
     (file) => !file.startsWith("github:")
   );
-  const evidenceSuffix = primaryEvidence ? ` · Verified against ${primaryEvidence}` : "";
+  const evidence = primaryEvidence
+    ? t("readme.source.verifiedAgainst", { file: primaryEvidence })
+    : "";
 
   if (sourceAnalysis.providerUsed === "GEMINI") {
     return {
-      label: `Generated via Gemini${evidenceSuffix}`,
+      label: t("readme.source.gemini", { evidence }),
       dotClass: "bg-emerald-success",
       badgeClass: "bg-success-container text-on-success-container",
     };
   }
   if (sourceAnalysis.providerUsed === "GROQ") {
     return {
-      label: `Generated via Groq${evidenceSuffix}`,
+      label: t("readme.source.groq", { evidence }),
       dotClass: "bg-light-primary",
       badgeClass: "bg-light-primary-container text-light-on-primary-container",
     };
   }
   return {
-    label: `Rule Fallback${evidenceSuffix}`,
+    label: t("readme.source.ruleFallback", { evidence }),
     dotClass: "bg-amber-warning",
     badgeClass: "bg-warning-container text-on-warning-container",
   };
@@ -124,6 +131,7 @@ export function ReadmeStudioClient({
   sourceAnalysis,
   username,
 }: ReadmeStudioClientProps) {
+  const { locale, t } = useLocale();
   const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
   const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
@@ -134,7 +142,7 @@ export function ReadmeStudioClient({
 
   const completeness = useMemo(() => evaluateReadmeCompleteness(markdown), [markdown]);
   const { lines, words } = useMemo(() => countLinesAndWords(markdown), [markdown]);
-  const sourceBadge = useMemo(() => getSourceBadge(sourceAnalysis), [sourceAnalysis]);
+  const sourceBadge = useMemo(() => getSourceBadge(sourceAnalysis, t), [sourceAnalysis, t]);
 
   const hasUnsavedChanges = markdown !== savedMarkdown;
 
@@ -165,7 +173,7 @@ export function ReadmeStudioClient({
     if (
       hasUnsavedChanges &&
       typeof window !== "undefined" &&
-      !window.confirm("You have unsaved README edits. Switch repositories and discard changes?")
+      !window.confirm(t("readme.confirm.switchRepo"))
     ) {
       return;
     }
@@ -208,7 +216,7 @@ export function ReadmeStudioClient({
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
-    pageLabel: "README Studio",
+    pageLabel: t("modal.page.readmeStudio"),
     onSave: handleSaveDraft,
   });
 
@@ -216,9 +224,7 @@ export function ReadmeStudioClient({
     if (
       hasUnsavedChanges &&
       typeof window !== "undefined" &&
-      !window.confirm(
-        "Regenerating will replace your current README content with a fresh template from the latest analysis. Continue?"
-      )
+      !window.confirm(t("readme.confirm.regenerate"))
     ) {
       return;
     }
@@ -245,7 +251,7 @@ export function ReadmeStudioClient({
       setMarkdown(body.draft.markdownContent);
       setSavedMarkdown(body.draft.markdownContent);
       setSaveStatus("saved");
-      setNoticeBanner("README.md regenerated from your latest repository analysis.");
+      setNoticeBanner(t("readme.notice.regenerated"));
     } catch {
       setErrorBanner("Network error while regenerating README.md. Please try again.");
     } finally {
@@ -284,11 +290,11 @@ export function ReadmeStudioClient({
   };
 
   const completenessPills: Array<{ key: string; label: string; present: boolean }> = [
-    { key: "badges", label: "Badges", present: completeness.badges },
-    { key: "overview", label: "Overview", present: completeness.overview },
-    { key: "techStack", label: "Tech Stack", present: completeness.techStack },
-    { key: "installation", label: "Installation", present: completeness.installation },
-    { key: "usage", label: "Usage", present: completeness.usage },
+    { key: "badges", label: t("readme.pill.badges"), present: completeness.badges },
+    { key: "overview", label: t("readme.pill.overview"), present: completeness.overview },
+    { key: "techStack", label: t("readme.pill.techStack"), present: completeness.techStack },
+    { key: "installation", label: t("readme.pill.installation"), present: completeness.installation },
+    { key: "usage", label: t("readme.pill.usage"), present: completeness.usage },
   ];
 
   const switcherRepos = repositories.some((repo) => repo.id === currentRepository.id)
@@ -304,8 +310,15 @@ export function ReadmeStudioClient({
       ];
 
   const profileTabLabel = username?.trim()
-    ? `Profile README (@${username.trim()})`
-    : "Profile README";
+    ? t("readme.tab.profileWithUser", { username: username.trim() })
+    : t("readme.tab.profile");
+  const defaultSaveLabel = hasUnsavedChanges ? "Save Changes" : "Save Draft";
+  const saveButtonLabel =
+    locale === "en"
+      ? defaultSaveLabel
+      : hasUnsavedChanges
+        ? t("common.saveChanges")
+        : t("readme.saveDraft");
 
   return (
     <div className="flex flex-col min-h-full">
@@ -321,7 +334,7 @@ export function ReadmeStudioClient({
             className="inline-flex items-center gap-xs px-md py-xs rounded-xs bg-light-surface text-light-on-surface border border-light-outline shadow-sm font-label text-label-sm"
           >
             <BookOpen className="w-3.5 h-3.5 text-light-primary shrink-0" aria-hidden="true" />
-            <span>Repository README</span>
+            <span>{t("readme.tab.repository")}</span>
           </span>
           <GuardedDashboardLink
             href="/dashboard/readme/profile"
@@ -385,10 +398,10 @@ export function ReadmeStudioClient({
                 )}
                 aria-hidden="true"
               />
-              {saveStatus === "saved" && "Saved"}
-              {saveStatus === "saving" && "Saving..."}
-              {saveStatus === "unsaved" && "Unsaved changes"}
-              {saveStatus === "error" && "Save failed"}
+              {saveStatus === "saved" && t("common.saved")}
+              {saveStatus === "saving" && t("common.saving")}
+              {saveStatus === "unsaved" && t("common.unsavedChanges")}
+              {saveStatus === "error" && t("common.saveFailed")}
             </span>
 
             <Button
@@ -402,7 +415,7 @@ export function ReadmeStudioClient({
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>Regenerate</span>
+              <span>{t("readme.regenerate")}</span>
             </Button>
 
             <Button variant="secondary" size="sm" onClick={handleCopyMarkdown}>
@@ -411,7 +424,7 @@ export function ReadmeStudioClient({
               ) : (
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{copied ? "Copied!" : "Copy Markdown"}</span>
+              <span>{copied ? t("common.copied") : t("readme.copyMarkdown")}</span>
             </Button>
 
             <Button
@@ -432,12 +445,12 @@ export function ReadmeStudioClient({
                 />
               ) : null}
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{hasUnsavedChanges ? "Save Changes" : "Save Draft"}</span>
+              <span>{saveButtonLabel}</span>
             </Button>
 
             <Button variant="primary" size="sm" onClick={handleDownloadReadme}>
               <Download className="w-4 h-4" aria-hidden="true" />
-              <span>Download README.md</span>
+              <span>{t("readme.download")}</span>
             </Button>
           </div>
         </div>
@@ -466,16 +479,19 @@ export function ReadmeStudioClient({
             </span>
           ))}
           <span className="ml-xs font-code text-code-sm text-light-on-surface-muted tabular-nums">
-            {completeness.completedCount}/{completeness.totalCount} sections
+            {t("readme.sectionsCount", {
+              completed: completeness.completedCount,
+              total: completeness.totalCount,
+            })}
           </span>
           {!completeness.hasBalancedCodeFences ? (
             <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-              Unclosed code fence
+              {t("readme.warn.unclosedFence")}
             </span>
           ) : null}
           {!completeness.hasValidGfmTables ? (
             <span className="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-              Check GFM table columns
+              {t("readme.warn.invalidTable")}
             </span>
           ) : null}
         </div>
@@ -490,8 +506,8 @@ export function ReadmeStudioClient({
         >
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="font-label text-label-sm">
-            You have unsaved changes — click <strong>Save Changes</strong> above so your edits are
-            not lost.
+            {t("cv.unsavedPrefix")} <strong>{t("common.saveChanges")}</strong>{" "}
+            {t("cv.unsavedSuffix")}
           </span>
         </div>
       ) : null}
@@ -508,7 +524,7 @@ export function ReadmeStudioClient({
           </div>
           <button
             type="button"
-            aria-label="Dismiss error"
+            aria-label={t("common.dismissError")}
             onClick={() => setErrorBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -525,7 +541,7 @@ export function ReadmeStudioClient({
           <span className="font-body text-body-md">{noticeBanner}</span>
           <button
             type="button"
-            aria-label="Dismiss notice"
+            aria-label={t("common.dismissNotice")}
             onClick={() => setNoticeBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -543,10 +559,10 @@ export function ReadmeStudioClient({
         >
           <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
             <span className="font-code text-code-sm text-light-on-surface">
-              README.md (Raw Markdown)
+              {t("readme.editor.rawHeader")}
             </span>
             <span className="font-code text-code-sm text-light-on-surface-muted tabular-nums">
-              {lines} lines · {words} words
+              {t("readme.editor.stats", { lines, words })}
             </span>
           </div>
           <textarea
@@ -564,10 +580,10 @@ export function ReadmeStudioClient({
         <section aria-label="GitHub Preview" className="bg-light-surface flex flex-col min-w-0">
           <div className="px-lg py-sm bg-light-background border-b border-light-outline flex items-center justify-between gap-sm">
             <span className="font-code text-code-sm text-light-on-surface">
-              GitHub Preview (GFM)
+              {t("readme.editor.previewHeader")}
             </span>
             <span className="font-label text-label-sm text-light-on-surface-muted">
-              Live rendered
+              {t("readme.editor.liveRendered")}
             </span>
           </div>
           <div className="flex-1 overflow-x-auto">
