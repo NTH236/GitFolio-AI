@@ -550,19 +550,19 @@ export function AtsResumePdf({ data }: AtsResumePdfProps) {
             <Text style={styles.sectionHeading}>Technical Skills</Text>
             {plan.languages.length > 0 ? (
               <View style={styles.skillRow}>
-                <Text style={styles.skillLabel}>Languages: </Text>
+                <Text style={styles.skillLabel}>Programming Languages: </Text>
                 <Text style={styles.skillValue}>{plan.languages.join(", ")}</Text>
               </View>
             ) : null}
             {plan.frameworks.length > 0 ? (
               <View style={styles.skillRow}>
-                <Text style={styles.skillLabel}>Frameworks: </Text>
+                <Text style={styles.skillLabel}>Frameworks &amp; Libraries: </Text>
                 <Text style={styles.skillValue}>{plan.frameworks.join(", ")}</Text>
               </View>
             ) : null}
             {plan.devopsAndDb.length > 0 ? (
               <View style={styles.skillRow}>
-                <Text style={styles.skillLabel}>DevOps &amp; Databases: </Text>
+                <Text style={styles.skillLabel}>Databases, Infrastructure &amp; Tools: </Text>
                 <Text style={styles.skillValue}>{plan.devopsAndDb.join(", ")}</Text>
               </View>
             ) : null}

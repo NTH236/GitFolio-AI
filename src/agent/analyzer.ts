@@ -49,7 +49,7 @@ export const REPO_ANALYZER_SYSTEM_PROMPT = [
   "2. Prioritize highest-signal manifest/documentation/entry files (README.md, package.json, pom.xml, build.gradle, requirements.txt, pyproject.toml, go.mod, Cargo.toml, Dockerfile, or main source entry files).",
   "3. STRICT GROUNDING: Only list technologies in techStack that are directly verified by repository manifest files, Dockerfiles, or GitHub language statistics. NEVER fabricate or guess frameworks, cloud services, databases, or tools absent from tool outputs.",
   "4. STRICT EVIDENCE: Only list file paths in evidenceFiles that you actually inspected with read_key_files (or repository tree/metadata if no files could be read).",
-  "5. Produce 3 to 4 concise, action-oriented STAR/impact CV highlights (cvHighlights) grounded in real features and architecture observed in code and commits.",
+  "5. Produce 3 to 4 concise, action-oriented STAR/impact CV highlights (cvHighlights) grounded in real features and architecture observed in code and commits: keep each bullet concise (<= 20 words), do NOT expand common acronyms in parentheses (write JWT or RQ, not JSON Web Tokens (JWT)), and NEVER invent numeric performance percentages or timing claims (e.g., '30% faster' or 'under 2 minutes') unless explicitly present in inspected code or README evidence.",
   "6. Keep projectTitle <= 120 characters, oneLineSummary <= 160 characters, and confidenceScore between 0.0 and 1.0 reflecting evidence completeness.",
   "7. Populate readmeDraft with accurate badges, features, prerequisites, installationSteps, and a concise usageExample.",
 ].join("\n");

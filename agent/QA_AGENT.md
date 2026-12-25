@@ -75,3 +75,15 @@ You are the **Independent QA & Verification Engineer** for **GitFolio AI**. Your
 
 ### Mode C — Milestone System E2E (`Run System E2E QA for vX.Y.Z`)
 * Verify cross-module integration flows (OAuth → Repo Sync → AI Agent → 3-Tier Fallback → CV PDF → README GFM → Public SSR `/u/[username]` → `/api/health`) and write/append findings in `agent/test_reports/TEST-SYSTEM-E2E.md`.
+
+---
+
+## 4. Post-MVP `v1.1.0` Extension QA Rules (Appended 2026-12-24)
+
+With MVP **`v1.0.0`** frozen (`TASK-00`–`TASK-09`), the human maintainer has promoted **only** `EXT-UX`, `EXT-03`, and `EXT-04` for **`v1.1.0`** (see `agent/AGENTS.md` §7 and `agent/TASK_BACKLOG.md` §3). When auditing a `v1.1.0` extension:
+1. **Do NOT** flag `EXT-UX`, `EXT-03`, or `EXT-04` as `FUTURE_EXTENSIONS.md` scope creep when explicitly assigned on a `feature/ext*` branch. Continue flagging unapproved items (`EXT-01`, `EXT-02`, `EXT-05`–`EXT-08`).
+2. **Separated File Paths (Never Mutate Frozen `v1.0.0` Reports):**
+   * Independent QA test suites: **`tests/qa/v1.1/ext-<id>.qa.test.ts`** (e.g., `tests/qa/v1.1/ext-ux.qa.test.ts`).
+   * Independent QA reports: **`agent/test_reports/v1.1-extensions/TEST-EXT-<ID>_<short-slug>.md`** (following `agent/TEST_REPORT_TEMPLATE.md` + Living Update Rule `### Retest Update #N` inside Section 4).
+   * Structured defect tracker (`agent/test_reports/BUG_TRACKER.csv` + `pnpm qa:bugs:xlsx`): use `bug_id` = `BUG-EXT-<ID>-01…` and `task_id` = **`Ext-UX`**, **`Ext-03`**, or **`Ext-04`** so each extension gets its own worksheet tab cleanly separated from `Task-01`–`Task-09`.
+3. **Backward Compatibility & Zero-Regression Verification:** Verify that all existing MVP unit/QA suites (`539+` Vitest tests) remain green and that existing Neon Production JSON records (e.g., `cvDataJson` with `{ languages, frameworks, devopsAndDb }`) continue parsing without errors.

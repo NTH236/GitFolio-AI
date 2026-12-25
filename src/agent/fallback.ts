@@ -138,23 +138,50 @@ function humanizeRepoTitle(repoName: string): string {
   return titled.slice(0, MAX_PROJECT_TITLE_LENGTH).trim() || "GitHub Repository";
 }
 
-function cleanReadmeSnippet(rawReadme: string): string {
-  const withoutComments = rawReadme.replace(/<!--[\s\S]*?-->/g, " ");
-  const withoutCodeFences = withoutComments.replace(/```[\s\S]*?```/g, " ");
-  const withoutImages = withoutCodeFences.replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
-  const withoutLinks = withoutImages.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
-  const withoutHtml = withoutLinks.replace(/<[^>]+>/g, " ");
-  const withoutMarkdownTokens = withoutHtml.replace(/[#>*_`~|]+/g, " ");
-  const collapsed = withoutMarkdownTokens.replace(/\s+/g, " ").trim();
-  return collapsed.slice(0, README_SNIPPET_MAX_CHARS).trim();
-}
-
-function truncateAtLimit(text: string, maxChars: number): string {
+function truncateOnWordBoundary(text: string, maxChars: number, appendEllipsis: boolean): string {
   const trimmed = text.trim();
   if (trimmed.length <= maxChars) {
     return trimmed;
   }
-  return `${trimmed.slice(0, Math.max(1, maxChars - 3)).trimEnd()}...`;
+  const budget = appendEllipsis ? Math.max(1, maxChars - 3) : Math.max(1, maxChars);
+  const slice = trimmed.slice(0, budget);
+  const lastSpace = slice.lastIndexOf(" ");
+  const minBoundary = Math.floor(budget * 0.6);
+  const cut = lastSpace >= minBoundary ? slice.slice(0, lastSpace).trimEnd() : slice.trimEnd();
+  return appendEllipsis ? `${cut}...` : cut;
+}
+
+export function cleanReadmeSnippet(rawReadme: string): string {
+  const withoutComments = rawReadme.replace(/<!--[\s\S]*?-->/g, " ");
+  const withoutCodeFences = withoutComments.replace(/```[\s\S]*?```/g, " ");
+  // Strip Markdown reference-style link definitions (e.g. [badge-url]: https://...)
+  const withoutRefDefs = withoutCodeFences.replace(/^\s*\[[^\]]+\]:\s*https?:\/\/\S+.*$/gim, " ");
+  // Strip reference-style badge images [![alt][img]][link] and ![alt][img]
+  const withoutRefImages = withoutRefDefs
+    .replace(/\[!\[[^\]]*\]\[[^\]]*\]\]\[[^\]]*\]/g, " ")
+    .replace(/!\[[^\]]*\]\[[^\]]*\]/g, " ");
+  // Strip inline images (including nested clickable badge images)
+  const withoutImages = withoutRefImages
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
+  // Unwrap inline and reference-style links to readable anchor text
+  const withoutLinks = withoutImages
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1");
+  // Strip remaining raw URLs, HTML tags, emoji shortcodes (:white_check_mark:, :100:), then Markdown punctuation
+  const withoutRawUrls = withoutLinks.replace(/https?:\/\/\S+/gi, " ");
+  const withoutHtml = withoutRawUrls.replace(/<[^>]+>/g, " ");
+  const withoutEmojis = withoutHtml.replace(
+    /(?<![A-Za-z0-9]):[a-z0-9_+-]+:(?![A-Za-z0-9])/gi,
+    " "
+  );
+  const withoutMarkdownTokens = withoutEmojis.replace(/[#>*_`~|]+/g, " ");
+  const collapsed = withoutMarkdownTokens.replace(/\s+/g, " ").trim();
+  return truncateOnWordBoundary(collapsed, README_SNIPPET_MAX_CHARS, false);
+}
+
+function truncateAtLimit(text: string, maxChars: number): string {
+  return truncateOnWordBoundary(text, maxChars, true);
 }
 
 function parseOwnerAndRepo(fullName: string, fallbackName: string): { owner: string; repoName: string } {
@@ -172,7 +199,7 @@ function isPrismaUniqueConstraintError(error: unknown): boolean {
   return (error as { code?: unknown }).code === "P2002";
 }
 
-function inferSetupMetadata(
+export function inferSetupMetadata(
   readPaths: readonly string[],
   techStack: readonly string[],
   htmlUrl: string
@@ -183,6 +210,12 @@ function inferSetupMetadata(
 } {
   const lowerFiles = new Set(readPaths.map((p) => p.toLowerCase()));
   const lowerStack = new Set(techStack.map((t) => t.toLowerCase()));
+  const hasCsproj = readPaths.some((p) => p.toLowerCase().endsWith(".csproj"));
+  const isDotnetStack =
+    hasCsproj ||
+    lowerStack.has("c#") ||
+    lowerStack.has(".net") ||
+    lowerStack.has("asp.net core");
 
   const prerequisites: string[] = [];
   if (lowerFiles.has("package.json") || lowerStack.has("node.js") || lowerStack.has("typescript")) {
@@ -204,6 +237,9 @@ function inferSetupMetadata(
   if (lowerFiles.has("pom.xml") || lowerStack.has("java")) {
     prerequisites.push("Java 17+ & Maven");
   }
+  if (isDotnetStack) {
+    prerequisites.push(".NET 8+ SDK");
+  }
   if (lowerFiles.has("dockerfile") || lowerFiles.has("docker-compose.yml") || lowerStack.has("docker")) {
     prerequisites.push("Docker");
   }
@@ -213,7 +249,7 @@ function inferSetupMetadata(
 
   const cloneStep = `git clone ${htmlUrl}`;
   const installationSteps: string[] = [cloneStep];
-  let usageExample = cloneStep;
+  let usageExample = "# See repository README for run instructions";
 
   if (lowerFiles.has("package.json")) {
     installationSteps.push("npm install");
@@ -233,6 +269,9 @@ function inferSetupMetadata(
   } else if (lowerFiles.has("pom.xml")) {
     installationSteps.push("mvn clean install");
     usageExample = lowerStack.has("spring boot") ? "mvn spring-boot:run" : "mvn test";
+  } else if (isDotnetStack) {
+    installationSteps.push("dotnet restore");
+    usageExample = "dotnet run";
   } else if (lowerFiles.has("docker-compose.yml")) {
     installationSteps.push("docker compose up --build");
     usageExample = "docker compose up";
@@ -320,6 +359,48 @@ export async function parseDeterministicRepositoryAnalysis(
       await tools.read_key_files.execute!({ paths: [...SECONDARY_MANIFEST_FILES] }, execCtx);
     } catch {
       // Graceful degradation when secondary manifest check fails
+    }
+  }
+
+  const afterSecondary = evidence.getSnapshot();
+  const hasCsproj = afterSecondary.filesRead.some((f) =>
+    f.path.toLowerCase().endsWith(".csproj")
+  );
+  const hasLanguageManifest = afterSecondary.filesRead.some((f) => {
+    const lower = f.path.toLowerCase();
+    return (
+      lower !== "readme.md" &&
+      lower !== "dockerfile" &&
+      lower !== "docker-compose.yml" &&
+      lower !== "prisma/schema.prisma"
+    );
+  });
+  const hasDotnetHint =
+    repo.primaryLanguage?.toLowerCase() === "c#" ||
+    Object.keys(normalizedLanguages).some((lang) => {
+      const lower = lang.toLowerCase();
+      return lower === "c#" || lower === ".net";
+    });
+  if (!hasCsproj && (!hasLanguageManifest || hasDotnetHint)) {
+    try {
+      const treeResult = await tools.get_repo_tree.execute!(
+        { branch: repo.defaultBranch || "main" },
+        execCtx
+      );
+      const treeEntries =
+        treeResult && typeof treeResult === "object" && "entries" in treeResult
+          ? treeResult.entries
+          : [];
+      const csprojPaths = treeEntries
+        .filter((entry) => entry.type === "blob" && entry.path.toLowerCase().endsWith(".csproj"))
+        .map((entry) => entry.path)
+        .sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))
+        .slice(0, 3);
+      if (csprojPaths.length > 0) {
+        await tools.read_key_files.execute!({ paths: csprojPaths }, execCtx);
+      }
+    } catch {
+      // Graceful degradation when tree/csproj discovery is unavailable during Tier-3 fallback
     }
   }
 

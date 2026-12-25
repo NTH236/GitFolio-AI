@@ -684,21 +684,19 @@ function countTableRowCells(line: string): number {
 const GFM_TABLE_SEPARATOR_PATTERN = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
 /**
- * Pure Markdown completeness & syntax evaluator used by both the live UI pills
- * and automated FR-06 quality checks. Ignores headings/tables inside code fences.
+ * Strips fenced code blocks and validates code-fence balance and GFM table column
+ * parity using backslash-aware pipe counting (prevents BUG-06-01 regressions).
  */
-export function evaluateReadmeCompleteness(markdown: string): ReadmeCompleteness {
+export function validateGfmTablesAndFences(markdown: string): {
+  nonFenceLines: string[];
+  hasBalancedCodeFences: boolean;
+  hasValidGfmTables: boolean;
+} {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
 
   let inFence = false;
   let fenceChar = "";
   let fenceLength = 0;
-
-  let badges = false;
-  let overview = false;
-  let techStack = false;
-  let installation = false;
-  let usage = false;
 
   const nonFenceLines: string[] = [];
 
@@ -728,36 +726,6 @@ export function evaluateReadmeCompleteness(markdown: string): ReadmeCompleteness
     }
 
     nonFenceLines.push(line);
-
-    if (!badges && /!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/i.test(line)) {
-      badges = true;
-    }
-    if (
-      !overview &&
-      /^#{2,3}\s+(overview|about|summary|introduction|key\s+features|features)\b/i.test(line)
-    ) {
-      overview = true;
-    }
-    if (
-      !techStack &&
-      /^#{2,3}\s+(tech\s*stack|technologies|built\s+with|stack|architecture)\b/i.test(line)
-    ) {
-      techStack = true;
-    }
-    if (
-      !installation &&
-      /^#{2,3}\s+(getting\s+started|installation|install|setup|quick\s*start|prerequisites)\b/i.test(
-        line
-      )
-    ) {
-      installation = true;
-    }
-    if (
-      !usage &&
-      /^#{2,3}\s+(usage|examples?|running|how\s+to\s+use|commands?|development)\b/i.test(line)
-    ) {
-      usage = true;
-    }
   }
 
   const hasBalancedCodeFences = !inFence;
@@ -794,6 +762,59 @@ export function evaluateReadmeCompleteness(markdown: string): ReadmeCompleteness
         break;
       }
       i = rowIdx - 1;
+    }
+  }
+
+  return {
+    nonFenceLines,
+    hasBalancedCodeFences,
+    hasValidGfmTables,
+  };
+}
+
+/**
+ * Pure Markdown completeness & syntax evaluator used by both the live UI pills
+ * and automated FR-06 quality checks. Ignores headings/tables inside code fences.
+ */
+export function evaluateReadmeCompleteness(markdown: string): ReadmeCompleteness {
+  const { nonFenceLines, hasBalancedCodeFences, hasValidGfmTables } =
+    validateGfmTablesAndFences(markdown);
+
+  let badges = false;
+  let overview = false;
+  let techStack = false;
+  let installation = false;
+  let usage = false;
+
+  for (const line of nonFenceLines) {
+    if (!badges && /!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/i.test(line)) {
+      badges = true;
+    }
+    if (
+      !overview &&
+      /^#{2,3}\s+(overview|about|summary|introduction|key\s+features|features)\b/i.test(line)
+    ) {
+      overview = true;
+    }
+    if (
+      !techStack &&
+      /^#{2,3}\s+(tech\s*stack|technologies|built\s+with|stack|architecture)\b/i.test(line)
+    ) {
+      techStack = true;
+    }
+    if (
+      !installation &&
+      /^#{2,3}\s+(getting\s+started|installation|install|setup|quick\s*start|prerequisites)\b/i.test(
+        line
+      )
+    ) {
+      installation = true;
+    }
+    if (
+      !usage &&
+      /^#{2,3}\s+(usage|examples?|running|how\s+to\s+use|commands?|development)\b/i.test(line)
+    ) {
+      usage = true;
     }
   }
 

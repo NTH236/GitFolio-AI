@@ -1,47 +1,55 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileText, FolderOpen, Globe, Terminal } from "lucide-react";
+import { GuardedDashboardLink } from "@/components/dashboard/UnsavedChangesContext";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: ReadonlyArray<{
+  href: string;
+  labelKey: TranslationKey;
+  icon: typeof FolderOpen;
+  exact: boolean;
+}> = [
   {
     href: "/dashboard",
-    label: "Repositories",
+    labelKey: "nav.repositories",
     icon: FolderOpen,
     exact: true,
   },
   {
     href: "/dashboard/cv",
-    label: "CV Builder",
+    labelKey: "nav.cvBuilder",
     icon: FileText,
     exact: false,
   },
   {
     href: "/dashboard/readme",
-    label: "README Studio",
+    labelKey: "nav.readmeStudio",
     icon: Terminal,
     exact: false,
   },
   {
     href: "/dashboard/portfolio",
-    label: "Portfolio Editor",
+    labelKey: "nav.portfolioEditor",
     icon: Globe,
     exact: false,
   },
-] as const;
+];
 
 export function DashboardSidebarNav() {
   const pathname = usePathname();
+  const { t } = useLocale();
 
   return (
     <nav aria-label="Workspace" className="flex flex-row lg:flex-col gap-xs overflow-x-auto">
-      {NAV_ITEMS.map(({ href, label, icon: Icon, exact }) => {
+      {NAV_ITEMS.map(({ href, labelKey, icon: Icon, exact }) => {
         const isActive = exact ? pathname === href : pathname.startsWith(href);
 
         return (
-          <Link
+          <GuardedDashboardLink
             key={href}
             href={href}
             aria-current={isActive ? "page" : undefined}
@@ -53,8 +61,8 @@ export function DashboardSidebarNav() {
             )}
           >
             <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-            <span className="font-label text-label-lg">{label}</span>
-          </Link>
+            <span className="font-label text-label-lg">{t(labelKey)}</span>
+          </GuardedDashboardLink>
         );
       })}
     </nav>

@@ -68,7 +68,34 @@ const TECH_DEFINITIONS: readonly TechDefinition[] = [
   { canonical: "Rust", aliases: ["rust", "rustlang"] },
   { canonical: "Java", aliases: ["java", "jdk", "openjdk", "jvm"] },
   { canonical: "Kotlin", aliases: ["kotlin", "kt"] },
-  { canonical: "C#", aliases: ["c#", "csharp", "dotnet", ".net"] },
+  { canonical: "C#", aliases: ["c#", "csharp"] },
+  { canonical: ".NET", aliases: [".net", "dotnet", "microsoft.net.sdk"] },
+  {
+    canonical: "ASP.NET Core",
+    aliases: [
+      "asp.net core",
+      "aspnet core",
+      "aspnetcore",
+      "microsoft.net.sdk.web",
+      "microsoft.aspnetcore.app",
+      "microsoft.aspnetcore.openapi",
+      "swashbuckle.aspnetcore",
+    ],
+  },
+  {
+    canonical: "Entity Framework Core",
+    aliases: [
+      "entity framework core",
+      "ef core",
+      "efcore",
+      "microsoft.entityframeworkcore",
+      "microsoft.entityframeworkcore.sqlserver",
+      "microsoft.entityframeworkcore.design",
+      "microsoft.entityframeworkcore.sqlite",
+      "microsoft.entityframeworkcore.inmemory",
+      "npgsql.entityframeworkcore.postgresql",
+    ],
+  },
   { canonical: "C++", aliases: ["c++", "cpp"] },
   { canonical: "C", aliases: ["c"] },
   { canonical: "Ruby", aliases: ["ruby", "rb"] },
@@ -491,6 +518,31 @@ function parsePomXmlDeps(content: string): string[] {
   return deps;
 }
 
+function parseCsprojDeps(content: string): string[] {
+  const deps: string[] = [];
+
+  const sdkRegex = /<Project\b[^>]*\bSdk\s*=\s*["']([^"']+)["']/i;
+  const sdkMatch = sdkRegex.exec(content);
+  if (sdkMatch?.[1]) {
+    const sdk = sdkMatch[1].trim();
+    if (sdk) {
+      deps.push(sdk);
+    }
+  }
+
+  const pkgRegex = /<PackageReference\b[^>]*\bInclude\s*=\s*["']([^"']+)["']/gi;
+  let pkgMatch: RegExpExecArray | null = pkgRegex.exec(content);
+  while (pkgMatch !== null) {
+    const pkgName = pkgMatch[1]?.trim();
+    if (pkgName) {
+      deps.push(pkgName);
+    }
+    pkgMatch = pkgRegex.exec(content);
+  }
+
+  return deps;
+}
+
 function parseDockerfileSignals(content: string): string[] {
   const signals: string[] = ["docker"];
   const fromRegex = /^\s*FROM\s+(?:--platform=\S+\s+)?([^\s:]+)/gim;
@@ -507,6 +559,9 @@ function parseDockerfileSignals(content: string): string[] {
     if (baseImage.includes("redis")) signals.push("redis");
     if (baseImage.includes("openjdk") || baseImage.includes("temurin") || baseImage.includes("corretto")) {
       signals.push("java");
+    }
+    if (baseImage.includes("dotnet") || image.includes("/dotnet/")) {
+      signals.push(".net");
     }
     match = fromRegex.exec(content);
   }
@@ -548,6 +603,10 @@ export function extractGroundedTechEvidence(evidence: CollectedRepoEvidence): Gr
     if (base === "schema.prisma") {
       registerTech(verifiedTokens, canonicalNames, detectedStack, "prisma");
     }
+    if (base.endsWith(".csproj")) {
+      registerTech(verifiedTokens, canonicalNames, detectedStack, "c#");
+      registerTech(verifiedTokens, canonicalNames, detectedStack, ".net");
+    }
   }
 
   for (const file of evidence.filesRead) {
@@ -587,6 +646,13 @@ export function extractGroundedTechEvidence(evidence: CollectedRepoEvidence): Gr
       registerTech(verifiedTokens, canonicalNames, detectedStack, "java");
       registerTech(verifiedTokens, canonicalNames, detectedStack, "maven");
       for (const dep of parsePomXmlDeps(file.content)) {
+        rawDependencies.push(dep);
+        registerTech(verifiedTokens, canonicalNames, detectedStack, dep);
+      }
+    } else if (base.endsWith(".csproj")) {
+      registerTech(verifiedTokens, canonicalNames, detectedStack, "c#");
+      registerTech(verifiedTokens, canonicalNames, detectedStack, ".net");
+      for (const dep of parseCsprojDeps(file.content)) {
         rawDependencies.push(dep);
         registerTech(verifiedTokens, canonicalNames, detectedStack, dep);
       }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   ArrowDown,
@@ -21,8 +20,15 @@ import {
 } from "lucide-react";
 import type { AnalysisProvider } from "@prisma/client";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n";
 import { CvPreviewSheet } from "@/components/cv/CvPreviewSheet";
 import { QUOTA_UPDATED_EVENT } from "@/components/dashboard/SidebarQuotaIndicator";
+import {
+  GuardedDashboardLink,
+  useRegisterUnsavedGuard,
+  useUnsavedChanges,
+} from "@/components/dashboard/UnsavedChangesContext";
 import type {
   CvData,
   CvEducationItem,
@@ -91,6 +97,7 @@ function formatHighlightsTextarea(highlights: readonly string[]): string {
 }
 
 function getProviderBadgeMeta(
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
   providerUsed?: AnalysisProvider,
   confidenceScore?: number
 ): { label: string; className: string } | null {
@@ -106,8 +113,8 @@ function getProviderBadgeMeta(
     return {
       label:
         groundedPct !== null
-          ? `Analyzed via Gemini · ${groundedPct}% grounded`
-          : "Analyzed via Gemini",
+          ? t("cv.badge.geminiGrounded", { pct: groundedPct })
+          : t("cv.badge.gemini"),
       className: "bg-success-container text-on-success-container",
     };
   }
@@ -115,16 +122,42 @@ function getProviderBadgeMeta(
     return {
       label:
         groundedPct !== null
-          ? `Analyzed via Groq · ${groundedPct}% grounded`
-          : "Analyzed via Groq",
+          ? t("cv.badge.groqGrounded", { pct: groundedPct })
+          : t("cv.badge.groq"),
       className: "bg-light-primary-container text-light-on-primary-container",
     };
   }
   return {
-    label: "Rule Fallback",
+    label: t("dashboard.badge.ruleFallback"),
     className: "bg-warning-container text-on-warning-container",
   };
 }
+
+const SKILL_BUCKET_CONFIG: ReadonlyArray<{
+  key: SkillCategory;
+  labelKey: TranslationKey;
+  placeholder: string;
+  examples: readonly string[];
+}> = [
+  {
+    key: "languages",
+    labelKey: "cv.skills.languages",
+    placeholder: "e.g., TypeScript, Java, Python",
+    examples: ["TypeScript", "Java", "Python"],
+  },
+  {
+    key: "frameworks",
+    labelKey: "cv.skills.frameworks",
+    placeholder: "e.g., Next.js, Spring Boot, React",
+    examples: ["Next.js", "Spring Boot", "React"],
+  },
+  {
+    key: "devopsAndDb",
+    labelKey: "cv.skills.devopsAndDb",
+    placeholder: "e.g., PostgreSQL, Docker, Maven",
+    examples: ["PostgreSQL", "Docker", "Maven"],
+  },
+];
 
 function makeClientItemId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -135,6 +168,8 @@ export function CvBuilderClient({
   initialAnalyzedRepoCount,
   username,
 }: CvBuilderClientProps) {
+  const { locale, t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [cvData, setCvData] = useState<CvData>(initialCvData);
   const [analyzedRepoCount, setAnalyzedRepoCount] = useState<number>(initialAnalyzedRepoCount);
   const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -144,8 +179,14 @@ export function CvBuilderClient({
   const [isExporting, setIsExporting] = useState(false);
   const [reanalyzingRepoId, setReanalyzingRepoId] = useState<string | null>(null);
 
-  const [newSkillCategory, setNewSkillCategory] = useState<SkillCategory>("frameworks");
-  const [newSkillValue, setNewSkillValue] = useState("");
+  const [rowSkillInputs, setRowSkillInputs] = useState<Record<SkillCategory, string>>({
+    languages: "",
+    frameworks: "",
+    devopsAndDb: "",
+  });
+  const [rowSkillFeedback, setRowSkillFeedback] = useState<
+    Partial<Record<SkillCategory, string>>
+  >({});
   const [projectTagInputs, setProjectTagInputs] = useState<Record<string, string>>({});
   const [highlightDrafts, setHighlightDrafts] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -158,11 +199,10 @@ export function CvBuilderClient({
     return map;
   });
 
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestCvRef = useRef<CvData>(cvData);
   latestCvRef.current = cvData;
 
-  const persistCv = useCallback(async (payload: CvData) => {
+  const persistCv = useCallback(async (payload: CvData): Promise<boolean> => {
     setSaveState("saving");
     setErrorBanner(null);
     try {
@@ -175,65 +215,57 @@ export function CvBuilderClient({
       const body = (await response.json()) as PortfolioPutResponse;
       if (!response.ok) {
         setSaveState("error");
-        setErrorBanner(formatApiError(body, "Unable to save CV changes right now."));
+        setErrorBanner(formatApiError(body, t("cv.error.saveFailed")));
         return false;
       }
 
       setAnalyzedRepoCount(body.analyzedRepoCount);
       setSaveState("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveState("error");
-      setErrorBanner("Network error while saving CV changes. Please retry.");
+      setErrorBanner(t("cv.error.saveNetwork"));
       return false;
     }
-  }, []);
-
-  const scheduleAutoSave = useCallback(
-    (nextCv: CvData) => {
-      setSaveState("unsaved");
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-      autoSaveTimerRef.current = setTimeout(() => {
-        void persistCv(nextCv);
-      }, 1200);
-    },
-    [persistCv]
-  );
+  }, [refreshRouter, t]);
 
   useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
+    if (saveState !== "unsaved" || typeof window === "undefined") {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
     };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [saveState]);
+
+  const applyCvUpdate = useCallback((updater: (prev: CvData) => CvData) => {
+    const prev = latestCvRef.current;
+    const next = updater(prev);
+    if (next === prev) {
+      return;
+    }
+    latestCvRef.current = next;
+    setCvData(next);
+    setSaveState("unsaved");
   }, []);
 
-  const applyCvUpdate = useCallback(
-    (updater: (prev: CvData) => CvData) => {
-      setCvData((prev) => {
-        const next = updater(prev);
-        scheduleAutoSave(next);
-        return next;
-      });
-    },
-    [scheduleAutoSave]
-  );
+  const handleManualSave = useCallback(async (): Promise<boolean> => {
+    return persistCv(latestCvRef.current);
+  }, [persistCv]);
 
-  const handleManualSave = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
-    await persistCv(latestCvRef.current);
-  };
+  useRegisterUnsavedGuard({
+    isDirty: saveState === "unsaved",
+    pageLabel: t("modal.page.cvBuilder"),
+    onSave: handleManualSave,
+  });
 
   const handleResetFromAi = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
     setIsResetting(true);
     setErrorBanner(null);
     setNoticeBanner(null);
@@ -246,7 +278,7 @@ export function CvBuilderClient({
 
       const body = (await response.json()) as PortfolioPutResponse;
       if (!response.ok) {
-        setErrorBanner(body.error ?? "Failed to reset CV from AI analyses.");
+        setErrorBanner(body.error ?? t("cv.error.resetFailed"));
         return;
       }
 
@@ -261,11 +293,10 @@ export function CvBuilderClient({
       }
       setHighlightDrafts(nextDrafts);
       setSaveState("saved");
-      setNoticeBanner(
-        "CV refreshed from your latest AI repository analyses while keeping Education and Experience."
-      );
+      setNoticeBanner(t("cv.notice.resetDone"));
+      refreshRouter();
     } catch {
-      setErrorBanner("Network error while resetting CV from AI analyses.");
+      setErrorBanner(t("cv.error.resetNetwork"));
     } finally {
       setIsResetting(false);
     }
@@ -282,7 +313,7 @@ export function CvBuilderClient({
       });
 
       if (!response.ok) {
-        let message = "Failed to export ATS PDF.";
+        let message = t("cv.error.exportFailed");
         try {
           const errBody = (await response.json()) as {
             error?: string;
@@ -307,39 +338,62 @@ export function CvBuilderClient({
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
     } catch {
-      setErrorBanner("Network error while generating ATS PDF. Please try again.");
+      setErrorBanner(t("cv.error.exportNetwork"));
     } finally {
       setIsExporting(false);
     }
   };
 
-  const handleAddSkill = () => {
-    const trimmed = newSkillValue.trim().slice(0, 60);
+  const handleAddSkill = (category: SkillCategory) => {
+    const trimmed = (rowSkillInputs[category] ?? "").trim().slice(0, 60);
     if (!trimmed) {
       return;
     }
-    applyCvUpdate((prev) => {
-      const allSkills = [
-        ...prev.skills.languages,
-        ...prev.skills.frameworks,
-        ...prev.skills.devopsAndDb,
-      ];
-      const current = prev.skills[newSkillCategory];
-      if (
-        allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase()) ||
-        current.length >= 30
-      ) {
-        return prev;
-      }
-      return {
+
+    const currentCv = latestCvRef.current;
+    const allSkills = [
+      ...currentCv.skills.languages,
+      ...currentCv.skills.frameworks,
+      ...currentCv.skills.devopsAndDb,
+    ];
+    const currentBucket = currentCv.skills[category];
+
+    if (allSkills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      setRowSkillFeedback((prev) => ({
         ...prev,
-        skills: {
-          ...prev.skills,
-          [newSkillCategory]: [...current, trimmed],
-        },
-      };
+        [category]:
+          locale === "en"
+            ? `"${trimmed}" is already listed in your skills.`
+            : t("cv.skills.duplicate", { skill: trimmed }),
+      }));
+      return;
+    }
+
+    if (currentBucket.length >= 30) {
+      setRowSkillFeedback((prev) => ({
+        ...prev,
+        [category]:
+          locale === "en"
+            ? "Maximum of 30 skills per category reached."
+            : t("cv.skills.capReached"),
+      }));
+      return;
+    }
+
+    applyCvUpdate((prev) => ({
+      ...prev,
+      skills: {
+        ...prev.skills,
+        [category]: [...prev.skills[category], trimmed],
+      },
+    }));
+    setRowSkillInputs((prev) => ({ ...prev, [category]: "" }));
+    setRowSkillFeedback((prev) => {
+      if (!(category in prev)) return prev;
+      const next = { ...prev };
+      delete next[category];
+      return next;
     });
-    setNewSkillValue("");
   };
 
   const handleRemoveSkill = (category: SkillCategory, skillToRemove: string) => {
@@ -432,7 +486,7 @@ export function CvBuilderClient({
 
       const body = (await response.json()) as AnalyzeApiResponse;
       if (!response.ok) {
-        setErrorBanner(body.error ?? "Failed to re-analyze repository.");
+        setErrorBanner(body.error ?? t("cv.error.reanalyzeFailed"));
         return;
       }
 
@@ -479,12 +533,10 @@ export function CvBuilderClient({
       }));
 
       if (body.providerUsed === "RULE_FALLBACK") {
-        setNoticeBanner(
-          "Re-analysis completed using deterministic Rule Fallback while cloud AI providers were unavailable."
-        );
+        setNoticeBanner(t("cv.notice.ruleFallback"));
       }
     } catch {
-      setErrorBanner("Network error while re-analyzing repository.");
+      setErrorBanner(t("cv.error.reanalyzeNetwork"));
     } finally {
       setReanalyzingRepoId(null);
     }
@@ -549,8 +601,15 @@ export function CvBuilderClient({
   const orderedProjects = [...cvData.projects].sort((a, b) => a.order - b.order);
   const repoCountLabel =
     analyzedRepoCount === 1
-      ? "Auto-filled from 1 GitHub repo"
-      : `Auto-filled from ${analyzedRepoCount} GitHub repos`;
+      ? t("cv.repoCountSingle")
+      : t("cv.repoCountPlural", { count: analyzedRepoCount });
+  const defaultSaveLabel = saveState === "unsaved" ? "Save Changes" : "Save";
+  const saveButtonLabel =
+    locale === "en"
+      ? defaultSaveLabel
+      : saveState === "unsaved"
+        ? t("common.saveChanges")
+        : t("common.save");
 
   return (
     <div className="flex flex-col min-h-full">
@@ -558,7 +617,7 @@ export function CvBuilderClient({
       <header className="bg-light-surface border-b border-light-outline px-lg sm:px-xl py-md flex flex-wrap items-center justify-between gap-md">
         <div className="flex flex-wrap items-center gap-md">
           <h1 className="font-headline text-headline-md text-light-on-surface">
-            Technical CV Builder
+            {t("cv.title")}
           </h1>
           <span className="px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm">
             {repoCountLabel}
@@ -587,20 +646,30 @@ export function CvBuilderClient({
               )}
               aria-hidden="true"
             />
-            {saveState === "saved" && "Saved"}
-            {saveState === "saving" && "Saving..."}
-            {saveState === "unsaved" && "Unsaved changes"}
-            {saveState === "error" && "Save failed"}
+            {saveState === "saved" && t("common.saved")}
+            {saveState === "saving" && t("common.saving")}
+            {saveState === "unsaved" && t("common.unsavedChanges")}
+            {saveState === "error" && t("common.saveFailed")}
           </span>
 
           <Button
-            variant="secondary"
+            variant={saveState === "unsaved" ? "primary" : "secondary"}
             size="sm"
             onClick={handleManualSave}
             disabled={saveState === "saving" || isResetting}
+            className={cn(
+              saveState === "unsaved" &&
+                "bg-amber-warning text-light-on-surface hover:bg-amber-warning/90 ring-2 ring-amber-warning/40"
+            )}
           >
+            {saveState === "unsaved" ? (
+              <span
+                className="w-2 h-2 rounded-full bg-light-on-surface animate-pulse shrink-0"
+                aria-hidden="true"
+              />
+            ) : null}
             <Save className="w-4 h-4" aria-hidden="true" />
-            <span>Save</span>
+            <span>{saveButtonLabel}</span>
           </Button>
 
           <Button
@@ -614,7 +683,7 @@ export function CvBuilderClient({
             ) : (
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
             )}
-            <span>Reset from AI</span>
+            <span>{t("cv.resetFromAi")}</span>
           </Button>
 
           <Button
@@ -628,10 +697,25 @@ export function CvBuilderClient({
             ) : (
               <Download className="w-4 h-4" aria-hidden="true" />
             )}
-            <span>{isExporting ? "Exporting..." : "Export ATS PDF"}</span>
+            <span>{isExporting ? t("cv.exporting") : t("cv.exportPdf")}</span>
           </Button>
         </div>
       </header>
+
+      {/* Unsaved Reminder Banner */}
+      {saveState === "unsaved" ? (
+        <div
+          role="status"
+          data-testid="cv-unsaved-reminder"
+          className="mx-lg sm:mx-xl mt-md rounded border border-amber-warning/50 bg-warning-container px-lg py-sm flex items-center gap-sm text-on-warning-container"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="font-label text-label-sm">
+            {t("cv.unsavedPrefix")} <strong>{t("common.saveChanges")}</strong>{" "}
+            {t("cv.unsavedSuffix")}
+          </span>
+        </div>
+      ) : null}
 
       {/* Banners */}
       {errorBanner ? (
@@ -645,7 +729,7 @@ export function CvBuilderClient({
           </div>
           <button
             type="button"
-            aria-label="Dismiss error"
+            aria-label={t("common.dismissError")}
             onClick={() => setErrorBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -662,7 +746,7 @@ export function CvBuilderClient({
           <span className="font-body text-body-md">{noticeBanner}</span>
           <button
             type="button"
-            aria-label="Dismiss notice"
+            aria-label={t("common.dismissNotice")}
             onClick={() => setNoticeBanner(null)}
             className="p-xs rounded-xs hover:bg-light-surface/60"
           >
@@ -675,17 +759,14 @@ export function CvBuilderClient({
         <div className="mx-lg sm:mx-xl mt-md rounded border border-light-outline bg-light-primary-container/60 px-lg py-md flex flex-wrap items-center justify-between gap-md">
           <div className="flex items-center gap-sm text-light-on-primary-container font-body text-body-md">
             <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>
-              No analyzed repositories yet. You can edit your CV manually and export PDF now, or
-              analyze GitHub repositories first to auto-fill projects and skills.
-            </span>
+            <span>{t("cv.emptyReposBanner")}</span>
           </div>
-          <Link
+          <GuardedDashboardLink
             href="/dashboard"
             className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-sm"
           >
-            Analyze Repositories
-          </Link>
+            {t("cv.emptyReposCta")}
+          </GuardedDashboardLink>
         </div>
       ) : null}
 
@@ -699,12 +780,14 @@ export function CvBuilderClient({
           {/* Section 1: Personal Header */}
           <details open className="bg-light-background border border-light-outline rounded p-lg">
             <summary className="font-title text-title-md text-light-on-surface cursor-pointer select-none flex items-center justify-between list-none">
-              <span>Personal Header</span>
+              <span>{t("cv.section.header")}</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-md pt-lg">
               <label className="flex flex-col gap-xs sm:col-span-2">
-                <span className="font-label text-label-sm text-light-on-surface">Full Name</span>
+                <span className="font-label text-label-sm text-light-on-surface">
+                  {t("cv.field.fullName")}
+                </span>
                 <input
                   type="text"
                   maxLength={120}
@@ -721,7 +804,9 @@ export function CvBuilderClient({
               </label>
 
               <label className="flex flex-col gap-xs sm:col-span-2">
-                <span className="font-label text-label-sm text-light-on-surface">Headline</span>
+                <span className="font-label text-label-sm text-light-on-surface">
+                  {t("cv.field.headline")}
+                </span>
                 <input
                   type="text"
                   maxLength={180}
@@ -738,7 +823,9 @@ export function CvBuilderClient({
               </label>
 
               <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-sm text-light-on-surface">Email</span>
+                <span className="font-label text-label-sm text-light-on-surface">
+                  {t("cv.field.email")}
+                </span>
                 <input
                   type="email"
                   maxLength={180}
@@ -755,7 +842,9 @@ export function CvBuilderClient({
               </label>
 
               <label className="flex flex-col gap-xs">
-                <span className="font-label text-label-sm text-light-on-surface">GitHub URL</span>
+                <span className="font-label text-label-sm text-light-on-surface">
+                  {t("cv.field.githubUrl")}
+                </span>
                 <input
                   type="url"
                   maxLength={300}
@@ -773,7 +862,7 @@ export function CvBuilderClient({
 
               <label className="flex flex-col gap-xs sm:col-span-2">
                 <span className="font-label text-label-sm text-light-on-surface">
-                  LinkedIn URL
+                  {t("cv.field.linkedinUrl")}
                 </span>
                 <input
                   type="url"
@@ -795,99 +884,153 @@ export function CvBuilderClient({
           {/* Section 2: Aggregated Technical Skills */}
           <details open className="bg-light-background border border-light-outline rounded p-lg">
             <summary className="font-title text-title-md text-light-on-surface cursor-pointer select-none flex items-center justify-between list-none">
-              <span>Aggregated Technical Skills</span>
+              <span>{t("cv.section.skills")}</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
-            <div className="flex flex-col gap-md pt-lg">
-              {(
-                [
-                  { key: "languages", label: "Languages" },
-                  { key: "frameworks", label: "Frameworks" },
-                  { key: "devopsAndDb", label: "DevOps & DB" },
-                ] as const
-              ).map(({ key, label }) => (
-                <div key={key}>
-                  <span className="font-label text-label-sm text-light-on-surface-muted block mb-xs">
-                    {label}
-                  </span>
-                  <div className="flex flex-wrap gap-xs">
-                    {cvData.skills[key].length === 0 ? (
-                      <span className="font-body text-body-md text-light-on-surface-muted">
-                        None added yet
-                      </span>
-                    ) : (
-                      cvData.skills[key].map((skill) => (
-                        <span
-                          key={`${key}-${skill}`}
-                          className="inline-flex items-center gap-xs font-code text-code-sm px-sm py-xs rounded-xs bg-light-surface border border-light-outline text-light-on-surface"
-                        >
-                          <span>{skill}</span>
-                          <button
-                            type="button"
-                            aria-label={`Remove ${skill}`}
-                            onClick={() => handleRemoveSkill(key, skill)}
-                            className="text-light-on-surface-muted hover:text-light-error"
-                          >
-                            <X className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                        </span>
-                      ))
-                    )}
-                  </div>
+            <div className="flex flex-col gap-lg pt-lg">
+              {analyzedRepoCount === 0 &&
+              cvData.skills.languages.length === 0 &&
+              cvData.skills.frameworks.length === 0 &&
+              cvData.skills.devopsAndDb.length === 0 ? (
+                <div className="rounded-sm border border-light-outline bg-light-surface px-md py-sm font-body text-body-md text-light-on-surface-muted">
+                  {t("cv.skills.tipPrefix")}{" "}
+                  <GuardedDashboardLink
+                    href="/dashboard"
+                    className="text-light-primary underline font-medium"
+                  >
+                    {t("cv.skills.tipLink")}
+                  </GuardedDashboardLink>{" "}
+                  {t("cv.skills.tipSuffix")}
                 </div>
-              ))}
+              ) : null}
 
-              <div className="flex flex-col sm:flex-row gap-xs pt-xs">
-                <select
-                  aria-label="Skill category"
-                  value={newSkillCategory}
-                  onChange={(e) => setNewSkillCategory(e.target.value as SkillCategory)}
-                  className="rounded-sm border border-light-outline bg-light-surface px-sm py-xs font-label text-label-sm text-light-on-surface focus:border-light-primary focus:outline-none"
-                >
-                  <option value="languages">Languages</option>
-                  <option value="frameworks">Frameworks</option>
-                  <option value="devopsAndDb">DevOps &amp; DB</option>
-                </select>
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={newSkillValue}
-                  onChange={(e) => setNewSkillValue(e.target.value.slice(0, 60))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddSkill();
-                    }
-                  }}
-                  placeholder="+ Add skill (press Enter)"
-                  className="flex-1 rounded-sm border border-light-outline bg-light-surface px-md py-xs font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
-                />
-                <Button variant="secondary" size="sm" onClick={handleAddSkill}>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Add</span>
-                </Button>
-              </div>
+              {SKILL_BUCKET_CONFIG.map(({ key, labelKey, placeholder, examples }) => {
+                const label = t(labelKey);
+                const items = cvData.skills[key];
+                const inputVal = rowSkillInputs[key] ?? "";
+                return (
+                  <div
+                    key={key}
+                    className="flex flex-col gap-xs pb-md border-b border-light-outline last:border-b-0 last:pb-0"
+                  >
+                    <label
+                      htmlFor={`cv-skill-input-${key}`}
+                      className="font-label text-label-sm text-light-on-surface block"
+                    >
+                      {label}
+                    </label>
+
+                    {items.length > 0 ? (
+                      <div className="flex flex-wrap gap-xs">
+                        {items.map((skill) => (
+                          <span
+                            key={`${key}-${skill}`}
+                            className="inline-flex items-center gap-xs font-code text-code-sm px-sm py-xs rounded-xs bg-light-surface border border-light-outline text-light-on-surface"
+                          >
+                            <span>{skill}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${skill}`}
+                              onClick={() => handleRemoveSkill(key, skill)}
+                              className="text-light-on-surface-muted hover:text-light-error"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        data-testid={`skill-examples-${key}`}
+                        className="flex flex-wrap items-center gap-xs text-light-on-surface-muted"
+                      >
+                        <span className="font-label text-label-sm">{t("cv.skills.examples")}</span>
+                        {examples.map((example) => (
+                          <span
+                            key={`${key}-ex-${example}`}
+                            className="font-code text-code-sm px-xs py-[1px] rounded-xs bg-light-surface/70 border border-dashed border-light-outline text-light-on-surface-muted"
+                          >
+                            {example}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex gap-xs pt-xs">
+                      <input
+                        id={`cv-skill-input-${key}`}
+                        type="text"
+                        maxLength={60}
+                        aria-label={`Add ${label} skill`}
+                        value={inputVal}
+                        onChange={(e) => {
+                          setRowSkillInputs((prev) => ({
+                            ...prev,
+                            [key]: e.target.value.slice(0, 60),
+                          }));
+                          setRowSkillFeedback((prev) => {
+                            if (!(key in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSkill(key);
+                          }
+                        }}
+                        placeholder={placeholder}
+                        className="flex-1 min-w-0 rounded-sm border border-light-outline bg-light-surface px-md py-xs font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Add to ${label}`}
+                        onClick={() => handleAddSkill(key)}
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t("common.add")}</span>
+                      </Button>
+                    </div>
+                    {rowSkillFeedback[key] ? (
+                      <p
+                        role="status"
+                        className="font-label text-label-sm text-on-warning-container"
+                      >
+                        {rowSkillFeedback[key]}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           </details>
 
           {/* Section 3: Featured GitHub Projects */}
           <details open className="bg-light-background border border-light-outline rounded p-lg">
             <summary className="font-title text-title-md text-light-on-surface cursor-pointer select-none flex items-center justify-between list-none">
-              <span>Featured GitHub Projects ({orderedProjects.length})</span>
+              <span>{t("cv.section.projects", { count: orderedProjects.length })}</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
             <div className="flex flex-col gap-md pt-lg">
               {orderedProjects.length === 0 ? (
                 <p className="font-body text-body-md text-light-on-surface-muted">
-                  No analyzed projects linked yet. Visit{" "}
-                  <Link href="/dashboard" className="text-light-primary underline">
-                    Repositories
-                  </Link>{" "}
-                  to analyze your public GitHub projects.
+                  {t("cv.projects.emptyPrefix")}{" "}
+                  <GuardedDashboardLink href="/dashboard" className="text-light-primary underline">
+                    {t("nav.repositories")}
+                  </GuardedDashboardLink>{" "}
+                  {t("cv.projects.emptySuffix")}
                 </p>
               ) : (
                 orderedProjects.map((project, index) => {
-                  const badge = getProviderBadgeMeta(project.providerUsed, project.confidenceScore);
+                  const badge = getProviderBadgeMeta(
+                    t,
+                    project.providerUsed,
+                    project.confidenceScore
+                  );
                   const isReanalyzing = reanalyzingRepoId === project.repositoryId;
                   const draftText =
                     highlightDrafts[project.repositoryId] ??
@@ -989,7 +1132,7 @@ export function CvBuilderClient({
                               handleAddProjectTag(project.repositoryId);
                             }
                           }}
-                          placeholder="+ tag"
+                          placeholder={t("cv.projects.addTagPlaceholder")}
                           aria-label={`Add tech tag for ${project.title}`}
                           className="w-24 rounded-xs border border-light-outline bg-light-background px-xs py-xs font-code text-code-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:outline-none"
                         />
@@ -1011,7 +1154,7 @@ export function CvBuilderClient({
                             highlights: parseHighlightsTextarea(nextRaw),
                           });
                         }}
-                        placeholder="- One impact-oriented bullet per line"
+                        placeholder={t("cv.projects.highlightsPlaceholder")}
                         className="w-full rounded-xs border border-light-outline bg-light-background p-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary"
                       />
 
@@ -1042,7 +1185,9 @@ export function CvBuilderClient({
                             className={cn("w-3.5 h-3.5", isReanalyzing && "animate-spin")}
                             aria-hidden="true"
                           />
-                          <span>{isReanalyzing ? "Re-analyzing..." : "Re-analyze"}</span>
+                          <span>
+                            {isReanalyzing ? t("cv.projects.reanalyzing") : t("cv.projects.reanalyze")}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -1055,7 +1200,7 @@ export function CvBuilderClient({
           {/* Section 4: Education */}
           <details className="bg-light-background border border-light-outline rounded p-lg">
             <summary className="font-title text-title-md text-light-on-surface cursor-pointer select-none flex items-center justify-between list-none">
-              <span>Education ({cvData.education.length})</span>
+              <span>{t("cv.section.education", { count: cvData.education.length })}</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
             <div className="flex flex-col gap-md pt-lg">
@@ -1066,7 +1211,7 @@ export function CvBuilderClient({
                 >
                   <div className="sm:col-span-2 flex items-center justify-between">
                     <span className="font-label text-label-sm text-light-on-surface-muted">
-                      Education #{idx + 1}
+                      {t("cv.education.item", { index: idx + 1 })}
                     </span>
                     <button
                       type="button"
@@ -1075,12 +1220,12 @@ export function CvBuilderClient({
                       className="inline-flex items-center gap-xs font-label text-label-sm text-light-on-surface-muted hover:text-light-error"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Remove</span>
+                      <span>{t("common.remove")}</span>
                     </button>
                   </div>
                   <label className="flex flex-col gap-xs sm:col-span-2">
                     <span className="font-label text-label-sm text-light-on-surface">
-                      University / Institution
+                      {t("cv.field.institution")}
                     </span>
                     <input
                       type="text"
@@ -1094,7 +1239,9 @@ export function CvBuilderClient({
                     />
                   </label>
                   <label className="flex flex-col gap-xs">
-                    <span className="font-label text-label-sm text-light-on-surface">Major</span>
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      {t("cv.field.major")}
+                    </span>
                     <input
                       type="text"
                       maxLength={160}
@@ -1108,7 +1255,7 @@ export function CvBuilderClient({
                   </label>
                   <label className="flex flex-col gap-xs">
                     <span className="font-label text-label-sm text-light-on-surface">
-                      GPA / Grad Period
+                      {t("cv.field.periodOrGpa")}
                     </span>
                     <input
                       type="text"
@@ -1132,7 +1279,7 @@ export function CvBuilderClient({
                 className="self-start"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Add Education</span>
+                <span>{t("cv.education.add")}</span>
               </Button>
             </div>
           </details>
@@ -1140,7 +1287,7 @@ export function CvBuilderClient({
           {/* Section 5: Experience */}
           <details className="bg-light-background border border-light-outline rounded p-lg">
             <summary className="font-title text-title-md text-light-on-surface cursor-pointer select-none flex items-center justify-between list-none">
-              <span>Experience ({cvData.experience.length})</span>
+              <span>{t("cv.section.experience", { count: cvData.experience.length })}</span>
               <ChevronDown className="w-[18px] h-[18px] text-light-on-surface-muted" aria-hidden="true" />
             </summary>
             <div className="flex flex-col gap-md pt-lg">
@@ -1155,7 +1302,7 @@ export function CvBuilderClient({
                   >
                     <div className="sm:col-span-2 flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-muted">
-                        Experience #{idx + 1}
+                        {t("cv.experience.item", { index: idx + 1 })}
                       </span>
                       <button
                         type="button"
@@ -1164,12 +1311,12 @@ export function CvBuilderClient({
                         className="inline-flex items-center gap-xs font-label text-label-sm text-light-on-surface-muted hover:text-light-error"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Remove</span>
+                        <span>{t("common.remove")}</span>
                       </button>
                     </div>
                     <label className="flex flex-col gap-xs">
                       <span className="font-label text-label-sm text-light-on-surface">
-                        Organization
+                        {t("cv.field.organization")}
                       </span>
                       <input
                         type="text"
@@ -1185,7 +1332,9 @@ export function CvBuilderClient({
                       />
                     </label>
                     <label className="flex flex-col gap-xs">
-                      <span className="font-label text-label-sm text-light-on-surface">Role</span>
+                      <span className="font-label text-label-sm text-light-on-surface">
+                        {t("cv.field.role")}
+                      </span>
                       <input
                         type="text"
                         maxLength={160}
@@ -1199,7 +1348,7 @@ export function CvBuilderClient({
                     </label>
                     <label className="flex flex-col gap-xs sm:col-span-2">
                       <span className="font-label text-label-sm text-light-on-surface">
-                        Period
+                        {t("cv.field.period")}
                       </span>
                       <input
                         type="text"
@@ -1214,7 +1363,7 @@ export function CvBuilderClient({
                     </label>
                     <label className="flex flex-col gap-xs sm:col-span-2">
                       <span className="font-label text-label-sm text-light-on-surface">
-                        Highlights (one per line)
+                        {t("cv.field.highlights")}
                       </span>
                       <textarea
                         rows={3}
@@ -1243,7 +1392,7 @@ export function CvBuilderClient({
                 className="self-start"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Add Experience</span>
+                <span>{t("cv.experience.add")}</span>
               </Button>
             </div>
           </details>

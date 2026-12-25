@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { PortfolioStatus, PortfolioTheme } from "@prisma/client";
 import {
@@ -8,9 +8,11 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   FolderGit2,
+  Globe,
   Loader2,
   Monitor,
   Save,
@@ -27,6 +29,9 @@ import {
 } from "@/components/portfolio/portfolio-view";
 import { MinimalLightTheme } from "@/components/portfolio/MinimalLightTheme";
 import { DeveloperDarkTheme } from "@/components/portfolio/DeveloperDarkTheme";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import { useUnsavedChanges } from "@/components/dashboard/UnsavedChangesContext";
+import { DEFAULT_LOCALE, t as translate, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
 export interface PortfolioEditorClientProps {
@@ -50,12 +55,15 @@ export function formatPortfolioSaveError(
   payload: {
     error?: string;
     issues?: PortfolioErrorIssue[];
-  } | null
+  } | null,
+  locale: Locale = DEFAULT_LOCALE
 ): string {
   const baseMessage =
     typeof payload?.error === "string" && payload.error.trim().length > 0
       ? payload.error.trim()
-      : "Could not save portfolio settings. Please verify your inputs.";
+      : locale === "en"
+        ? "Could not save portfolio settings. Please verify your inputs."
+        : translate(locale, "portfolio.error.saveFailed");
 
   if (!Array.isArray(payload?.issues) || payload.issues.length === 0) {
     return baseMessage;
@@ -104,6 +112,8 @@ export function PortfolioEditorClient({
   analyzedRepoCount,
   appBaseUrl = "",
 }: PortfolioEditorClientProps) {
+  const { locale, t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [slug] = useState(initialPortfolio.slug);
   const [theme, setTheme] = useState<PortfolioTheme>(initialPortfolio.theme);
   const [status, setStatus] = useState<PortfolioStatus>(initialPortfolio.status);
@@ -117,6 +127,7 @@ export function PortfolioEditorClient({
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const publishSwitchRef = useRef<HTMLButtonElement | null>(null);
 
   const { publicPath, fullUrl, displayLabel } = useMemo(
     () => formatPublicUrlDisplay(appBaseUrl, slug),
@@ -252,7 +263,11 @@ export function PortfolioEditorClient({
 
       if (!response.ok) {
         setSaveState("error");
-        setErrorMessage(formatPortfolioSaveError(payload));
+        setErrorMessage(
+          locale === "en"
+            ? formatPortfolioSaveError(payload)
+            : formatPortfolioSaveError(payload, locale)
+        );
         return false;
       }
 
@@ -272,10 +287,11 @@ export function PortfolioEditorClient({
       }
 
       setSaveState("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveState("error");
-      setErrorMessage("Network error while saving portfolio. Please try again.");
+      setErrorMessage(t("portfolio.error.saveNetwork"));
       return false;
     }
   };
@@ -296,8 +312,8 @@ export function PortfolioEditorClient({
     } else {
       setStatusNotice(
         nextStatus === "PUBLISHED"
-          ? `Portfolio published live at ${displayLabel}.`
-          : "Portfolio unpublished and switched back to private Draft (returns 404 publicly)."
+          ? t("portfolio.notice.published", { url: displayLabel })
+          : t("portfolio.notice.unpublished")
       );
     }
     setIsTogglingStatus(false);
@@ -306,7 +322,7 @@ export function PortfolioEditorClient({
   const handleSaveClick = async () => {
     const ok = await persistPortfolio();
     if (ok) {
-      setStatusNotice("Portfolio changes saved.");
+      setStatusNotice(t("portfolio.notice.saved"));
     }
   };
 
@@ -330,6 +346,12 @@ export function PortfolioEditorClient({
     }
   };
 
+  const handleDraftOpenHint = () => {
+    setErrorMessage(null);
+    setStatusNotice(t("portfolio.notice.draftOpenHint"));
+    publishSwitchRef.current?.focus();
+  };
+
   const isPublished = status === "PUBLISHED";
 
   return (
@@ -338,7 +360,7 @@ export function PortfolioEditorClient({
       <header className="bg-light-surface border-b border-light-outline px-lg sm:px-xl py-md flex flex-wrap items-center justify-between gap-md">
         <div className="flex flex-wrap items-center gap-md min-w-0">
           <h1 className="font-headline text-headline-md text-light-on-surface">
-            Public Portfolio Editor
+            {t("portfolio.title")}
           </h1>
 
           <div className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-background border border-light-outline max-w-full">
@@ -349,7 +371,7 @@ export function PortfolioEditorClient({
               type="button"
               onClick={handleCopyUrl}
               aria-label={copiedUrl ? "Portfolio URL copied" : "Copy portfolio URL"}
-              title={copiedUrl ? "Copied!" : "Copy portfolio URL"}
+              title={copiedUrl ? t("common.copied") : t("portfolio.callout.copyUrlCta")}
               className="text-light-on-surface-muted hover:text-light-on-surface p-0.5 transition-colors duration-state-change shrink-0"
             >
               {copiedUrl ? (
@@ -358,27 +380,29 @@ export function PortfolioEditorClient({
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
-            {isPublished ? (
-              <a
-                href={publicPath}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open public portfolio in new tab"
-                title="Open public portfolio in new tab"
-                className="text-light-on-surface-muted hover:text-light-primary p-0.5 transition-colors duration-state-change shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-            ) : (
-              <span
-                aria-disabled="true"
-                title="Publish your portfolio first to open the public page"
-                className="text-light-outline-strong p-0.5 cursor-not-allowed shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
-            )}
           </div>
+
+          {isPublished ? (
+            <a
+              href={publicPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open public portfolio in new tab"
+              title="Open public portfolio in new tab"
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-primary text-light-on-primary hover:bg-indigo-hover font-label text-label-sm transition-colors duration-state-change shrink-0"
+            >
+              <span>{t("portfolio.openLive")}</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDraftOpenHint}
+              title={t("portfolio.publishToOpenTitle")}
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface-subtle text-light-on-surface-muted border border-light-outline hover:border-light-outline-strong hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change shrink-0"
+            >
+              <span>{t("portfolio.publishToOpen")}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-md">
@@ -398,33 +422,39 @@ export function PortfolioEditorClient({
               }
               aria-hidden="true"
             />
-            <span>{isPublished ? "Published" : "Draft"}</span>
+            <span>{isPublished ? t("portfolio.status.published") : t("portfolio.status.draft")}</span>
           </span>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isPublished}
-            aria-label="Publish public portfolio"
-            disabled={isTogglingStatus || saveState === "saving"}
-            onClick={handleTogglePublish}
-            className={`inline-flex items-center w-10 h-5 rounded-full p-0.5 transition-colors duration-state-change focus:outline-none focus:ring-2 focus:ring-light-primary focus:ring-offset-1 disabled:opacity-60 ${
-              isPublished
-                ? "bg-light-primary justify-end"
-                : "bg-light-outline-strong justify-start"
-            }`}
-          >
-            <span className="w-4 h-4 rounded-full bg-light-surface shadow-sm" />
-          </button>
+          <div className="inline-flex items-center gap-xs">
+            <span className="font-label text-label-sm text-light-on-surface">
+              {t("portfolio.publishLabel")}
+            </span>
+            <button
+              ref={publishSwitchRef}
+              type="button"
+              role="switch"
+              aria-checked={isPublished}
+              aria-label="Publish public portfolio"
+              disabled={isTogglingStatus || saveState === "saving"}
+              onClick={handleTogglePublish}
+              className={`inline-flex items-center w-10 h-5 rounded-full p-0.5 transition-colors duration-state-change focus:outline-none focus:ring-2 focus:ring-light-primary focus:ring-offset-1 disabled:opacity-60 ${
+                isPublished
+                  ? "bg-light-primary justify-end"
+                  : "bg-light-outline-strong justify-start"
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-light-surface shadow-sm" />
+            </button>
+          </div>
 
           <span className="font-label text-label-sm text-light-on-surface-muted hidden sm:inline">
             {saveState === "saving"
-              ? "Saving..."
+              ? t("common.saving")
               : saveState === "dirty"
-                ? "Unsaved changes"
+                ? t("common.unsavedChanges")
                 : saveState === "error"
-                  ? "Save failed"
-                  : "Saved"}
+                  ? t("common.saveFailed")
+                  : t("common.saved")}
           </span>
 
           <Button
@@ -439,10 +469,78 @@ export function PortfolioEditorClient({
             ) : (
               <Save className="w-4 h-4" aria-hidden="true" />
             )}
-            <span>Save Changes</span>
+            <span>{t("common.saveChanges")}</span>
           </Button>
         </div>
       </header>
+
+      {/* Contextual Draft / Published Status Callout Banner */}
+      {isPublished ? (
+        <div
+          data-testid="portfolio-live-callout"
+          className="bg-success-container/50 text-on-success-container border-b border-emerald-success/30 px-lg sm:px-xl py-sm flex flex-wrap items-center justify-between gap-sm"
+        >
+          <div className="flex items-center gap-sm font-body text-body-md min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-success shrink-0" aria-hidden="true" />
+            <span>
+              {t("portfolio.callout.livePrefix")}{" "}
+              <strong>{t("portfolio.status.published")}</strong> {t("portfolio.callout.liveMid")}{" "}
+              <span className="font-code text-code-sm">{displayLabel}</span>.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-sm shrink-0">
+            <a
+              href={publicPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
+            >
+              <span>{t("portfolio.callout.openLiveCta")}</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyUrl}
+              className="inline-flex items-center gap-xs px-md py-xs rounded bg-light-surface text-light-on-surface border border-light-outline hover:border-light-primary font-label text-label-sm transition-colors duration-state-change"
+            >
+              {copiedUrl ? (
+                <Check className="w-3.5 h-3.5 text-emerald-success" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedUrl ? t("common.copied") : t("portfolio.callout.copyUrlCta")}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          data-testid="portfolio-draft-callout"
+          className="bg-warning-container/60 text-on-warning-container border-b border-amber-warning/40 px-lg sm:px-xl py-sm flex flex-wrap items-center justify-between gap-sm"
+        >
+          <div className="flex items-center gap-sm font-body text-body-md min-w-0">
+            <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t("portfolio.callout.draftPrefix")}{" "}
+              <strong>{t("portfolio.status.draft")}</strong> {t("portfolio.callout.draftSuffix")}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={isTogglingStatus || saveState === "saving"}
+            onClick={handleTogglePublish}
+            className="shrink-0"
+          >
+            {isTogglingStatus ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{t("portfolio.callout.publishLiveCta")}</span>
+          </Button>
+        </div>
+      )}
 
       {/* Feedback Banners */}
       {errorMessage ? (
@@ -459,7 +557,7 @@ export function PortfolioEditorClient({
               href="/dashboard"
               className="font-label text-label-sm underline hover:opacity-80 shrink-0"
             >
-              Go to Repositories to analyze projects
+              {t("portfolio.error.goToRepos")}
             </Link>
           ) : null}
         </div>
@@ -483,7 +581,9 @@ export function PortfolioEditorClient({
         >
           {/* Theme Selection */}
           <div className="flex flex-col gap-md">
-            <h2 className="font-title text-title-md text-light-on-surface">Theme Selection</h2>
+            <h2 className="font-title text-title-md text-light-on-surface">
+              {t("portfolio.section.theme")}
+            </h2>
             <div className="grid grid-cols-2 gap-md">
               <button
                 type="button"
@@ -502,10 +602,12 @@ export function PortfolioEditorClient({
                 </div>
                 <div className="flex items-center justify-between gap-xs">
                   <span className="font-label text-label-sm text-light-on-surface">
-                    Minimal Light
+                    {t("portfolio.theme.minimalLight")}
                   </span>
                   {theme === "MINIMAL_LIGHT" ? (
-                    <span className="font-label text-label-sm text-light-primary">Active</span>
+                    <span className="font-label text-label-sm text-light-primary">
+                      {t("common.active")}
+                    </span>
                   ) : null}
                 </div>
               </button>
@@ -527,10 +629,12 @@ export function PortfolioEditorClient({
                 </div>
                 <div className="flex items-center justify-between gap-xs">
                   <span className="font-label text-label-sm text-light-on-surface">
-                    Developer Dark
+                    {t("portfolio.theme.developerDark")}
                   </span>
                   {theme === "DEVELOPER_DARK" ? (
-                    <span className="font-label text-label-sm text-light-primary">Active</span>
+                    <span className="font-label text-label-sm text-light-primary">
+                      {t("common.active")}
+                    </span>
                   ) : null}
                 </div>
               </button>
@@ -540,11 +644,13 @@ export function PortfolioEditorClient({
           {/* Profile Bio & Links */}
           <div className="flex flex-col gap-md border-t border-light-outline pt-lg">
             <h2 className="font-title text-title-md text-light-on-surface">
-              Profile Bio &amp; Links
+              {t("portfolio.section.bioAndLinks")}
             </h2>
 
             <label className="flex flex-col gap-xs">
-              <span className="font-label text-label-sm text-light-on-surface">Headline</span>
+              <span className="font-label text-label-sm text-light-on-surface">
+                {t("portfolio.field.headline")}
+              </span>
               <input
                 type="text"
                 maxLength={180}
@@ -557,7 +663,9 @@ export function PortfolioEditorClient({
 
             <label className="flex flex-col gap-xs">
               <div className="flex items-center justify-between gap-sm">
-                <span className="font-label text-label-sm text-light-on-surface">Bio</span>
+                <span className="font-label text-label-sm text-light-on-surface">
+                  {t("portfolio.field.bio")}
+                </span>
                 <span className="font-code text-code-sm text-light-on-surface-muted tabular-nums">
                   {bio.length}/500
                 </span>
@@ -567,14 +675,14 @@ export function PortfolioEditorClient({
                 maxLength={500}
                 value={bio}
                 onChange={(e) => handleBioChange(e.target.value)}
-                placeholder="Write a concise developer bio for recruiters..."
+                placeholder={t("portfolio.field.bioPlaceholder")}
                 className="rounded-sm border border-light-outline bg-light-background px-md py-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none"
               />
             </label>
 
             <label className="flex flex-col gap-xs">
               <span className="font-label text-label-sm text-light-on-surface">
-                LinkedIn / Website
+                {t("portfolio.field.linkedin")}
               </span>
               <input
                 type="url"
@@ -594,7 +702,7 @@ export function PortfolioEditorClient({
                 className="w-4 h-4 rounded-xs border-light-outline-strong text-light-primary focus:ring-light-primary"
               />
               <span className="font-label text-label-sm text-light-on-surface">
-                Show &apos;Download CV (PDF)&apos; button on public page
+                {t("portfolio.field.showCvDownload")}
               </span>
             </label>
           </div>
@@ -602,9 +710,14 @@ export function PortfolioEditorClient({
           {/* Visible Projects */}
           <div className="flex flex-col gap-md border-t border-light-outline pt-lg">
             <div className="flex items-center justify-between gap-sm">
-              <h2 className="font-title text-title-md text-light-on-surface">Visible Projects</h2>
+              <h2 className="font-title text-title-md text-light-on-surface">
+                {t("portfolio.section.visibleProjects")}
+              </h2>
               <span className="font-code text-code-sm text-light-on-surface-muted tabular-nums">
-                {visibleProjectCount} / {cvData.projects.length} shown
+                {t("portfolio.projects.shownCount", {
+                  visible: visibleProjectCount,
+                  total: cvData.projects.length,
+                })}
               </span>
             </div>
 
@@ -614,19 +727,18 @@ export function PortfolioEditorClient({
                   <FolderGit2 className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
                   <span className="font-label text-label-lg">
                     {analyzedRepoCount === 0
-                      ? "No analyzed repositories yet"
-                      : "No projects added to portfolio yet"}
+                      ? t("portfolio.projects.emptyNoRepos")
+                      : t("portfolio.projects.emptyNoProjects")}
                   </span>
                 </div>
                 <p className="font-body text-body-md text-light-on-surface-muted">
-                  Analyze at least one repository on the Dashboard to showcase featured projects
-                  and publish your public page.
+                  {t("portfolio.projects.emptyDesc")}
                 </p>
                 <Link
                   href="/dashboard"
                   className="font-label text-label-sm text-light-primary hover:underline"
                 >
-                  Open Repositories Dashboard →
+                  {t("portfolio.projects.openDashboard")}
                 </Link>
               </div>
             ) : (

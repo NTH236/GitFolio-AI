@@ -711,8 +711,8 @@ async function main(): Promise<void> {
           const headlineInput = page.getByPlaceholder("e.g. Final-Year Software Engineering Student");
           await headlineInput.fill("Kỹ sư Phần mềm · Full-Stack & DevOps");
 
-          // Add a custom skill
-          const skillInput = page.getByPlaceholder("+ Add skill (press Enter)");
+          // Add a custom skill via per-row Databases, Infrastructure & Tools quick-add input
+          const skillInput = page.getByLabel("Add Databases, Infrastructure & Tools skill");
           await skillInput.fill("Kubernetes");
           await skillInput.press("Enter");
           await page.getByLabel("Remove Kubernetes").waitFor({ state: "visible" });
@@ -730,7 +730,7 @@ async function main(): Promise<void> {
             page.waitForResponse(
               (r) => r.url().endsWith("/api/portfolio") && r.request().method() === "PUT"
             ),
-            page.getByRole("button", { name: /^Save$/ }).click(),
+            page.getByRole("button", { name: /^Save( Changes)?$/ }).first().click(),
           ]);
           assertEqual(saveRes.status(), 200, "PUT /api/portfolio save");
           await page.getByText(/^Saved$/).waitFor({ state: "visible" });
