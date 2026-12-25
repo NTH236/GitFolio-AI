@@ -4,7 +4,7 @@
 | Thông tin tài liệu | Chi tiết |
 | :--- | :--- |
 | **Mục đích** | Tài liệu tổng hợp toàn bộ **số liệu có kiểm chứng, sự cố thực tế trên Cloud/Docker, góc nhìn kỹ thuật và câu chuyện người dùng thật** để tác giả sử dụng khi viết luận văn, làm slide và trình bày trước Hội đồng (dự kiến giữa tháng 01/2027). |
-| **Phạm vi dữ liệu** | Toàn bộ vòng đời dự án từ `05/12/2026` đến `24/12/2026` (gồm mốc MVP chính thức `v1.0.0` và vòng lặp cải tiến thực tế `v1.1.0`). |
+| **Phạm vi dữ liệu** | Toàn bộ vòng đời dự án từ `05/12/2026` đến `25/12/2026` (gồm mốc MVP đóng băng `v1.0.0` và trọn bộ vòng lặp cải tiến theo người dùng `v1.1.0` — PR `#26`–`#30`). |
 | **Nguyên tắc dữ liệu** | **100% số liệu thật** trích từ lịch sử Git, GitHub Actions CI/CD, `BUG_TRACKER.xlsx`, Render Logs, Sentry, UptimeRobot, 15-repo Benchmark và khảo sát người dùng thực tế — **không giả lập**. |
 
 ---
@@ -23,11 +23,11 @@
 | `12/12/2026` | System E2E Gate | `6573161` (PR #22–#23) | Chạy bộ **Playwright Chromium E2E 2 tầng** trên server thật trước khi gửi cho người dùng: **11/11 Strict Live Production PASS** (warm LCP **`644 ms`**, live PDF `39,1 KB / 715 ms`) + **11/11 Local Standalone PASS**, đồng thời vá lỗi `favicon 404` (`src/app/icon.svg`). |
 | `15–18/12/2026` | User Trial + Benchmark + A/B | PR #24–#25 | Thu thập **`9` phản hồi người dùng thật** (gồm sinh viên năm 4 + kỹ sư 10 năm kinh nghiệm), chạy **15-repo Benchmark thật**, thực hiện **Thí nghiệm đối chứng A/B**, xuất báo cáo song ngữ `EVALUATION_REPORT.md`. |
 | `17/12/2026` | **`v1.0.0`** | `9682772` (PR #25) | **Chính thức phát hành Release `v1.0.0` trên `main` sớm hơn hạn `19/12` tận 2 ngày** (`539/539` tests, `95,98%` lines, `100%` First-Pass CI). |
-| `24/12/2026+` | Mở rộng **`v1.1.0`** | `EXT-UX`, `EXT-03`, `EXT-04` | Chuyển sang vòng lặp cải tiến dựa trên dữ liệu người dùng thật (UX Onboarding, sửa nút Draft/Publish, sửa nhãn `Programming Languages`, thêm Profile README và song ngữ `EN | VI`) tách riêng khỏi `v1.0.0`. |
+| `23–25/12/2026` | **`v1.1.0`** *(Hoàn tất `EXT-UX`, `EXT-03`, `EXT-04`)* | `8c5c23a` (PR #26–#30) | Hoàn thành trọn bộ vòng lặp cải tiến dựa trên dữ liệu người dùng thật + tự trải nghiệm (`github.com/NTH236`): Onboarding 4 bước, nút Draft/Publish & `extendTailwindMerge`, nhãn `Programming Languages`, GitHub Profile `README.md` kèm bộ chọn Dự án Nổi bật, song ngữ `EN \| VI` (0 phụ thuộc), vá lỗi Next.js 15 Client Router Cache. Đạt **`663/663` Vitest (`96,34%` lines)**, **`48/48` bug `VERIFIED`, `0 OPEN`**, **`100%` First-Pass CI** (xem chi tiết [V1.1_POST_RELEASE_ADDENDUM.md](./V1.1_POST_RELEASE_ADDENDUM.md)). |
 
 ---
 
-## 2. "Bộ sưu tập" 6 Sự cố Thực chiến Đắt giá Nhất (Ghi điểm cực mạnh với Hội đồng)
+## 2. "Bộ sưu tập" 9 Sự cố Thực chiến Đắt giá Nhất (Ghi điểm cực mạnh với Hội đồng)
 
 Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **những lỗi thật mà unit test giả lập bỏ lọt, nhưng kiến trúc DevOps/QA thực chiến đã bắt được**:
 
@@ -57,7 +57,22 @@ Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **nhữn
 ### Sự cố 6 — Cơ chế Human-in-the-Loop Circuit Breaker cứu vòng lặp Agent (`BUG-03-06`, `08/12/2026`)
 * **Bối cảnh:** Trong `TASK-03`, OpenCode QA phát hiện regex che secret bị hở khi gặp chuỗi mật khẩu nhiều từ trong dấu ngoặc (`password='correct horse battery staple'`). Coding Agent tự sửa 2 vòng liên tiếp vẫn chưa triệt để — đúng luật **Circuit Breaker tối đa 2 vòng** trong `AGENTS.md`, hệ thống dừng lại báo cáo con người.
 * **Cách xử lý (`e903ee9`):** Kỹ sư người (Human-in-the-Loop) trực tiếp can thiệp viết biểu thức regex khớp tới dấu ngoặc đóng (hỗ trợ cả ký tự escape `\"`), OpenCode QA Retest #3 xác nhận **`VERIFIED`** (`9/9` bug đóng sạch).
-* **Ý nghĩa nghiên cứu:** Minh chứng sống cho nguyên lý *"AI Coding Agent không thay thế hoàn toàn kỹ sư, mà cần quy trình giám sát & điểm ngắt (Circuit Breaker) có con người kiểm soát."*
+* **Ý nghĩa nghiên cứu:** Minh chứng sống cho nguyên lý *"AI Coding Agent không thay thế hoàn toàn kỹ sư, mà cần quy trình giám sát & điểm ngắt (Circuit Breaker) có con người kiểm soát."* (Cơ chế này tiếp tục phát huy tác dụng lần thứ 2 tại `EXT-UX` với `BUG-EXT-UX-02` khi con người can thiệp đảo thứ tự regex ở commit `c57aa2d`, đưa QA Retest #3 về `33/33 PASS`.)
+
+### Sự cố 7 — Xung đột `tailwind-merge` xóa mất màu chữ nút Primary trên Staging (`PR #27`, `23/12/2026`)
+* **Bối cảnh:** Trên giao diện Staging thật, các nút nhỏ màu chàm (`Publish Live`, `Tải README.md`) bị mất độ tương phản (chữ tối trên nền chàm gây mỏi mắt) dù code đã ghi rõ `text-light-on-primary`.
+* **Nguyên nhân gốc:** Cấu hình mặc định của `tailwind-merge` không nhận diện các token cỡ chữ tùy biến của hệ thiết kế Stitch (`text-label-sm`) nên nhầm tưởng đó là class màu chữ và **xóa mất `text-light-on-primary`**!
+* **Cách xử lý (`ec121ff`):** Khai báo `extendTailwindMerge` trong `src/lib/utils.ts` đăng ký đầy đủ nhóm `font-size` tùy biến, kèm unit test hồi quy trong `tests/ext-ux.test.ts` — sửa triệt để trên toàn ứng dụng chỉ bằng 1 điểm cấu hình.
+
+### Sự cố 8 — Next.js 15 Client Router Cache làm bật lại bản nháp cũ khi chuyển tab (`PR #30`, `25/12/2026`)
+* **Bối cảnh:** Khi tác giả trực tiếp dogfooding tạo Profile README thật cho `github.com/NTH236` trên Staging (xóa 2 dự án, bấm **Lưu** báo `• Đã lưu`), chuyển sang tab README Kho mã nguồn rồi quay lại tab Profile README thì giao diện lại hiện bản 4 dự án cũ chưa sửa dù dữ liệu trong PostgreSQL đã được lưu đúng!
+* **Nguyên nhân gốc:** Next.js 15 `<Link>` tự động prefetch và giữ bản RSC payload cũ trong Client Router Cache khi người dùng chưa gọi `router.refresh()` sau thao tác `PUT`.
+* **Cách xử lý (`8c5c23a`):** Đặt mặc định `prefetch={false}` trên `GuardedDashboardLink`, cấp hàm `refreshRouter()` từ `UnsavedChangesContext` gọi sau mọi thao tác Lưu/Tạo lại/Reset trên cả 4 editor, kèm `revalidatePath()` an toàn trên các route `PUT` — đồng thời bổ sung luôn **Bộ chọn Dự án Nổi bật** giúp người dùng tick chọn/bỏ chọn dự án thay vì phải xóa tay Markdown.
+
+### Sự cố 9 — Cạn kiệt Hạn mức Miễn phí OpenCode QA giữa phiên kiểm thử `EXT-04` (`24/12/2026`)
+* **Bối cảnh:** Trong `EXT-04` (Song ngữ `EN | VI`), OpenCode QA chạy model miễn phí đã kịp hoàn tất bộ `20` bài kiểm thử AST/SSR độc lập (`tests/qa/v1.1/ext-04.qa.test.ts`) và bắt trúng `4` lỗi (`BUG-EXT-04-01..04`), nhưng ngay trước lượt Retest #1 thì toàn bộ pool model miễn phí của nhà cung cấp chạm trần hạn mức tài khoản (`Free usage limit reached`).
+* **Cách xử lý minh bạch:** Không bỏ qua hay nới lỏng test — Coding Agent vá triệt để cả 4 lỗi (`750e167`), sau đó Senior Architect trực tiếp chạy xác minh lại trên nguyên bản bộ `20` test do OpenCode viết (`20/20 PASS`, `0` key dịch thừa), và ghi nhận trung thực tình huống hạ tầng này vào `TEST-EXT-04_bilingual-vi-en.md` và `BUG_TRACKER.csv`.
+* **Bài học quản trị rủi ro AI:** Luôn tách biệt *bộ test sinh ra bởi QA độc lập* (được lưu vĩnh viễn trong Git) khỏi *dịch vụ cloud tạm thời*, giúp quy trình xác minh vẫn khách quan ngay cả khi nhà cung cấp AI miễn phí gián đoạn.
 
 ---
 
@@ -86,11 +101,12 @@ Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **nhữn
 * **Điểm Rubric chấm tay:** **`4,25 / 5,0` (`85%`)** trên các lượt LLM (`n=8`, đạt chuẩn `≥ 3,8`); **`3,71 / 5,0`** khi gộp 7 lượt `RULE_FALLBACK` (`3,10 / 5,0`) — thể hiện trung thực đánh đổi giữa *độ sẵn sàng 100%* và *độ trau chuốt câu văn* ở tầng dự phòng.
 * **Đánh đổi Token:** `7.261` tok/repo mới (do tool-calling đọc manifest thật để giữ `0%` bịa đặt) → bù lại bằng **Tier-1 SHA Cache = `0` token** ở mọi lần gọi sau.
 
-### 3.3 Tổng hợp Chất lượng Kỹ thuật & Vận hành Production
-* **Kiểm thử tự động:** **`539/539` Vitest** (`95,98%` lines) + **`22/22` Playwright Chromium E2E** (`11/11` Strict Live Production + `11/11` Local Standalone).
+### 3.3 Tổng hợp Chất lượng Kỹ thuật & Vận hành Production (`v1.0.0` → `v1.1.0`)
+* **Kiểm thử tự động:** Tăng từ `539/539` (`v1.0.0`, `95,98%` lines) lên **`663/663` Vitest trên `37/37` tệp (`96,34%` lines)** ở `v1.1.0` + **`22/22` Playwright Chromium E2E** (`11/11` Strict Live Production + `11/11` Local Standalone).
 * **Tốc độ Production thực đo:** `/api/health` trung vị **`2 ms`** (`≤ 300 ms`), Public SSR `/u/NTH236` warm **LCP = `644 ms`** (`≤ 2.500 ms`), tải PDF công khai **`39,1 KB` trong `715 ms`** (`≤ 3.000 ms`).
-* **Kiểm soát khiếm khuyết (Bug Tracker):** **`39` lỗi** đã được phát hiện và xác minh sửa trọn vẹn (`VERIFIED`) xuyên suốt 10 task + live Cloud + E2E.
-* **An ninh:** `0` lỗ hổng `pnpm audit --audit-level=high`, `0` bí mật lộ qua `gitleaks` trên toàn bộ lịch sử Git, `0` auth backdoor trong `src/`.
+* **Kiểm soát khiếm khuyết (Bug Tracker):** **`48/48` lỗi** (`40` lỗi từ `v1.0.0`/Cloud/E2E + `8` lỗi từ `v1.1.0`) đã được phát hiện và xác minh sửa trọn vẹn (`VERIFIED`, **`0 OPEN`**).
+* **An ninh & Gọn nhẹ:** `0` lỗ hổng `pnpm audit --audit-level=high`, `0` bí mật lộ qua `gitleaks` trên toàn bộ lịch sử `148+` commit, `0` auth backdoor trong `src/`, `0` thay đổi Prisma schema và `0` phụ thuộc npm runtime mới cho toàn bộ `v1.1.0`.
+* **Bằng chứng sử dụng thực tế (Dogfooding):** Trang GitHub Profile thật của tác giả tại **`https://github.com/NTH236`** được tạo trực tiếp bởi chính tính năng `EXT-03` của GitFolio AI `v1.1.0`.
 
 ---
 
