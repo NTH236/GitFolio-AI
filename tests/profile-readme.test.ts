@@ -39,6 +39,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import { GET, PUT } from "@/app/api/readme/profile/route";
+import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { ProfileReadmeStudioClient } from "@/components/readme/ProfileReadmeStudioClient";
 import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import { ReadmeStudioClient } from "@/components/readme/ReadmeStudioClient";
@@ -54,6 +55,7 @@ import {
   ProfileReadmeUserNotFoundError,
   ProfileReadmeValidationError,
   getOrCreateProfileReadmeDraft,
+  getProfileReadmeStudioData,
   updateProfileReadmeDraft,
 } from "@/services/profile-readme.service";
 
@@ -838,6 +840,220 @@ describe("EXT-03: ProfileReadmeStudioClient & ReadmeStudioClient SSR contracts",
     expect(hrefs.some((href) => href === "https://example.com/in/alpha%7Cdev")).toBe(true);
     expect(hrefs.some((href) => href === "https://example.com/u/alpha%29dev")).toBe(true);
     expect(hrefs.some((href) => href === "https://example.com/repo%29v1%7Cv2")).toBe(true);
+  });
+
+  it("supports Featured Projects selection via selectedProjectIds, persists in socialLinksJson preserving showCvDownload, and filters ghost IDs", async () => {
+    const mockRepos = [
+      {
+        id: "repo_a",
+        name: "GitFolio-AI",
+        fullName: "alpha/GitFolio-AI",
+        htmlUrl: "https://github.com/alpha/GitFolio-AI",
+        description: "AI portfolio platform",
+        primaryLanguage: "TypeScript",
+        languagesJson: { TypeScript: 40000 },
+        stars: 12,
+        isFork: false,
+        relevanceScore: 95,
+        pushedAt: new Date("2026-12-20T00:00:00.000Z"),
+        analyses: [{ id: "an_a", providerUsed: "GEMINI", resultJson: makeValidAnalysisJson(), createdAt: new Date() }],
+      },
+      {
+        id: "repo_b",
+        name: "alphabot",
+        fullName: "alpha/alphabot",
+        htmlUrl: "https://github.com/alpha/alphabot",
+        description: "Local LLM Discord bot",
+        primaryLanguage: "Java",
+        languagesJson: { Java: 30000 },
+        stars: 4,
+        isFork: false,
+        relevanceScore: 80,
+        pushedAt: new Date("2026-12-18T00:00:00.000Z"),
+        analyses: [],
+      },
+      {
+        id: "repo_c",
+        name: "payment-remake",
+        fullName: "alpha/payment-remake",
+        htmlUrl: "https://github.com/alpha/payment-remake",
+        description: "Strategy pattern demo",
+        primaryLanguage: "Java",
+        languagesJson: { Java: 10000 },
+        stars: 1,
+        isFork: false,
+        relevanceScore: 70,
+        pushedAt: new Date("2026-12-15T00:00:00.000Z"),
+        analyses: [],
+      },
+    ];
+
+    // 1) Initial studio data exposes all 3 availableProjects & default selectedProjectIds
+    userFindUniqueMock.mockResolvedValueOnce(
+      makeMockUserRow({
+        socialLinksJson: { showCvDownload: true, linkedinUrl: "https://linkedin.com/in/alpha" },
+        portfolio: null,
+        repositories: mockRepos,
+      })
+    );
+    const initialStudio = await getProfileReadmeStudioData("usr_ext03");
+    expect(initialStudio.availableProjects.map((p) => p.id)).toEqual([
+      "repo_a",
+      "repo_b",
+      "repo_c",
+    ]);
+    expect(initialStudio.availableProjects[0]?.isAnalyzed).toBe(true);
+    expect(initialStudio.selectedProjectIds).toEqual(["repo_a", "repo_b", "repo_c"]);
+
+    // 2) Regenerate with subset [repo_a, repo_c] + ghost ID -> omits repo_b & ghost, persists profileReadmeProjectIds & preserves showCvDownload
+    userFindUniqueMock.mockResolvedValueOnce(
+      makeMockUserRow({
+        socialLinksJson: { showCvDownload: true, linkedinUrl: "https://linkedin.com/in/alpha" },
+        portfolio: null,
+        repositories: mockRepos,
+      })
+    );
+    userUpdateMock.mockResolvedValueOnce({});
+
+    const subsetResult = await updateProfileReadmeDraft("usr_ext03", {
+      regenerate: true,
+      selectedProjectIds: ["repo_a", "ghost_unowned_repo", "repo_c", "repo_a"],
+    });
+    expect(subsetResult.draft.markdownContent).toContain("GitFolio-AI");
+    expect(subsetResult.draft.markdownContent).toContain("payment-remake");
+    expect(subsetResult.draft.markdownContent).not.toContain("alphabot");
+    expect(subsetResult.draft.markdownContent).not.toContain("ghost_unowned_repo");
+
+    const persistedSocial = userUpdateMock.mock.calls.at(-1)?.[0]?.data?.socialLinksJson as Record<
+      string,
+      unknown
+    >;
+    expect(persistedSocial.showCvDownload).toBe(true);
+    expect(persistedSocial.linkedinUrl).toBe("https://linkedin.com/in/alpha");
+    expect(persistedSocial.profileReadmeProjectIds).toEqual(["repo_a", "repo_c"]);
+
+    // 3) Subsequent plain regenerate honors saved profileReadmeProjectIds from socialLinksJson
+    userFindUniqueMock.mockResolvedValueOnce(
+      makeMockUserRow({
+        socialLinksJson: {
+          showCvDownload: true,
+          profileReadmeProjectIds: ["repo_b"],
+        },
+        portfolio: null,
+        repositories: mockRepos,
+      })
+    );
+    userUpdateMock.mockResolvedValueOnce({});
+    const honoredResult = await updateProfileReadmeDraft("usr_ext03", { regenerate: true });
+    expect(honoredResult.draft.markdownContent).toContain("alphabot");
+    expect(honoredResult.draft.markdownContent).not.toContain("payment-remake");
+
+    // 4) Clearing selection ([]) cleanly omits Featured Projects table rows
+    userFindUniqueMock.mockResolvedValueOnce(
+      makeMockUserRow({
+        socialLinksJson: { showCvDownload: true },
+        portfolio: null,
+        repositories: mockRepos,
+      })
+    );
+    userUpdateMock.mockResolvedValueOnce({});
+    const emptyResult = await updateProfileReadmeDraft("usr_ext03", {
+      regenerate: true,
+      selectedProjectIds: [],
+    });
+    expect(emptyResult.draft.markdownContent).not.toContain("payment-remake");
+    expect(emptyResult.draft.markdownContent).not.toContain("alphabot");
+
+    // 5) Schema validation accepts selectedProjectIds and rejects empty strings or >20 items
+    expect(
+      profileReadmeUpdateInputSchema.safeParse({
+        regenerate: true,
+        selectedProjectIds: ["repo_a"],
+      }).success
+    ).toBe(true);
+    expect(
+      profileReadmeUpdateInputSchema.safeParse({
+        regenerate: true,
+        selectedProjectIds: [""],
+      }).success
+    ).toBe(false);
+    expect(
+      profileReadmeUpdateInputSchema.safeParse({
+        regenerate: true,
+        selectedProjectIds: Array.from({ length: 21 }, (_, idx) => `repo_${idx}`),
+      }).success
+    ).toBe(false);
+  });
+
+  it("renders ProfileReadmeStudioClient Featured Projects selector in both EN and VI locales", () => {
+    const props = {
+      initialDraft: {
+        markdownContent: "# Hi, I'm Alpha\n",
+        updatedAt: "2026-12-25T00:00:00.000Z",
+        isCustomSaved: true,
+      },
+      initialSourceSummary: {
+        syncedRepoCount: 2,
+        analyzedRepoCount: 1,
+        totalStars: 12,
+        hasCvSkills: true,
+        portfolioStatus: "PUBLISHED" as const,
+        hydrationLevel: "ai-grounded" as const,
+      },
+      profile: {
+        username: "alpha",
+        displayName: "Alpha",
+        portfolioSlug: "alpha",
+        portfolioStatus: "PUBLISHED" as const,
+        publicPortfolioUrl: "https://gitfolio.example.com/u/alpha",
+      },
+      firstRepositoryId: "repo_a",
+      initialAvailableProjects: [
+        {
+          id: "repo_a",
+          name: "GitFolio-AI",
+          fullName: "alpha/GitFolio-AI",
+          title: "GitFolio AI",
+          primaryLanguage: "TypeScript",
+          stars: 12,
+          isAnalyzed: true,
+        },
+        {
+          id: "repo_b",
+          name: "alphabot",
+          fullName: "alpha/alphabot",
+          title: "AlphaBot",
+          primaryLanguage: "Java",
+          stars: 0,
+          isAnalyzed: false,
+        },
+      ],
+      initialSelectedProjectIds: ["repo_a"],
+    };
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(LocaleProvider, {
+        initialLocale: "en",
+        children: React.createElement(ProfileReadmeStudioClient, props),
+      })
+    );
+    expect(enHtml).toContain('data-testid="profile-readme-project-selector"');
+    expect(enHtml).toContain("Select Featured Projects (1/2 selected)");
+    expect(enHtml).toContain("Apply &amp; Regenerate");
+    expect(enHtml).toContain("AI Analyzed");
+    expect(enHtml).toContain("alpha/GitFolio-AI");
+    expect(enHtml).toContain("alpha/alphabot");
+
+    const viHtml = renderToStaticMarkup(
+      React.createElement(LocaleProvider, {
+        initialLocale: "vi",
+        children: React.createElement(ProfileReadmeStudioClient, props),
+      })
+    );
+    expect(viHtml).toContain('data-testid="profile-readme-project-selector"');
+    expect(viHtml).toContain("Chọn Dự án Nổi bật (đã chọn 1/2)");
+    expect(viHtml).toContain("Áp dụng &amp; Tạo lại");
+    expect(viHtml).toContain("Đã phân tích AI");
   });
 });
 

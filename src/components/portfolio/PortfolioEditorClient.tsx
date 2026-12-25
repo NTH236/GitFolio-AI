@@ -30,6 +30,7 @@ import {
 import { MinimalLightTheme } from "@/components/portfolio/MinimalLightTheme";
 import { DeveloperDarkTheme } from "@/components/portfolio/DeveloperDarkTheme";
 import { useLocale } from "@/components/i18n/LocaleProvider";
+import { useUnsavedChanges } from "@/components/dashboard/UnsavedChangesContext";
 import { DEFAULT_LOCALE, t as translate, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
@@ -112,6 +113,7 @@ export function PortfolioEditorClient({
   appBaseUrl = "",
 }: PortfolioEditorClientProps) {
   const { locale, t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [slug] = useState(initialPortfolio.slug);
   const [theme, setTheme] = useState<PortfolioTheme>(initialPortfolio.theme);
   const [status, setStatus] = useState<PortfolioStatus>(initialPortfolio.status);
@@ -285,6 +287,7 @@ export function PortfolioEditorClient({
       }
 
       setSaveState("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveState("error");

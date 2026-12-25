@@ -27,6 +27,7 @@ import { QUOTA_UPDATED_EVENT } from "@/components/dashboard/SidebarQuotaIndicato
 import {
   GuardedDashboardLink,
   useRegisterUnsavedGuard,
+  useUnsavedChanges,
 } from "@/components/dashboard/UnsavedChangesContext";
 import type {
   CvData,
@@ -168,6 +169,7 @@ export function CvBuilderClient({
   username,
 }: CvBuilderClientProps) {
   const { locale, t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [cvData, setCvData] = useState<CvData>(initialCvData);
   const [analyzedRepoCount, setAnalyzedRepoCount] = useState<number>(initialAnalyzedRepoCount);
   const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -219,13 +221,14 @@ export function CvBuilderClient({
 
       setAnalyzedRepoCount(body.analyzedRepoCount);
       setSaveState("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveState("error");
       setErrorBanner(t("cv.error.saveNetwork"));
       return false;
     }
-  }, [t]);
+  }, [refreshRouter, t]);
 
   useEffect(() => {
     if (saveState !== "unsaved" || typeof window === "undefined") {
@@ -291,6 +294,7 @@ export function CvBuilderClient({
       setHighlightDrafts(nextDrafts);
       setSaveState("saved");
       setNoticeBanner(t("cv.notice.resetDone"));
+      refreshRouter();
     } catch {
       setErrorBanner(t("cv.error.resetNetwork"));
     } finally {

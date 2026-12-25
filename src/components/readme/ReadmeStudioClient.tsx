@@ -20,6 +20,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import {
   GuardedDashboardLink,
   useRegisterUnsavedGuard,
+  useUnsavedChanges,
 } from "@/components/dashboard/UnsavedChangesContext";
 import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import {
@@ -132,6 +133,7 @@ export function ReadmeStudioClient({
   username,
 }: ReadmeStudioClientProps) {
   const { locale, t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
   const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
@@ -206,13 +208,14 @@ export function ReadmeStudioClient({
       setMarkdown(body.draft.markdownContent);
       setSavedMarkdown(body.draft.markdownContent);
       setSaveStatus("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveStatus("error");
       setErrorBanner(t("readme.error.saveNetwork"));
       return false;
     }
-  }, [currentRepository.id, markdown, t]);
+  }, [currentRepository.id, markdown, refreshRouter, t]);
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
@@ -252,6 +255,7 @@ export function ReadmeStudioClient({
       setSavedMarkdown(body.draft.markdownContent);
       setSaveStatus("saved");
       setNoticeBanner(t("readme.notice.regenerated"));
+      refreshRouter();
     } catch {
       setErrorBanner(t("readme.error.regenerateNetwork"));
     } finally {

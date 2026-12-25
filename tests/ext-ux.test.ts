@@ -692,4 +692,51 @@ describe("EXT-UX Live Staging Polish: tailwind-merge contrast, Manual Save CV & 
     expect(guardSource).toContain("Discard Changes");
     expect(guardSource).toContain("Stay on Page");
   });
+
+  it("prevents stale Next.js router cache across dashboard editors and keeps GitFolio AI logo untruncated in sidebar", () => {
+    const guardSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/dashboard/UnsavedChangesContext.tsx"),
+      "utf8"
+    );
+    const layoutSource = readFileSync(
+      path.resolve(process.cwd(), "src/app/dashboard/layout.tsx"),
+      "utf8"
+    );
+    const profileReadmeSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/readme/ProfileReadmeStudioClient.tsx"),
+      "utf8"
+    );
+    const repoReadmeSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/readme/ReadmeStudioClient.tsx"),
+      "utf8"
+    );
+    const cvSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/cv/CvBuilderClient.tsx"),
+      "utf8"
+    );
+    const portfolioSource = readFileSync(
+      path.resolve(process.cwd(), "src/components/portfolio/PortfolioEditorClient.tsx"),
+      "utf8"
+    );
+
+    // Router cache invalidation: prefetch=false by default + refreshRouter() wired into all 4 dashboard editors
+    expect(guardSource).toContain("prefetch = false");
+    expect(guardSource).toContain("refreshRouter");
+    expect(guardSource).toContain("router.refresh()");
+    expect(profileReadmeSource).toContain("refreshRouter()");
+    expect(repoReadmeSource).toContain("refreshRouter()");
+    expect(cvSource).toContain("refreshRouter()");
+    expect(portfolioSource).toContain("refreshRouter()");
+    // Portfolio Editor must STILL never register unsaved navigation lock
+    expect(portfolioSource).not.toContain("useRegisterUnsavedGuard");
+
+    // Sidebar layout: BrandLogo has its own full-width row (whitespace-nowrap) and LanguageToggle sits cleanly above user card
+    expect(layoutSource).toContain("text-title-md text-light-on-surface whitespace-nowrap");
+    const brandIndex = layoutSource.indexOf("<BrandLogo");
+    const navIndex = layoutSource.indexOf("<DashboardSidebarNav");
+    const toggleIndex = layoutSource.indexOf("<LanguageToggle");
+    expect(brandIndex).toBeGreaterThan(-1);
+    expect(navIndex).toBeGreaterThan(brandIndex);
+    expect(toggleIndex).toBeGreaterThan(navIndex);
+  });
 });
