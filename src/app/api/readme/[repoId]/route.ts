@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthSession } from "@/lib/auth-guard";
 import { logger } from "@/lib/logger";
@@ -106,6 +107,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
   try {
     const updated = await updateReadmeDraft(session.user.id, repoId, parsed.data);
+    try {
+      revalidatePath("/dashboard/readme");
+      revalidatePath(`/dashboard/readme/${encodeURIComponent(repoId)}`);
+    } catch {
+      // Safe no-op outside Next.js request store (e.g., direct route unit tests)
+    }
     return NextResponse.json(updated, {
       status: 200,
       headers: NO_STORE_HEADERS,

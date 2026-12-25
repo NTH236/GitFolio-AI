@@ -9,6 +9,7 @@ import {
   type CvSkills,
 } from "@/services/portfolio.service";
 import {
+  MAX_PROFILE_FEATURED_PROJECTS,
   aggregateLanguageBreakdown,
   evaluateProfileReadmeCompleteness,
   profileReadmeUpdateInputSchema,
@@ -17,6 +18,7 @@ import {
   type ProfileReadmeHydrationLevel,
   type ProfileReadmeProfileInfo,
   type ProfileReadmeProjectInput,
+  type ProfileReadmeSelectableProject,
   type ProfileReadmeSourceSummary,
 } from "@/services/profile-readme-template";
 
@@ -82,13 +84,31 @@ function extractSocialLinkedin(socialLinksJson: unknown): string {
   return sanitizePublicHttpUrl(candidate) ?? "";
 }
 
+function extractSavedProjectIds(socialLinksJson: unknown): string[] | null {
+  if (!isPlainObject(socialLinksJson)) {
+    return null;
+  }
+  const raw = socialLinksJson.profileReadmeProjectIds;
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  return raw.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
 function mergeProfileReadmeIntoSocialLinks(
   existing: unknown,
-  patch: { profileReadmeMarkdown: string; profileReadmeUpdatedAt: string }
+  patch: {
+    profileReadmeMarkdown: string;
+    profileReadmeUpdatedAt: string;
+    profileReadmeProjectIds?: string[];
+  }
 ): Prisma.InputJsonValue {
   const base: Record<string, unknown> = isPlainObject(existing) ? { ...existing } : {};
   base.profileReadmeMarkdown = patch.profileReadmeMarkdown;
   base.profileReadmeUpdatedAt = patch.profileReadmeUpdatedAt;
+  if (patch.profileReadmeProjectIds !== undefined) {
+    base.profileReadmeProjectIds = patch.profileReadmeProjectIds;
+  }
   return base as Prisma.InputJsonValue;
 }
 
@@ -116,7 +136,12 @@ function hasAnySkills(skills: CvSkills): boolean {
   );
 }
 
-async function loadUserProfileReadmeContext(userId: string) {
+const MAX_SELECTABLE_PROJECTS = 20;
+
+async function loadUserProfileReadmeContext(
+  userId: string,
+  overrideSelectedProjectIds?: string[]
+) {
   const trimmedUserId = typeof userId === "string" ? userId.trim() : "";
   if (!trimmedUserId) {
     throw new ProfileReadmeValidationError("Invalid user ID.");
@@ -194,65 +219,134 @@ async function loadUserProfileReadmeContext(userId: string) {
         : { languages: [], frameworks: [], devopsAndDb: [] };
   }
 
-  // Build featured projects respecting visible: false in CV/Portfolio
+  // Build ordered candidate list of selectable projects (CV projects first, then non-fork repos)
   const repoById = new Map(user.repositories.map((repo) => [repo.id, repo]));
   const hiddenRepoIds = new Set(
     savedCv ? savedCv.projects.filter((p) => !p.visible).map((p) => p.repositoryId) : []
   );
 
-  let projects: ProfileReadmeProjectInput[] = [];
-  if (savedCv && savedCv.projects.length > 0) {
-    projects = [...savedCv.projects]
-      .filter((project) => project.visible)
-      .sort((a, b) => a.order - b.order)
-      .slice(0, 6)
-      .map((project) => {
-        const repo = repoById.get(project.repositoryId);
-        const analysis = analysisByRepoId.get(project.repositoryId);
-        return {
-          name: repo?.name ?? project.title,
-          fullName: repo?.fullName ?? project.fullName,
-          title: project.title,
-          htmlUrl: repo?.htmlUrl ?? project.repoUrl,
-          summary:
-            analysis?.oneLineSummary ??
-            project.highlights[0] ??
-            repo?.description ??
-            "",
-          techStack:
-            project.techStack.length > 0
-              ? project.techStack
-              : analysis?.techStack ?? [],
-          primaryLanguage: repo?.primaryLanguage ?? null,
-          stars: repo?.stars ?? 0,
-        };
-      });
-  } else {
-    const eligible = nonForkRepos
-      .filter((repo) => !hiddenRepoIds.has(repo.id))
-      .sort((a, b) => {
-        const aAnalyzed = analysisByRepoId.has(a.id) ? 1 : 0;
-        const bAnalyzed = analysisByRepoId.has(b.id) ? 1 : 0;
-        if (bAnalyzed !== aAnalyzed) return bAnalyzed - aAnalyzed;
-        if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
-        return b.pushedAt.getTime() - a.pushedAt.getTime();
-      })
-      .slice(0, 6);
-
-    projects = eligible.map((repo) => {
-      const analysis = analysisByRepoId.get(repo.id);
-      return {
-        name: repo.name,
-        fullName: repo.fullName,
-        title: analysis?.projectTitle ?? repo.name,
-        htmlUrl: repo.htmlUrl,
-        summary: analysis?.oneLineSummary ?? repo.description ?? "",
-        techStack: analysis?.techStack ?? (repo.primaryLanguage ? [repo.primaryLanguage] : []),
-        primaryLanguage: repo.primaryLanguage,
-        stars: repo.stars,
-      };
-    });
+  interface ProjectCandidate {
+    selectable: ProfileReadmeSelectableProject;
+    projectInput: ProfileReadmeProjectInput;
   }
+
+  const candidateById = new Map<string, ProjectCandidate>();
+  const orderedCandidateIds: string[] = [];
+
+  if (savedCv && savedCv.projects.length > 0) {
+    const sortedCvProjects = [...savedCv.projects].sort((a, b) => a.order - b.order);
+    for (const project of sortedCvProjects) {
+      if (candidateById.has(project.repositoryId)) continue;
+      if (orderedCandidateIds.length >= MAX_SELECTABLE_PROJECTS) break;
+      const repo = repoById.get(project.repositoryId);
+      const analysis = analysisByRepoId.get(project.repositoryId);
+      const isAnalyzed = analysisByRepoId.has(project.repositoryId);
+      const selectable: ProfileReadmeSelectableProject = {
+        id: project.repositoryId,
+        name: repo?.name ?? project.title,
+        fullName: repo?.fullName ?? project.fullName,
+        title: project.title,
+        primaryLanguage: repo?.primaryLanguage ?? null,
+        stars: repo?.stars ?? 0,
+        isAnalyzed,
+      };
+      const projectInput: ProfileReadmeProjectInput = {
+        name: selectable.name,
+        fullName: selectable.fullName,
+        title: project.title,
+        htmlUrl: repo?.htmlUrl ?? project.repoUrl,
+        summary:
+          analysis?.oneLineSummary ??
+          project.highlights[0] ??
+          repo?.description ??
+          "",
+        techStack:
+          project.techStack.length > 0
+            ? project.techStack
+            : analysis?.techStack ?? [],
+        primaryLanguage: repo?.primaryLanguage ?? null,
+        stars: repo?.stars ?? 0,
+      };
+      candidateById.set(selectable.id, { selectable, projectInput });
+      orderedCandidateIds.push(selectable.id);
+    }
+  }
+
+  const sortedNonForkRepos = [...nonForkRepos].sort((a, b) => {
+    const aAnalyzed = analysisByRepoId.has(a.id) ? 1 : 0;
+    const bAnalyzed = analysisByRepoId.has(b.id) ? 1 : 0;
+    if (bAnalyzed !== aAnalyzed) return bAnalyzed - aAnalyzed;
+    if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+    return b.pushedAt.getTime() - a.pushedAt.getTime();
+  });
+
+  for (const repo of sortedNonForkRepos) {
+    if (candidateById.has(repo.id)) continue;
+    if (orderedCandidateIds.length >= MAX_SELECTABLE_PROJECTS) break;
+    const analysis = analysisByRepoId.get(repo.id);
+    const selectable: ProfileReadmeSelectableProject = {
+      id: repo.id,
+      name: repo.name,
+      fullName: repo.fullName,
+      title: analysis?.projectTitle ?? repo.name,
+      primaryLanguage: repo.primaryLanguage,
+      stars: repo.stars,
+      isAnalyzed: analysisByRepoId.has(repo.id),
+    };
+    const projectInput: ProfileReadmeProjectInput = {
+      name: repo.name,
+      fullName: repo.fullName,
+      title: selectable.title,
+      htmlUrl: repo.htmlUrl,
+      summary: analysis?.oneLineSummary ?? repo.description ?? "",
+      techStack: analysis?.techStack ?? (repo.primaryLanguage ? [repo.primaryLanguage] : []),
+      primaryLanguage: repo.primaryLanguage,
+      stars: repo.stars,
+    };
+    candidateById.set(selectable.id, { selectable, projectInput });
+    orderedCandidateIds.push(selectable.id);
+  }
+
+  const availableProjects: ProfileReadmeSelectableProject[] = orderedCandidateIds.map(
+    (id) => candidateById.get(id)!.selectable
+  );
+
+  const savedProjectIds = extractSavedProjectIds(user.socialLinksJson);
+  const explicitSelection =
+    overrideSelectedProjectIds !== undefined ? overrideSelectedProjectIds : savedProjectIds;
+
+  let selectedProjectIds: string[];
+  if (explicitSelection !== null) {
+    const seen = new Set<string>();
+    selectedProjectIds = [];
+    for (const rawId of explicitSelection) {
+      const id = rawId.trim();
+      if (!candidateById.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      selectedProjectIds.push(id);
+      if (selectedProjectIds.length >= MAX_PROFILE_FEATURED_PROJECTS) break;
+    }
+  } else if (savedCv && savedCv.projects.length > 0) {
+    const seen = new Set<string>();
+    selectedProjectIds = [];
+    for (const project of [...savedCv.projects]
+      .filter((p) => p.visible)
+      .sort((a, b) => a.order - b.order)) {
+      if (!candidateById.has(project.repositoryId) || seen.has(project.repositoryId)) continue;
+      seen.add(project.repositoryId);
+      selectedProjectIds.push(project.repositoryId);
+      if (selectedProjectIds.length >= MAX_PROFILE_FEATURED_PROJECTS) break;
+    }
+  } else {
+    selectedProjectIds = sortedNonForkRepos
+      .filter((repo) => !hiddenRepoIds.has(repo.id) && candidateById.has(repo.id))
+      .slice(0, MAX_PROFILE_FEATURED_PROJECTS)
+      .map((repo) => repo.id);
+  }
+
+  const projects: ProfileReadmeProjectInput[] = selectedProjectIds.map(
+    (id) => candidateById.get(id)!.projectInput
+  );
 
   const portfolioStatus: PortfolioStatus = user.portfolio?.status ?? "DRAFT";
   const portfolioSlug = user.portfolio?.slug ?? null;
@@ -324,14 +418,27 @@ async function loadUserProfileReadmeContext(userId: string) {
     generatedMarkdown,
     sourceSummary,
     profileInfo,
+    availableProjects,
+    selectedProjectIds,
   };
 }
 
-export async function getOrCreateProfileReadmeDraft(
+export interface ProfileReadmeStudioData extends ProfileReadmeDraftResult {
+  availableProjects: ProfileReadmeSelectableProject[];
+  selectedProjectIds: string[];
+}
+
+export async function getProfileReadmeStudioData(
   userId: string
-): Promise<ProfileReadmeDraftResult> {
-  const { user, generatedMarkdown, sourceSummary, profileInfo } =
-    await loadUserProfileReadmeContext(userId);
+): Promise<ProfileReadmeStudioData> {
+  const {
+    user,
+    generatedMarkdown,
+    sourceSummary,
+    profileInfo,
+    availableProjects,
+    selectedProjectIds,
+  } = await loadUserProfileReadmeContext(userId);
 
   const saved = extractSavedProfileReadme(user.socialLinksJson);
   if (saved.markdownContent !== null) {
@@ -344,6 +451,8 @@ export async function getOrCreateProfileReadmeDraft(
       completeness: evaluateProfileReadmeCompleteness(saved.markdownContent),
       sourceSummary,
       profile: profileInfo,
+      availableProjects,
+      selectedProjectIds,
     };
   }
 
@@ -356,6 +465,21 @@ export async function getOrCreateProfileReadmeDraft(
     completeness: evaluateProfileReadmeCompleteness(generatedMarkdown),
     sourceSummary,
     profile: profileInfo,
+    availableProjects,
+    selectedProjectIds,
+  };
+}
+
+export async function getOrCreateProfileReadmeDraft(
+  userId: string
+): Promise<ProfileReadmeDraftResult> {
+  const { draft, completeness, sourceSummary, profile } =
+    await getProfileReadmeStudioData(userId);
+  return {
+    draft,
+    completeness,
+    sourceSummary,
+    profile,
   };
 }
 
@@ -384,8 +508,11 @@ export async function updateProfileReadmeDraft(
     );
   }
 
-  const { user, generatedMarkdown, sourceSummary, profileInfo } =
-    await loadUserProfileReadmeContext(trimmedUserId);
+  const overrideSelectedProjectIds =
+    "selectedProjectIds" in parsed.data ? parsed.data.selectedProjectIds : undefined;
+
+  const { user, generatedMarkdown, sourceSummary, profileInfo, selectedProjectIds } =
+    await loadUserProfileReadmeContext(trimmedUserId, overrideSelectedProjectIds);
 
   const nextMarkdown =
     "regenerate" in parsed.data && parsed.data.regenerate === true
@@ -398,6 +525,9 @@ export async function updateProfileReadmeDraft(
   const mergedSocialLinks = mergeProfileReadmeIntoSocialLinks(user.socialLinksJson, {
     profileReadmeMarkdown: nextMarkdown,
     profileReadmeUpdatedAt: updatedAtIso,
+    ...(overrideSelectedProjectIds !== undefined
+      ? { profileReadmeProjectIds: selectedProjectIds }
+      : {}),
   });
 
   await prisma.user.update({

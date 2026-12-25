@@ -27,12 +27,14 @@ interface UnsavedChangesContextValue {
   isDirty: boolean;
   setGuard: (config: UnsavedGuardConfig | null) => void;
   interceptNavigation: (targetHref: string) => boolean;
+  refreshRouter: () => void;
 }
 
 const DEFAULT_CONTEXT: UnsavedChangesContextValue = {
   isDirty: false,
   setGuard: () => {},
   interceptNavigation: () => false,
+  refreshRouter: () => {},
 };
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextValue>(DEFAULT_CONTEXT);
@@ -89,6 +91,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     router.push(target);
   }, [isSavingBeforeLeave, pendingHref, router]);
 
+  const refreshRouter = useCallback(() => {
+    router.refresh();
+  }, [router]);
+
   const handleSaveAndLeave = useCallback(async () => {
     const currentGuard = guardRef.current;
     if (isSavingBeforeLeave || !pendingHref) {
@@ -108,6 +114,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         guardRef.current = null;
         setIsDirty(false);
         setPendingHref(null);
+        router.refresh();
         router.push(target);
       } else {
         // Save failed (e.g. validation error) — stay on page so the inline error banner is visible
@@ -123,7 +130,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const saveAndLeaveLabel = locale === "en" ? "Save & Leave" : t("modal.saveAndLeave");
 
   return (
-    <UnsavedChangesContext.Provider value={{ isDirty, setGuard, interceptNavigation }}>
+    <UnsavedChangesContext.Provider
+      value={{ isDirty, setGuard, interceptNavigation, refreshRouter }}
+    >
       {children}
 
       {pendingHref ? (
@@ -225,6 +234,7 @@ export type GuardedDashboardLinkProps = ComponentProps<typeof Link>;
 
 export function GuardedDashboardLink({
   href,
+  prefetch = false,
   onClick,
   ...props
 }: GuardedDashboardLinkProps) {
@@ -248,5 +258,5 @@ export function GuardedDashboardLink({
     }
   };
 
-  return <Link href={href} onClick={handleClick} {...props} />;
+  return <Link href={href} prefetch={prefetch} onClick={handleClick} {...props} />;
 }

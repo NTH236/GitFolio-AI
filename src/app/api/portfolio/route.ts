@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthSession } from "@/lib/auth-guard";
 import { logger } from "@/lib/logger";
@@ -76,6 +77,13 @@ export async function PUT(request: NextRequest) {
 
   try {
     const updated = await updateUserPortfolio(session.user.id, parsed.data);
+    try {
+      revalidatePath("/dashboard/cv");
+      revalidatePath("/dashboard/portfolio");
+      revalidatePath("/dashboard/readme/profile");
+    } catch {
+      // Safe no-op outside Next.js request store (e.g., direct route unit tests)
+    }
     return NextResponse.json(updated, {
       status: 200,
       headers: NO_STORE_HEADERS,

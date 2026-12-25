@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthSession } from "@/lib/auth-guard";
 import { logger } from "@/lib/logger";
@@ -85,6 +86,11 @@ export async function PUT(request: NextRequest) {
 
   try {
     const updated = await updateProfileReadmeDraft(session.user.id, parsed.data);
+    try {
+      revalidatePath("/dashboard/readme/profile");
+    } catch {
+      // Safe no-op outside Next.js request store (e.g., direct route unit tests)
+    }
     return NextResponse.json(
       {
         draft: updated.draft,

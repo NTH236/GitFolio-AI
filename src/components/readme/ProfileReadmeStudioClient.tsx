@@ -24,13 +24,16 @@ import type { TranslationKey } from "@/lib/i18n";
 import {
   GuardedDashboardLink,
   useRegisterUnsavedGuard,
+  useUnsavedChanges,
 } from "@/components/dashboard/UnsavedChangesContext";
 import { ReadmePreview } from "@/components/readme/ReadmePreview";
 import {
+  MAX_PROFILE_FEATURED_PROJECTS,
   MAX_README_MARKDOWN_LENGTH,
   evaluateProfileReadmeCompleteness,
   type ProfileReadmeCompleteness,
   type ProfileReadmeProfileInfo,
+  type ProfileReadmeSelectableProject,
   type ProfileReadmeSourceSummary,
   type SerializedProfileReadmeDraft,
 } from "@/services/profile-readme-template";
@@ -41,6 +44,8 @@ export interface ProfileReadmeStudioClientProps {
   initialSourceSummary: ProfileReadmeSourceSummary;
   profile: ProfileReadmeProfileInfo;
   firstRepositoryId: string | null;
+  initialAvailableProjects?: ProfileReadmeSelectableProject[];
+  initialSelectedProjectIds?: string[];
 }
 
 type SaveStatus = "saved" | "unsaved" | "saving" | "error";
@@ -115,17 +120,34 @@ export function ProfileReadmeStudioClient({
   initialSourceSummary,
   profile,
   firstRepositoryId,
+  initialAvailableProjects = [],
+  initialSelectedProjectIds = [],
 }: ProfileReadmeStudioClientProps) {
   const { t } = useLocale();
+  const { refreshRouter } = useUnsavedChanges();
   const [markdown, setMarkdown] = useState<string>(initialDraft.markdownContent);
   const [savedMarkdown, setSavedMarkdown] = useState<string>(initialDraft.markdownContent);
   const [sourceSummary, setSourceSummary] =
     useState<ProfileReadmeSourceSummary>(initialSourceSummary);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(
+    () => initialSelectedProjectIds
+  );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isApplyingProjects, setIsApplyingProjects] = useState(false);
   const [copied, setCopied] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+
+  const availableProjects = initialAvailableProjects;
+  const selectedProjectSet = useMemo(
+    () => new Set(selectedProjectIds),
+    [selectedProjectIds]
+  );
+  const maxSelectableCount = Math.min(
+    MAX_PROFILE_FEATURED_PROJECTS,
+    Math.max(availableProjects.length, 1)
+  );
 
   const completeness = useMemo(() => evaluateProfileReadmeCompleteness(markdown), [markdown]);
   const { lines, words } = useMemo(() => countLinesAndWords(markdown), [markdown]);
@@ -180,19 +202,87 @@ export function ProfileReadmeStudioClient({
         setSourceSummary(body.sourceSummary);
       }
       setSaveStatus("saved");
+      refreshRouter();
       return true;
     } catch {
       setSaveStatus("error");
       setErrorBanner(t("profileReadme.error.saveNetwork"));
       return false;
     }
-  }, [markdown, t]);
+  }, [markdown, refreshRouter, t]);
 
   useRegisterUnsavedGuard({
     isDirty: hasUnsavedChanges,
     pageLabel: t("modal.page.profileReadme"),
     onSave: handleSaveDraft,
   });
+
+  const handleToggleProject = (projectId: string) => {
+    setSelectedProjectIds((prev) => {
+      if (prev.includes(projectId)) {
+        return prev.filter((id) => id !== projectId);
+      }
+      if (prev.length >= MAX_PROFILE_FEATURED_PROJECTS) {
+        return prev;
+      }
+      return [...prev, projectId];
+    });
+  };
+
+  const handleSelectAllProjects = () => {
+    setSelectedProjectIds(
+      availableProjects.slice(0, MAX_PROFILE_FEATURED_PROJECTS).map((project) => project.id)
+    );
+  };
+
+  const handleClearProjects = () => {
+    setSelectedProjectIds([]);
+  };
+
+  const handleApplySelectedProjects = async () => {
+    if (
+      hasUnsavedChanges &&
+      typeof window !== "undefined" &&
+      !window.confirm(t("profileReadme.confirm.regenerate"))
+    ) {
+      return;
+    }
+
+    setIsApplyingProjects(true);
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const response = await fetch("/api/readme/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          regenerate: true,
+          selectedProjectIds,
+        }),
+      });
+
+      const body = (await response.json()) as ProfileReadmePutResponse;
+      if (!response.ok) {
+        setErrorBanner(formatApiError(body, t("profileReadme.error.regenerateFailed")));
+        return;
+      }
+
+      setMarkdown(body.draft.markdownContent);
+      setSavedMarkdown(body.draft.markdownContent);
+      if (body.sourceSummary) {
+        setSourceSummary(body.sourceSummary);
+      }
+      setSaveStatus("saved");
+      setNoticeBanner(
+        t("profileReadme.projects.appliedNotice", { count: selectedProjectIds.length })
+      );
+      refreshRouter();
+    } catch {
+      setErrorBanner(t("profileReadme.error.regenerateNetwork"));
+    } finally {
+      setIsApplyingProjects(false);
+    }
+  };
 
   const handleRegenerate = async () => {
     if (
@@ -226,6 +316,7 @@ export function ProfileReadmeStudioClient({
       }
       setSaveStatus("saved");
       setNoticeBanner(t("profileReadme.notice.regenerated"));
+      refreshRouter();
     } catch {
       setErrorBanner(t("profileReadme.error.regenerateNetwork"));
     } finally {
@@ -495,6 +586,131 @@ export function ProfileReadmeStudioClient({
               <span>{t("profileReadme.guidance.cvCta")}</span>
             </GuardedDashboardLink>
           </div>
+        </div>
+      ) : null}
+
+      {/* Collapsible Featured Projects Selector */}
+      {availableProjects.length > 0 ? (
+        <div className="mx-lg sm:mx-xl mt-md">
+          <details
+            data-testid="profile-readme-project-selector"
+            className="bg-light-surface border border-light-outline rounded px-lg py-sm"
+          >
+            <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-sm font-label text-label-sm text-light-on-surface">
+              <span>
+                {t("profileReadme.projects.summary", {
+                  selected: selectedProjectIds.length,
+                  max: maxSelectableCount,
+                })}
+              </span>
+              <ChevronDown
+                className="w-4 h-4 text-light-on-surface-muted shrink-0"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <div className="pt-sm pb-xs flex flex-col gap-sm">
+              <div className="flex flex-wrap items-center justify-between gap-sm">
+                <p className="font-body text-body-md text-light-on-surface-muted">
+                  {t("profileReadme.projects.hint")}
+                </p>
+                <div className="flex flex-wrap items-center gap-xs">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleSelectAllProjects}
+                    disabled={isApplyingProjects || isRegenerating}
+                  >
+                    {t("profileReadme.projects.selectAll", { max: maxSelectableCount })}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleClearProjects}
+                    disabled={
+                      selectedProjectIds.length === 0 || isApplyingProjects || isRegenerating
+                    }
+                  >
+                    {t("profileReadme.projects.clearAll")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleApplySelectedProjects}
+                    disabled={
+                      isApplyingProjects || isRegenerating || saveStatus === "saving"
+                    }
+                  >
+                    {isApplyingProjects ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isApplyingProjects
+                        ? t("profileReadme.projects.applying")
+                        : t("profileReadme.projects.applyAndRegenerate")}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+
+              {selectedProjectIds.length >= MAX_PROFILE_FEATURED_PROJECTS ? (
+                <p className="font-label text-label-sm text-light-on-surface-muted">
+                  {t("profileReadme.projects.maxHint", {
+                    max: MAX_PROFILE_FEATURED_PROJECTS,
+                  })}
+                </p>
+              ) : null}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-xs">
+                {availableProjects.map((project) => {
+                  const isChecked = selectedProjectSet.has(project.id);
+                  const isLimitReached =
+                    !isChecked && selectedProjectIds.length >= MAX_PROFILE_FEATURED_PROJECTS;
+                  return (
+                    <label
+                      key={project.id}
+                      className={cn(
+                        "flex items-start gap-sm rounded border px-sm py-xs transition-colors duration-state-change",
+                        isChecked
+                          ? "border-light-primary bg-light-primary-container/30"
+                          : "border-light-outline bg-light-background",
+                        isLimitReached ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={isLimitReached || isApplyingProjects || isRegenerating}
+                        onChange={() => handleToggleProject(project.id)}
+                        className="mt-1 h-4 w-4 rounded border-light-outline text-light-primary focus:ring-light-primary shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-xs">
+                          <span className="font-label text-label-sm text-light-on-surface truncate">
+                            {project.title}
+                          </span>
+                          {project.isAnalyzed ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[10px] leading-tight shrink-0">
+                              {t("profileReadme.projects.aiBadge")}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="font-code text-code-sm text-light-on-surface-muted truncate">
+                          {project.fullName}
+                          {project.primaryLanguage ? ` · ${project.primaryLanguage}` : ""}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </details>
         </div>
       ) : null}
 

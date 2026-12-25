@@ -35,11 +35,24 @@ export const profileReadmeUpdateInputSchema = z.union([
   z
     .object({
       regenerate: z.literal(true),
+      selectedProjectIds: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
     })
     .strict(),
 ]);
 
 export type ProfileReadmeUpdateInput = z.infer<typeof profileReadmeUpdateInputSchema>;
+
+export const MAX_PROFILE_FEATURED_PROJECTS = 6;
+
+export interface ProfileReadmeSelectableProject {
+  id: string;
+  name: string;
+  fullName: string;
+  title: string;
+  primaryLanguage: string | null;
+  stars: number;
+  isAnalyzed: boolean;
+}
 
 export interface ProfileReadmeCompleteness {
   intro: boolean;

@@ -162,7 +162,7 @@
 | :--- | :--- | :--- | :---: | :---: |
 | `EXT-UX` | `feature/ext-ux-onboarding-fixes` | Real user trial UX friction (User #5, #9, 10-yr senior dev) & 15-repo benchmark findings | `v1.1.0` | **DONE (PR #26–#27 Merged, QA PASS 33/33, 590/590)** |
 | `EXT-03` | `feature/ext03-github-profile-readme` | `FUTURE_EXTENSIONS.md` `EXT-03` — GitHub Profile `README.md` (`username/username`) Generator | `v1.1.0` | **DONE (PR #28 Merged, CI PASS `2m20s`, QA PASS 24/24, 630/630)** |
-| `EXT-04` | `feature/ext04-bilingual-vi-en` | `FUTURE_EXTENSIONS.md` `EXT-04` — Bilingual UI (`EN \| VI`, User #9 feedback) | **`v1.1.0`** | **DONE (PR Ready — QA PASS 20/20, 4/4 VERIFIED, 660/660)** |
+| `EXT-04` | `feature/ext04-bilingual-vi-en` | `FUTURE_EXTENSIONS.md` `EXT-04` — Bilingual UI (`EN \| VI`, User #9 feedback) | **`v1.1.0`** | **DONE (PR #29 Merged, CI PASS `2m28s`, QA PASS 20/20, 660/660 + Polish PR #30)** |
 
 ### `EXT-UX` — User-Driven UX Polish, Onboarding Stepper & Live Feedback Bugfixes
 * **Scope:**

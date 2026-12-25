@@ -8,7 +8,7 @@
 | **Task Category** | `UI/UX` |
 | **Workflow Mode** | `Spec-Driven` |
 | **Branch** | `feature/ext04-bilingual-vi-en` |
-| **Pull Request** | `PENDING` (Target: `develop`) |
+| **Pull Request** | `PR #29` (Target: `develop`, Merged `a0e88d7`) |
 | **Commit SHAs** | `5a14db7`, `4eb9e03`, `c334e7c`, `750e167` |
 
 ---
@@ -141,13 +141,13 @@
 
 | Verification Check | Local Result | GitHub Actions CI | Metric / Notes |
 | :--- | :---: | :---: | :--- |
-| `pnpm lint` | `PASS` | `PENDING` | `0` errors, `0` warnings |
-| `pnpm typecheck` | `PASS` | `PENDING` | `TypeScript strict` (`0` errors) |
-| `pnpm test:coverage` | `PASS` | `PENDING` | `660/660` tests (`37` files, incl. `20/20` in `tests/qa/v1.1/ext-04.qa.test.ts`), Coverage: `96.27%` overall lines (`src/lib/i18n.ts`: `100%` lines, `100%` statements, `100%` functions) |
-| `pnpm build` | `PASS` | `PENDING` | Production Next.js build succeeded (`Compiled successfully in 13.4s`) |
-| `gitleaks git . --redact` | `PASS` | `PENDING` | `142` commits scanned, `0` secrets |
+| `pnpm lint` | `PASS` | `PASS` | `0` errors, `0` warnings |
+| `pnpm typecheck` | `PASS` | `PASS` | `TypeScript strict` (`0` errors) |
+| `pnpm test:coverage` | `PASS` | `PASS` | `660/660` tests (`37` files, incl. `20/20` in `tests/qa/v1.1/ext-04.qa.test.ts`), Coverage: `96.27%` overall lines (`src/lib/i18n.ts`: `100%` lines, `100%` statements, `100%` functions) |
+| `pnpm build` | `PASS` | `PASS` | Production Next.js build succeeded (`Compiled successfully in 13.4s`) |
+| `gitleaks git . --redact` | `PASS` | `PASS` | `142` commits scanned, `0` secrets |
 
-* **First-Pass CI Status:** `PENDING` *(QA Retest Update #1 `PASS (Ready for PR)` — `20/20` OpenCode-authored QA tests & `4/4` defects `VERIFIED`, `0 OPEN`; awaiting PR CI run)*
+* **First-Pass CI Status:** `PASS` *(PR #29 CI run `51589737332` passed in `2m28s`, merged into `develop` at `a0e88d7`; Staging CD deployed & live-verified)*
 
 ---
 
@@ -161,8 +161,8 @@
 ---
 
 ## 5. Integration & Deployment Status
-* **Merged to `develop`:** `NO` *(awaiting OpenCode QA & Senior Architect PR review)*
-* **Staging Preview / `/api/health` Verified:** `NO`
+* **Merged to `develop`:** `YES` (`PR #29`, merge commit `a0e88d7`)
+* **Staging Preview / `/api/health` Verified:** `YES` (`https://gitfolio-ai-staging.onrender.com`, dogfooded live `EN | VI` + Profile README published at `https://github.com/NTH236`)
 
 ---
 

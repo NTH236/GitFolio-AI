@@ -381,6 +381,18 @@ const EN_TRANSLATIONS = {
   "profileReadme.error.regenerateFailed": "Unable to regenerate Profile README.md.",
   "profileReadme.error.regenerateNetwork":
     "Network error while regenerating Profile README.md. Please try again.",
+  "profileReadme.projects.summary":
+    "Select Featured Projects ({selected}/{max} selected)",
+  "profileReadme.projects.hint":
+    "Check the repositories you want shown in Featured Projects, then click Apply & Regenerate.",
+  "profileReadme.projects.selectAll": "Select up to {max}",
+  "profileReadme.projects.clearAll": "Clear all",
+  "profileReadme.projects.aiBadge": "AI Analyzed",
+  "profileReadme.projects.applyAndRegenerate": "Apply & Regenerate",
+  "profileReadme.projects.applying": "Applying...",
+  "profileReadme.projects.maxHint": "Maximum {max} featured projects selected.",
+  "profileReadme.projects.appliedNotice":
+    "Featured Projects updated ({count} selected) and Profile README regenerated.",
 
   // Portfolio Editor (/dashboard/portfolio)
   "portfolio.title": "Public Portfolio Editor",
@@ -776,6 +788,18 @@ const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   "profileReadme.error.regenerateFailed": "Không thể tạo lại README Hồ sơ.",
   "profileReadme.error.regenerateNetwork":
     "Lỗi mạng khi tạo lại README Hồ sơ. Vui lòng thử lại.",
+  "profileReadme.projects.summary":
+    "Chọn Dự án Nổi bật (đã chọn {selected}/{max})",
+  "profileReadme.projects.hint":
+    "Đánh dấu các kho bạn muốn hiển thị trong Dự án Nổi bật, sau đó nhấn Áp dụng & Tạo lại.",
+  "profileReadme.projects.selectAll": "Chọn tối đa {max}",
+  "profileReadme.projects.clearAll": "Bỏ chọn hết",
+  "profileReadme.projects.aiBadge": "Đã phân tích AI",
+  "profileReadme.projects.applyAndRegenerate": "Áp dụng & Tạo lại",
+  "profileReadme.projects.applying": "Đang áp dụng...",
+  "profileReadme.projects.maxHint": "Đã chọn tối đa {max} dự án nổi bật.",
+  "profileReadme.projects.appliedNotice":
+    "Đã cập nhật Dự án Nổi bật ({count} dự án) và tạo lại README Hồ sơ.",
 
   // Portfolio Editor (/dashboard/portfolio)
   "portfolio.title": "Trình Chỉnh Sửa Portfolio Công Khai",

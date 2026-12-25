@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { ProfileReadmeStudioClient } from "@/components/readme/ProfileReadmeStudioClient";
 import {
   ProfileReadmeUserNotFoundError,
-  getOrCreateProfileReadmeDraft,
+  getProfileReadmeStudioData,
 } from "@/services/profile-readme.service";
 import { listUserReadmeRepositories } from "@/services/readme.service";
 
@@ -15,9 +15,9 @@ export default async function ProfileReadmeStudioPage() {
     redirect("/");
   }
 
-  let draftResult;
+  let studioData;
   try {
-    draftResult = await getOrCreateProfileReadmeDraft(session.user.id);
+    studioData = await getProfileReadmeStudioData(session.user.id);
   } catch (error) {
     if (error instanceof ProfileReadmeUserNotFoundError) {
       redirect("/");
@@ -30,10 +30,12 @@ export default async function ProfileReadmeStudioPage() {
 
   return (
     <ProfileReadmeStudioClient
-      initialDraft={draftResult.draft}
-      initialSourceSummary={draftResult.sourceSummary}
-      profile={draftResult.profile}
+      initialDraft={studioData.draft}
+      initialSourceSummary={studioData.sourceSummary}
+      profile={studioData.profile}
       firstRepositoryId={firstRepositoryId}
+      initialAvailableProjects={studioData.availableProjects}
+      initialSelectedProjectIds={studioData.selectedProjectIds}
     />
   );
 }

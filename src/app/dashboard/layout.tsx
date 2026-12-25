@@ -58,21 +58,23 @@ export default async function DashboardLayout({
         {/* Left Sticky Viewport Sidebar (240px on desktop) */}
         <aside className="w-full lg:w-sidebar lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto shrink-0 bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline flex flex-col justify-between p-lg gap-xl">
           <div className="flex flex-col gap-xl">
-            <div className="flex items-center justify-between gap-sm px-sm">
-              <GuardedDashboardLink href="/dashboard" className="flex items-center gap-sm min-w-0">
-                <BrandLogo size={32} className="shrink-0" />
-                <span className="font-title text-title-md text-light-on-surface truncate">
-                  GitFolio AI
-                </span>
-              </GuardedDashboardLink>
-              <LanguageToggle compact />
-            </div>
+            <GuardedDashboardLink href="/dashboard" className="flex items-center gap-sm px-sm">
+              <BrandLogo size={32} className="shrink-0" />
+              <span className="font-title text-title-md text-light-on-surface whitespace-nowrap">
+                GitFolio AI
+              </span>
+            </GuardedDashboardLink>
 
             <DashboardSidebarNav />
           </div>
 
-          {/* Bottom User Card */}
-          <div className="bg-light-background border border-light-outline rounded p-md flex flex-col gap-md">
+          {/* Language Switcher & Bottom User Card */}
+          <div className="flex flex-col gap-sm">
+            <div className="flex items-center justify-end">
+              <LanguageToggle compact />
+            </div>
+
+            <div className="bg-light-background border border-light-outline rounded p-md flex flex-col gap-md">
             <div className="flex items-center justify-between gap-sm">
               <div className="flex items-center gap-sm min-w-0">
                 {image ? (
@@ -105,6 +107,7 @@ export default async function DashboardLayout({
               initialRemaining={quotaRemaining}
               initialLimit={quotaLimit}
             />
+            </div>
           </div>
         </aside>
 
