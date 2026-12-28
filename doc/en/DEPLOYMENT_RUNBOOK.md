@@ -4,7 +4,7 @@
 | Metadata Field | Details |
 | :--- | :--- |
 | **Document ID** | `RUNBOOK-GITFOLIO-EN-001` |
-| **Version** | `1.0.0` |
+| **Version** | `1.1.1` *(Updated `2026-12-28`: separated shallow Liveness `/api/live` vs. deep Readiness `/api/health`)* |
 | **Created Date** | `2026-12-09` |
 | **Related Requirements** | `FR-08`, `NFR-03`, `NFR-04`, `NFR-07` |
 | **Related Workflows** | `.github/workflows/ci.yml`, `.github/workflows/cd-staging.yml`, `.github/workflows/cd-prod.yml` |
@@ -23,7 +23,7 @@ Both Staging and Production run the identical multi-stage `Dockerfile` (`node:24
 | **Database** | Neon PostgreSQL 16 (Staging branch/database, TLS 1.3) | Separate Neon PostgreSQL 16 (Production project/branch, TLS 1.3) |
 | **GitHub OAuth App** | Dedicated Staging OAuth App (`https://<staging-host>/api/auth/callback/github`) | Dedicated Production OAuth App (`https://<prod-host>/api/auth/callback/github`) |
 | **Sentry Error Tracking** | Same Sentry project, `SENTRY_ENVIRONMENT="staging"` | Same Sentry project, `SENTRY_ENVIRONMENT="production"` |
-| **Uptime Monitoring** | Optional | **UptimeRobot** HTTP(S) monitor: `GET https://<prod-host>/api/health` every **5 minutes** (keyword `"db":"up"`) |
+| **Uptime & Liveness Monitoring** | Render Health Check Path: `GET /api/live` (zero DB queries) | **Render Health Check Path** + **UptimeRobot** HTTP(S)/Keyword monitor: `GET https://<prod-host>/api/live` every **5 minutes** (keyword `"status":"alive"`, zero DB queries so Neon Serverless DB auto-suspends cleanly) |
 
 ---
 
@@ -65,10 +65,16 @@ Configure on each Render service (never commit secrets to Git; see `.env.example
   ```
   Confirm exit code `0`, record the printed `event_id`, and verify the tagged event (`verification: task-08`) appears in Sentry under the expected `environment`.
 
-### 3.2 UptimeRobot 5-Minute Health Monitor
-1. Create a **Keyword** (or HTTP(S)) monitor targeting `https://<prod-host>/api/health`.
-2. Set polling interval to **5 minutes**, HTTP timeout to **15 seconds**, and expected keyword `"db":"up"` (HTTP `200`).
-3. Configure alert contacts (email/webhook) to verify **`>= 99%` uptime** (`NFR-03`) and `<= 300 ms` warm `/api/health` latency (`FR-08`).
+### 3.2 Liveness vs. Deep Readiness Separation & UptimeRobot Monitor (`v1.1.1` SRE / FinOps Standard)
+To preserve Neon Serverless PostgreSQL's 5-minute auto-suspend (`100 CU-hrs/month` Free Tier) and prevent cascading container restart crash-loops during transient external DB outages, liveness and deep DB readiness are strictly separated:
+
+- **Shallow Liveness Probe (`GET /api/live` — zero DB queries):**
+  - Configure **Render → Settings → Health Check Path** to `/api/live` (polled every `5 s` by Render).
+  - Configure **UptimeRobot** Keyword/HTTP(S) monitor targeting `https://<prod-host>/api/live` every **5 minutes**, timeout **15 seconds**, expected keyword `"status":"alive"` (HTTP `200`).
+  - Keeps Render warm `24/7` while allowing Neon PostgreSQL to auto-suspend after 5 minutes of real user inactivity (reducing compute burn by `> 90%`).
+- **Deep Readiness / DB Health Probe (`GET /api/health` — executes `SELECT 1`):**
+  - Used strictly by **GitHub Actions CD** (`cd-staging.yml` / `cd-prod.yml`, `PROD_HEALTHCHECK_URL` / `STAGING_HEALTHCHECK_URL`) once per deployment and for manual operator diagnostics (`<= 300 ms` warm latency target, `FR-08`).
+- Configure alert contacts (email/webhook) in UptimeRobot to track **`>= 99%` uptime** (`NFR-03`); DB runtime failures on live user traffic are captured automatically by Sentry (`src/lib/sentry.ts`).
 
 ---
 
