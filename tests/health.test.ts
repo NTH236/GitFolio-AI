@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const queryRawMock = vi.fn();
@@ -9,6 +11,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import { GET } from "@/app/api/health/route";
+import { GET as liveGET } from "@/app/api/live/route";
 import { logger } from "@/lib/logger";
 
 describe("GET /api/health", () => {
@@ -70,6 +73,65 @@ describe("GET /api/health", () => {
 
       expect(response.status).toBe(200);
       expect(body.commit).toBe("1c1b1c4abcdef0123456789abcdef01234567890");
+    } finally {
+      if (previousCommit === undefined) {
+        delete process.env.RENDER_GIT_COMMIT;
+      } else {
+        process.env.RENDER_GIT_COMMIT = previousCommit;
+      }
+    }
+  });
+});
+
+describe("GET /api/live (Shallow Liveness Probe — Zero DB Queries)", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  it("returns 200 OK with status alive and performs zero Prisma DB queries", async () => {
+    const previousCommit = process.env.RENDER_GIT_COMMIT;
+    delete process.env.RENDER_GIT_COMMIT;
+
+    try {
+      const response = await liveGET();
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(body).toEqual({
+        status: "alive",
+        timestamp: expect.any(String),
+      });
+      expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+      expect(queryRawMock).not.toHaveBeenCalled();
+
+      // Static contract guard: liveness route must never import prisma or touch DB
+      const liveSource = readFileSync(
+        path.resolve(process.cwd(), "src/app/api/live/route.ts"),
+        "utf8"
+      );
+      expect(liveSource).not.toContain("@/lib/prisma");
+      expect(liveSource).not.toContain("$queryRaw");
+    } finally {
+      if (previousCommit !== undefined) {
+        process.env.RENDER_GIT_COMMIT = previousCommit;
+      }
+    }
+  });
+
+  it("includes trimmed RENDER_GIT_COMMIT when present on Render", async () => {
+    const previousCommit = process.env.RENDER_GIT_COMMIT;
+    process.env.RENDER_GIT_COMMIT = "  d699dc9447ce8b4b243efca66777372c32b54791  ";
+
+    try {
+      const response = await liveGET();
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.status).toBe("alive");
+      expect(body.commit).toBe("d699dc9447ce8b4b243efca66777372c32b54791");
+      expect(queryRawMock).not.toHaveBeenCalled();
     } finally {
       if (previousCommit === undefined) {
         delete process.env.RENDER_GIT_COMMIT;

@@ -4,7 +4,7 @@
 | Thông tin tài liệu | Chi tiết |
 | :--- | :--- |
 | **Mục đích** | Tài liệu tổng hợp toàn bộ **số liệu có kiểm chứng, sự cố thực tế trên Cloud/Docker, góc nhìn kỹ thuật và câu chuyện người dùng thật** để tác giả sử dụng khi viết luận văn, làm slide và trình bày trước Hội đồng (dự kiến giữa tháng 01/2027). |
-| **Phạm vi dữ liệu** | Toàn bộ vòng đời dự án từ `05/12/2026` đến `25/12/2026` (gồm mốc MVP đóng băng `v1.0.0` và trọn bộ vòng lặp cải tiến theo người dùng `v1.1.0` — PR `#26`–`#30`). |
+| **Phạm vi dữ liệu** | Toàn bộ vòng đời dự án từ `05/12/2026` đến `27/12/2026` (gồm mốc MVP đóng băng `v1.0.0`, trọn bộ vòng lặp cải tiến theo người dùng `v1.1.0` — PR `#26`–`#32`, và nhật ký vận hành Cloud thực tế). |
 | **Nguyên tắc dữ liệu** | **100% số liệu thật** trích từ lịch sử Git, GitHub Actions CI/CD, `BUG_TRACKER.xlsx`, Render Logs, Sentry, UptimeRobot, 15-repo Benchmark và khảo sát người dùng thực tế — **không giả lập**. |
 
 ---
@@ -27,7 +27,7 @@
 
 ---
 
-## 2. "Bộ sưu tập" 9 Sự cố Thực chiến Đắt giá Nhất (Ghi điểm cực mạnh với Hội đồng)
+## 2. "Bộ sưu tập" 10 Sự cố Thực chiến Đắt giá Nhất (Ghi điểm cực mạnh với Hội đồng)
 
 Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **những lỗi thật mà unit test giả lập bỏ lọt, nhưng kiến trúc DevOps/QA thực chiến đã bắt được**:
 
@@ -73,6 +73,14 @@ Hội đồng chấm đồ án rất thích nghe sinh viên phân tích **nhữn
 * **Bối cảnh:** Trong `EXT-04` (Song ngữ `EN | VI`), OpenCode QA chạy model miễn phí đã kịp hoàn tất bộ `20` bài kiểm thử AST/SSR độc lập (`tests/qa/v1.1/ext-04.qa.test.ts`) và bắt trúng `4` lỗi (`BUG-EXT-04-01..04`), nhưng ngay trước lượt Retest #1 thì toàn bộ pool model miễn phí của nhà cung cấp chạm trần hạn mức tài khoản (`Free usage limit reached`).
 * **Cách xử lý minh bạch:** Không bỏ qua hay nới lỏng test — Coding Agent vá triệt để cả 4 lỗi (`750e167`), sau đó Senior Architect trực tiếp chạy xác minh lại trên nguyên bản bộ `20` test do OpenCode viết (`20/20 PASS`, `0` key dịch thừa), và ghi nhận trung thực tình huống hạ tầng này vào `TEST-EXT-04_bilingual-vi-en.md` và `BUG_TRACKER.csv`.
 * **Bài học quản trị rủi ro AI:** Luôn tách biệt *bộ test sinh ra bởi QA độc lập* (được lưu vĩnh viễn trong Git) khỏi *dịch vụ cloud tạm thời*, giúp quy trình xác minh vẫn khách quan ngay cả khi nhà cung cấp AI miễn phí gián đoạn.
+
+### Sự cố 10 — Bẫy FinOps & Crash-Loop do gộp Liveness Probe với truy vấn DB Serverless (`27/12/2026`)
+* **Bối cảnh:** Sau 18 ngày chạy Production ổn định (`09/12` → `27/12`), Neon PostgreSQL Free Tier đột ngột khóa kết nối với cảnh báo **`Monthly compute allowance used (100 CU-hrs)`** (`110,36 CU-hrs` đã dùng, lưu lượng dữ liệu thực tế chỉ `32,92 MB` storage / `21,22 MB` network!), đồng thời UptimeRobot tụt uptime 24h xuống `62,86%`.
+* **Phân tích nguyên nhân gốc (2 hệ quả song song từ cùng 1 sai lầm kiến trúc):**
+  1. **Triệt tiêu cơ chế Scale-to-Zero của Serverless DB:** Neon mặc định tự ngủ đông (auto-suspend) sau `5 phút` không có truy vấn. Tuy nhiên cả **UptimeRobot** (ping `/api/health` mỗi `5 phút`, `24/7`) lẫn **Render Health Check** (ping `/api/health` mỗi `5 giây` khi instance thức) đều gọi thẳng vào `/api/health` vốn chạy `SELECT 1` (`prisma.$queryRaw`) xuống Neon → DB bị giữ thức **100% thời gian (`18 ngày × 24h × 0,25 CU = 108 CU-hrs`, khớp thực đo `110,36 CU-hrs`)**.
+  2. **Hiệu ứng Crash-Loop khởi động lại container vô ích:** Ngay cả sau khi đã Pause UptimeRobot 21 phút, log Render vẫn ghi nhận `09:55:31` → `09:55:36` → `09:55:41` (`Health check failed: database unreachable`) và đúng `09:55:42` Render buộc **`Instance restarted`** dù tiến trình Next.js hoàn toàn khỏe mạnh! Nguyên nhân là Render coi thất bại của Health Check Path như lỗi chết container (Liveness), nên khi DB bên ngoài gặp sự cố lại đi giết & khởi động lại web server trong vòng lặp vô tận.
+* **Giải pháp kiến trúc chuẩn SRE:** Tách rạch ròi **Liveness Probe (`GET /api/live`, `0` truy vấn DB)** dành riêng cho Render Health Check & UptimeRobot (giữ web server ấm nhưng cho phép Neon ngủ đông khi không có người dùng thật, cắt giảm **> 90%** mức tiêu thụ `CU-hrs`) và **Readiness / Deep Health (`GET /api/health`, chạy `SELECT 1`)** dành riêng cho smoke-test sau deploy (`cd-prod.yml`) và chẩn đoán thủ công.
+* **Bài học Cloud / SRE:** *Không bao giờ đặt truy vấn phụ thuộc bên ngoài (DB / third-party API) vào Liveness Probe; đặc biệt với Serverless Database tính tiền theo thời gian thức (`CU-hrs`), một health check sai vị trí có thể vừa phá sản hạn mức compute vừa gây Crash-Loop dây chuyền.*
 
 ---
 
